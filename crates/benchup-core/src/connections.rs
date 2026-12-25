@@ -299,6 +299,11 @@ impl Model {
             return Err(evaluation.errors.join(tr!("core.connections.format")));
         }
         connection.entry_face = evaluation.entry_face;
+        // Projects saved by older versions can hold relations to boards that no
+        // longer exist. They cannot be evaluated or selected, so clear them here.
+        let objects = &self.objects;
+        self.connections.retain(|_, connection|
+            connection.members.iter().all(|id| objects.contains_key(id)));
         let id = self.id();
         self.connections.insert(id, connection);
         Ok(id)

@@ -1368,6 +1368,21 @@ mod tests {
     }
 
     #[test]
+    fn adding_a_joint_discards_saved_joints_whose_boards_are_gone() {
+        let (mut model, members) = pair();
+        let connection = Connection { members, entry_face: None,
+            operation: ConnectionOperation::Joinery(JointSettings::default()) };
+        // Older projects can contain a relation to a board that was exploded.
+        let mut orphan = connection.clone();
+        orphan.members[1] = u64::MAX;
+        let orphan_id = model.id();
+        model.connections.insert(orphan_id, orphan);
+        let id = model.add_connection(connection).unwrap();
+        assert_eq!(model.connections.keys().copied().collect::<Vec<_>>(), [id]);
+        assert!(model.evaluate_joinery().errors.is_empty());
+    }
+
+    #[test]
     fn multiple_dovetails_cut_matching_tails_and_sockets() {
         for reverse in [false, true] {
             let mut previous = f64::INFINITY;

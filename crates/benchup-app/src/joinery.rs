@@ -3,7 +3,7 @@ use super::*;
 use crate::inspector_table::inspector_field;
 use benchup_core::connections::{Connection, ConnectionOperation};
 use benchup_core::joinery::{GeometryEvaluation, JointKind, JointSettings, KeepEnd, TrimBoard};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 #[path = "joinery_cards.rs"]
 mod cards;
@@ -683,7 +683,12 @@ impl BenchUpApp {
             })
             .and_then(|id| {
                 geometry.update(&model);
-                let errors = geometry.source_errors(&model);
+                let mut errors = geometry.source_errors(&model).to_vec();
+                // Joints that were already suspended must not block this one.
+                if errors.iter().any(|(key, _)| *key != id) {
+                    let existing: HashSet<u64> = self.doc.model.evaluate_joinery().errors.into_iter().map(|(k,_)| k).collect();
+                    errors.retain(|(key, _)| !existing.contains(key));
+                }
                 if errors.is_empty() {
                     Ok((id, geometry))
                 } else {
@@ -1077,6 +1082,32 @@ mod tests {
         assert!(app.apply_joint_preview(&ctx));
         assert_eq!(rendered_triangles(&mut app, &ctx), previous,
             "Applying must preserve the solid geometry already shown in the preview");
+    }
+
+    #[test]
+    fn an_unrelated_suspended_joint_does_not_block_a_new_joint() {
+        let (mut app, ctx, members) = fixture();
+        let joint = |members| Connection { members, entry_face: None,
+            operation: ConnectionOperation::Joinery(JointSettings::default()) };
+        let copies = app.doc.model.copy_entities(&BTreeSet::from(members));
+        let other: Vec<_> = app.doc.model.paste_entities(&copies, DVec3::Y).into_iter().collect();
+        let suspended = app.doc.model.add_connection(joint([other[0], other[1]])).unwrap();
+        app.doc.model.move_selection(&BTreeSet::from([other[1]]), DVec3::Z).unwrap();
+        assert_eq!(app.doc.model.evaluate_joinery().errors.len(), 1);
+
+        app.selected = BTreeSet::from(members);
+        app.open_joinery(&ctx);
+        app.joinery.settings = JointSettings::default();
+        app.refresh_joint_preview();
+        assert!(app.apply_joint_preview(&ctx));
+        assert!(app.doc.model.has_joinery_between(members));
+        assert!(app.doc.model.connections.contains_key(&suspended), "a separated pair can still be reunited");
+
+        // The new joint's own problems must still prevent it from being added.
+        app.doc.model.connections.retain(|id, _| *id == suspended);
+        app.joinery.settings.clearance = 0.01;
+        app.refresh_joint_preview();
+        assert!(!app.apply_joint_preview(&ctx));
     }
 
     #[test]
