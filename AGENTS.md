@@ -68,3 +68,7 @@ Always prioritize GPU rendering for anything displayed in the viewport. This is 
 - Keep CPU work focused on authoritative model operations, topology, layout, and preparing incremental GPU data. Avoid generating large per-frame CPU meshes or individual UI shapes for dense viewport geometry and overlays.
 - Preserve the GPU path when adding tools, display modes, and editing previews. Use a CPU fallback only when correctness or backend limitations require it; keep its cost bounded and document the reason.
 - Verify viewport changes on large scenes such as Rooftop, including interaction and selection costs, using hardware GPU rendering on the relevant desktop and browser backends. Follow the existing build and compilation-check rules when validating changes.
+
+# Running app tests
+
+- When running app tests, set `BENCHUP_DATA_DIR` to a temporary folder. Tests otherwise overwrite the developer's real BenchUp autosave and saved preferences.
