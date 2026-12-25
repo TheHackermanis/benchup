@@ -63,10 +63,20 @@ pub(super) struct Settings {
 struct SavedSettings {
     visible: bool,
     size_m: [f64; 3],
+    #[serde(deserialize_with = "saved_entries")]
     entries: Option<Vec<Entry>>,
     selected: Option<u64>,
     next_id: u64,
     hotkey: Option<String>,
+}
+
+// `Settings` saves a plain list. RON, the app's storage format, does not accept
+// one for an `Option`, and a failure here would discard every preference. A
+// missing field still falls back to the older single volume.
+fn saved_entries<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<Entry>>, D::Error> {
+    serde::Deserialize::deserialize(deserializer).map(Some)
 }
 
 impl Default for SavedSettings {

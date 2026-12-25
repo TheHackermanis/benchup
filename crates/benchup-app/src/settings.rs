@@ -891,6 +891,41 @@ mod tests {
     }
 
     #[test]
+    fn printer_volumes_survive_the_storage_format_used_by_the_app() {
+        // Preferences are stored as RON, which, unlike JSON, distinguishes a
+        // plain list from an optional one.
+        #[derive(Default)]
+        struct Storage(std::collections::BTreeMap<String, String>);
+        impl eframe::Storage for Storage {
+            fn get_string(&self, key: &str) -> Option<String> { self.0.get(key).cloned() }
+            fn set_string(&mut self, key: &str, value: String) { self.0.insert(key.into(), value); }
+            fn remove_string(&mut self, key: &str) { self.0.remove(key); }
+            fn flush(&mut self) {}
+        }
+        let mut storage = Storage::default();
+        let mut settings = GeneralSettings::default();
+        for entries in [settings.volume.entries.clone(), vec![
+            printer_volume::Entry { id: 1, name: "Printer".into(), size_m: [0.3, 0.25, 0.4] },
+            printer_volume::Entry { id: 2, name: "Router".into(), size_m: [1.2, 0.8, 0.1] },
+        ], vec![]] {
+            settings.volume.entries = entries;
+            settings.volume.selected = settings.volume.entries.first().map(|entry| entry.id);
+            settings.normalize();
+            eframe::set_value(&mut storage, "general", &settings);
+            assert_eq!(eframe::get_value(&storage, "general").as_ref(), Some(&settings));
+        }
+
+        // Version 0.7.3 saved one unnamed volume.
+        eframe::Storage::set_string(&mut storage, "volume",
+            "(visible:true,size_m:(0.3,0.25,0.4),hotkey:Some(\"V\"))".into());
+        let older: printer_volume::Settings = eframe::get_value(&storage, "volume").unwrap();
+        assert!(older.visible);
+        assert_eq!(older.entries.len(), 1);
+        assert_eq!(older.entries[0].size_m, [0.3, 0.25, 0.4]);
+        assert_eq!(older.hotkey.as_deref(), Some("V"));
+    }
+
+    #[test]
     fn normalize_keeps_valid_volume_and_clamps_damaged_values() {
         let mut settings = GeneralSettings::default();
         // A zero width is repaired, a non-finite depth falls back, an absurd
