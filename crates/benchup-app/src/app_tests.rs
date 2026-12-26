@@ -5304,6 +5304,8 @@ fn move_copy_uses_option_on_mac_and_preserves_clipboard_shortcuts() {
 fn move_copy_arrays_preserve_nested_objects_colors_and_component_links() {
     for component in [false, true] {
         let mut h = Harness::new();
+        // Ctrl toggles copying everywhere except macOS, which uses Option.
+        h.ctx.set_os(egui::os::OperatingSystem::Windows);
         let face = modeling_rectangle(&mut h);
         h.app.doc.model.face_colors.insert(face, [12, 34, 56]);
         let inner = h
@@ -5375,6 +5377,8 @@ fn move_copy_arrays_preserve_nested_objects_colors_and_component_links() {
 #[test]
 fn move_copy_arrays_inside_component_stay_in_context_and_update_peers() {
     let mut h = Harness::new();
+    // Ctrl toggles copying everywhere except macOS, which uses Option.
+    h.ctx.set_os(egui::os::OperatingSystem::Windows);
     let edge = h.app.doc.model.add_edge(DVec3::ZERO, DVec3::Y).unwrap();
     let component = h
         .app

@@ -40,6 +40,7 @@ pub(super) fn render_cases() -> Vec<RenderCase> {
                 "grid_infinite" => "grid_infinite",
                 "guides" => "guides",
                 "dimensions" => "dimensions",
+                "dimension_input_overlay" => "dimension_input_overlay",
                 "hidden_geometry" => "hidden_geometry",
                 "hidden_objects" => "hidden_objects",
                 "group_emphasis" => "group_emphasis",
@@ -212,7 +213,7 @@ pub(super) fn render_workspace(name: &str) -> BenchUpApp {
             }
         }
         "group_emphasis" => assert!(app.doc.model.enter_object(first)),
-        "guides" => {
+        "guides" | "dimension_input_overlay" => {
             app.set_tool(Tool::Line);
             app.line_start = Some(DVec3::new(-2., -2., 0.));
             app.snap = Some(Snap {
@@ -714,7 +715,11 @@ fn boolean_menu_choice(tool: Tool, count: usize, volume: f64) {
     h.app.selected = BTreeSet::from([a, b]);
     let before = h.app.doc.model.clone();
     let output = h.frame(vec![], egui::Modifiers::NONE);
-    h.click(text_position(&output, "Union"));
+    // Hover to open the flyout; clicking the rail applies the remembered tool.
+    h.frame(
+        vec![egui::Event::PointerMoved(text_position(&output, "Union"))],
+        egui::Modifiers::NONE,
+    );
     let menu = h.frame(vec![], egui::Modifiers::NONE);
     h.click(menu_text_position(&menu, tool.label()));
     if tool == Tool::Trim {

@@ -1853,7 +1853,10 @@ mod tests {
         settings.clearance += 0.0001;
         render(&mut app);
         assert_eq!(app.joinery_geometry.revision, revision + 1);
-        assert_eq!(app.joinery_dialog.orientations.builds, orientations + 1);
+        assert_eq!(
+            app.joinery_dialog.orientations.builds, orientations,
+            "stock intersection is retained across dimension edits"
+        );
         assert_eq!(
             app.joinery_geometry.result.as_ref().unwrap().model,
             app.doc.model.evaluate_joinery().model,
