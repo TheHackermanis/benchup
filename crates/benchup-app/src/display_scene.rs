@@ -2,7 +2,11 @@ use super::*;
 use benchup_core::DisplaySettings;
 
 /// Resolve scene appearance once for interactive and offscreen viewports.
-pub(super) fn effective_display(display: &DisplaySettings, model: &Model, dark: bool) -> DisplaySettings {
+pub(super) fn effective_display(
+    display: &DisplaySettings,
+    model: &Model,
+    dark: bool,
+) -> DisplaySettings {
     let mut effective = crate::environment::for_theme(display, dark);
     // Keep the user's overlay preference, but do not route an unassigned
     // imported scene through the precision renderer for an empty overlay.
@@ -11,7 +15,11 @@ pub(super) fn effective_display(display: &DisplaySettings, model: &Model, dark: 
             .objects
             .values()
             .any(|object| object.grain_axis().is_some());
-    if display.group_emphasis && model.edit_context.is_some_and(|id| model.contains_entity(&id)) {
+    if display.group_emphasis
+        && model
+            .edit_context
+            .is_some_and(|id| model.contains_entity(&id))
+    {
         if effective.face_style == benchup_core::FaceStyle::Wireframe {
             effective.face_style = benchup_core::FaceStyle::Shaded;
         }
@@ -64,9 +72,16 @@ impl FaceLighting {
         if sheen == 0 {
             return 0;
         }
-        let eye = self.parallel.unwrap_or(self.eye - point).normalize_or_zero();
+        let eye = self
+            .parallel
+            .unwrap_or(self.eye - point)
+            .normalize_or_zero();
         let half = (eye + self.direction).normalize_or_zero();
-        let normal = if normal.dot(eye) < 0. { -normal } else { normal };
+        let normal = if normal.dot(eye) < 0. {
+            -normal
+        } else {
+            normal
+        };
         let sheen = f64::from(sheen) / 255.;
         (255. * 0.65 * sheen * normal.dot(half).max(0.).powf(5. + 31. * sheen)).round() as u8
     }

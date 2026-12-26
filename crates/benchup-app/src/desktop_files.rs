@@ -64,8 +64,12 @@ pub fn convert_command() -> Option<Result<(), String>> {
         return None;
     }
     Some((|| {
-        let input = args.next().ok_or(tr!("desktop_files.missing_sketchup_file_path"))?;
-        let output = args.next().ok_or(tr!("desktop_files.missing_project_output_path"))?;
+        let input = args
+            .next()
+            .ok_or(tr!("desktop_files.missing_sketchup_file_path"))?;
+        let output = args
+            .next()
+            .ok_or(tr!("desktop_files.missing_project_output_path"))?;
         convert_skp(std::path::Path::new(&input), std::path::Path::new(&output))
     })())
 }
@@ -77,8 +81,9 @@ fn convert_skp(input: &std::path::Path, output: &std::path::Path) -> Result<(), 
         .and_then(|n| n.to_str())
         .unwrap_or(tr!("project_files.sketchup_import"));
     let imported = crate::interchange::import_skp(&bytes, name)?;
-    let crate::project_files::Outcome::Imported { model, selected, .. } =
-        crate::project_files::prepare_import(Model::default(), &imported, false)?
+    let crate::project_files::Outcome::Imported {
+        model, selected, ..
+    } = crate::project_files::prepare_import(Model::default(), &imported, false)?
     else {
         unreachable!("prepare_import always imports")
     };
@@ -135,15 +140,21 @@ fn linux_thumbnailer(quoted_executable: &str, system_bin: &Path) -> String {
         ("gdk-pixbuf-thumbnailer", "-s %s %u %o"),
     ] {
         let path = system_bin.join(program);
-        if path.metadata().is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0) {
+        if path
+            .metadata()
+            .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+        {
             return format!(
                 "[Thumbnailer Entry]\nTryExec={}\nExec={} {arguments}\nMimeType=application/x-benchup;\n",
-                path.display(), path.display(),
+                path.display(),
+                path.display(),
             );
         }
     }
     // Other desktops may not sandbox thumbnailers or ship a system decoder.
-    format!("[Thumbnailer Entry]\nExec={quoted_executable} --thumbnail %i %o\nMimeType=application/x-benchup;\n")
+    format!(
+        "[Thumbnailer Entry]\nExec={quoted_executable} --thumbnail %i %o\nMimeType=application/x-benchup;\n"
+    )
 }
 
 #[cfg(target_os = "linux")]

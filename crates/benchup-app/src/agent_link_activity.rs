@@ -25,7 +25,9 @@ pub(super) enum Activity {
 impl Activity {
     pub(super) fn for_call(name: &str, arguments: &Value) -> Self {
         match name {
-            "run_batch" if arguments.get("dry_run").and_then(Value::as_bool) == Some(true) => Self::Preview,
+            "run_batch" if arguments.get("dry_run").and_then(Value::as_bool) == Some(true) => {
+                Self::Preview
+            }
             "run_batch" => {
                 let calls = arguments.get("calls").and_then(Value::as_array);
                 if let Some(calls) = calls.filter(|calls| calls.len() == 1) {
@@ -45,13 +47,27 @@ impl Activity {
 
     fn for_tool(name: &str) -> Self {
         match name {
-            "get_scene" | "get_object" | "get_selection" | "list_stock_materials" | "get_guide" | "measure_space" => Self::Reading,
+            "get_scene"
+            | "get_object"
+            | "get_selection"
+            | "list_stock_materials"
+            | "get_guide"
+            | "measure_space" => Self::Reading,
             "find_objects" | "find_surfaces" => Self::Finding,
-            "create_board" | "create_profile_board" | "create_copy" | "draw_polyline" | "add_dimension" | "add_text" => Self::Creating,
-            "move" | "move_to" | "rotate" | "scale" | "resize_board" | "push_pull" | "rename" | "group" | "ungroup"
-            | "tag" | "split_face" | "merge_faces" | "change_thickness" | "distribute" => Self::Updating,
-            "create_stock_material" | "set_material" | "set_grain" | "paint" | "set_finish" => Self::Materials,
-            "add_joint" | "remove_joint" | "flip_joint" | "set_joint" | "add_profile" | "remove_profile" => Self::Joints,
+            "create_board"
+            | "create_profile_board"
+            | "create_copy"
+            | "draw_polyline"
+            | "add_dimension"
+            | "add_text" => Self::Creating,
+            "move" | "move_to" | "rotate" | "scale" | "resize_board" | "push_pull" | "rename"
+            | "group" | "ungroup" | "tag" | "split_face" | "merge_faces" | "change_thickness"
+            | "distribute" => Self::Updating,
+            "create_stock_material" | "set_material" | "set_grain" | "paint" | "set_finish" => {
+                Self::Materials
+            }
+            "add_joint" | "remove_joint" | "flip_joint" | "set_joint" | "add_profile"
+            | "remove_profile" => Self::Joints,
             "erase" => Self::Deleting,
             "select" | "enter_object" | "exit_to_root" => Self::Selecting,
             "check_model" => Self::Checking,
@@ -64,8 +80,12 @@ impl Activity {
     pub(super) fn viewport_mode(self) -> crate::renderer::agent_effects::Mode {
         use crate::renderer::agent_effects::Mode;
         match self {
-            Self::Reading | Self::Finding | Self::Selecting | Self::Checking
-            | Self::Estimating | Self::Rendering => Mode::Looking,
+            Self::Reading
+            | Self::Finding
+            | Self::Selecting
+            | Self::Checking
+            | Self::Estimating
+            | Self::Rendering => Mode::Looking,
             _ => Mode::Preparing,
         }
     }

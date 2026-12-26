@@ -491,13 +491,15 @@ fn offset_free_movement_keeps_vertical_and_tilted_face_planes() {
         let anchor = h.app.modeling.as_ref().unwrap().anchor;
         let target = anchor + v * 0.6;
         let cursor = h.at(target);
-        let ray = h.app.doc.camera.ray(
-            dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()),
-        );
+        let ray = h
+            .app
+            .doc
+            .camera
+            .ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
         // Reconstruct the expected plane hit from the actual f32 cursor;
         // a tilted plane amplifies screen-coordinate rounding in world space.
-        let expected = ray.origin + ray.direction
-            * ((anchor - ray.origin).dot(normal) / ray.direction.dot(normal));
+        let expected = ray.origin
+            + ray.direction * ((anchor - ray.origin).dot(normal) / ray.direction.dot(normal));
         h.app.update_modeling(cursor);
         let edit = h.app.modeling.as_ref().unwrap();
         assert!(edit.snap.unwrap().point.distance(expected) < 1e-9);

@@ -1,7 +1,7 @@
 //! Screenshot settings, paper composition and portable image/PDF packaging.
 use benchup_core::tr;
-use image::{DynamicImage, RgbaImage};
 use benchup_core::{Camera, DVec2, DVec3, Model, Projection, StandardView};
+use image::{DynamicImage, RgbaImage};
 use serde::{Deserialize, Serialize};
 use std::io::{Cursor, Write};
 
@@ -41,7 +41,14 @@ pub(crate) fn view_labels() -> [&'static str; 8] {
     ]
 }
 const VIEW_FILE_STEMS: [&str; 8] = [
-    "current", "top", "front", "back", "left", "right", "bottom", "isometric",
+    "current",
+    "top",
+    "front",
+    "back",
+    "left",
+    "right",
+    "bottom",
+    "isometric",
 ];
 const STANDARD_VIEWS: [Option<StandardView>; 8] = [
     None,
@@ -189,18 +196,34 @@ pub(crate) fn visible_points(model: &Model) -> Vec<DVec3> {
     visible_points_with_entities(model, &entities)
 }
 
-pub(crate) fn visible_points_with_entities(model: &Model, entities: &crate::renderer::EntityCache) -> Vec<DVec3> {
+pub(crate) fn visible_points_with_entities(
+    model: &Model,
+    entities: &crate::renderer::EntityCache,
+) -> Vec<DVec3> {
     let mut vertices = std::collections::HashSet::new();
     for edge in model.edges.values().filter(|e| !entities.get(e.id).hidden) {
         vertices.extend([edge.a, edge.b]);
     }
     for face in model.faces.values().filter(|f| !entities.get(f.id).hidden) {
-        vertices.extend(face.vertices.iter().chain(face.holes.iter().flatten()).copied());
+        vertices.extend(
+            face.vertices
+                .iter()
+                .chain(face.holes.iter().flatten())
+                .copied(),
+        );
     }
     // Preserve vertex order for reproducible camera fitting across captures.
-    let mut points: Vec<_> = model.vertices.iter().filter(|(id, _)| vertices.contains(id))
-        .map(|(_, vertex)| vertex.position).collect();
-    for dimension in model.dimensions.values().filter(|d| !entities.get(d.id).hidden) {
+    let mut points: Vec<_> = model
+        .vertices
+        .iter()
+        .filter(|(id, _)| vertices.contains(id))
+        .map(|(_, vertex)| vertex.position)
+        .collect();
+    for dimension in model
+        .dimensions
+        .values()
+        .filter(|d| !entities.get(d.id).hidden)
+    {
         points.extend(dimension.annotation_points(model));
     }
     for text in model.texts.values().filter(|t| !entities.get(t.id).hidden) {
@@ -215,7 +238,12 @@ pub(crate) fn view_camera(model: &Model, current: &Camera, view: usize, size: [u
     fitted_camera(&visible_points(model), current, view, size)
 }
 
-pub(crate) fn fitted_camera(points: &[DVec3], current: &Camera, view: usize, size: [u32; 2]) -> Camera {
+pub(crate) fn fitted_camera(
+    points: &[DVec3],
+    current: &Camera,
+    view: usize,
+    size: [u32; 2],
+) -> Camera {
     let mut camera = current.clone();
     if let Some(standard) = STANDARD_VIEWS[view] {
         camera.set_standard_view(standard);
@@ -320,9 +348,13 @@ pub(crate) fn unpremultiply(rgba: &mut [u8]) {
 
 #[cfg(test)]
 pub(crate) fn encode(settings: &Settings, pages: &[RgbaImage]) -> Result<Export, String> {
-    encode_with_title(settings,pages,tr!("screenshots.model_views"))
+    encode_with_title(settings, pages, tr!("screenshots.model_views"))
 }
-pub(crate) fn encode_with_title(settings: &Settings, pages: &[RgbaImage], title:&str) -> Result<Export, String> {
+pub(crate) fn encode_with_title(
+    settings: &Settings,
+    pages: &[RgbaImage],
+    title: &str,
+) -> Result<Export, String> {
     settings.validate()?;
     if settings.format == Format::Jpeg {
         return Err(tr!("screenshots.jpeg_cannot_preserve_transparency_choose_png_webp_or").into());
@@ -365,11 +397,7 @@ pub(crate) fn encode_with_title(settings: &Settings, pages: &[RgbaImage], title:
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (&view, page) in settings.selected().iter().zip(pages) {
         zip.start_file(
-            format!(
-                "{}.{}",
-                VIEW_FILE_STEMS[view],
-                settings.format.extension()
-            ),
+            format!("{}.{}", VIEW_FILE_STEMS[view], settings.format.extension()),
             zip::write::SimpleFileOptions::default()
                 .compression_method(zip::CompressionMethod::Stored),
         )
@@ -386,13 +414,20 @@ pub(crate) fn encode_with_title(settings: &Settings, pages: &[RgbaImage], title:
 }
 
 /// Lossless RGB images with alpha masks and physical page dimensions in PDF points.
-fn pdf(mm: [f64; 2], pages: &[RgbaImage], title:&str) -> Vec<u8> {
+fn pdf(mm: [f64; 2], pages: &[RgbaImage], title: &str) -> Vec<u8> {
     let [w, h] = mm.map(|v| v * 72. / 25.4);
     let mut objects: Vec<Vec<u8>> = vec![b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(), Vec::new()];
-    let logo_id=3+pages.len()*4;
-    let font_id=logo_id+1;
-    let date=crate::estimate_pdf::generation_date().unwrap_or_else(|_| tr!("screenshots.date_unavailable").into());
-    let header=crate::pdf_header::layout(title,tr!("screenshots.model_views"),&date,[w,h],crate::pdf_header::base_width);
+    let logo_id = 3 + pages.len() * 4;
+    let font_id = logo_id + 1;
+    let date = crate::estimate_pdf::generation_date()
+        .unwrap_or_else(|_| tr!("screenshots.date_unavailable").into());
+    let header = crate::pdf_header::layout(
+        title,
+        tr!("screenshots.model_views"),
+        &date,
+        [w, h],
+        crate::pdf_header::base_width,
+    );
     let mut kids = Vec::new();
     for page in pages {
         let id = objects.len() + 1;
@@ -408,17 +443,27 @@ fn pdf(mm: [f64; 2], pages: &[RgbaImage], title:&str) -> Vec<u8> {
             3,
             Some(id + 3),
         ));
-        let scale=((w-84.)/f64::from(page.width())).min((header.body_top-42.).max(1.)/f64::from(page.height()));
-        let image_w=f64::from(page.width())*scale;
-        let image_h=f64::from(page.height())*scale;
-        let x=(w-image_w)*0.5;
-        let y=42.+(header.body_top-42.-image_h).max(0.)*0.5;
-        let mut commands=header.graphics.clone();
+        let scale = ((w - 84.) / f64::from(page.width()))
+            .min((header.body_top - 42.).max(1.) / f64::from(page.height()));
+        let image_w = f64::from(page.width()) * scale;
+        let image_h = f64::from(page.height()) * scale;
+        let x = (w - image_w) * 0.5;
+        let y = 42. + (header.body_top - 42. - image_h).max(0.) * 0.5;
+        let mut commands = header.graphics.clone();
         for text in &header.text {
             use std::fmt::Write;
-            let _=writeln!(commands,"0.15 0.20 0.17 rg BT /FH {} Tf 1 0 0 1 {:.3} {:.3} Tm ({}) Tj ET",text.size,text.x,text.y,crate::pdf_header::literal(&text.value));
+            let _ = writeln!(
+                commands,
+                "0.15 0.20 0.17 rg BT /FH {} Tf 1 0 0 1 {:.3} {:.3} Tm ({}) Tj ET",
+                text.size,
+                text.x,
+                text.y,
+                crate::pdf_header::literal(&text.value)
+            );
         }
-        commands.push_str(&format!("q {image_w:.4} 0 0 {image_h:.4} {x:.4} {y:.4} cm /View Do Q\n"));
+        commands.push_str(&format!(
+            "q {image_w:.4} 0 0 {image_h:.4} {x:.4} {y:.4} cm /View Do Q\n"
+        ));
         objects.push(
             format!(
                 "<< /Length {} >>\nstream\n{commands}endstream",
@@ -434,7 +479,10 @@ fn pdf(mm: [f64; 2], pages: &[RgbaImage], title:&str) -> Vec<u8> {
         ));
     }
     objects.push(crate::pdf_header::logo_hex_object().into_bytes());
-    objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
+    objects.push(
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+            .to_vec(),
+    );
     objects[1] = format!(
         "<< /Type /Pages /Count {} /Kids [{}] >>",
         pages.len(),

@@ -61,7 +61,10 @@ impl Model {
             }
         }
         let direction = direction
-            .map(|d| d.try_normalize().ok_or(tr!("core.guides.choose_a_direction_for_the_guide")))
+            .map(|d| {
+                d.try_normalize()
+                    .ok_or(tr!("core.guides.choose_a_direction_for_the_guide"))
+            })
             .transpose()?;
         let guide = ConstructionGuide { origin, direction };
         if !guide.valid() {

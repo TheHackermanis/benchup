@@ -32,11 +32,11 @@ use std::collections::VecDeque;
 #[path = "agent_link_activity.rs"]
 mod activity;
 use activity::Activity;
-#[path = "agent_link_ui.rs"]
-mod ui;
 #[cfg(test)]
 #[path = "agent_link_tests.rs"]
 mod tests;
+#[path = "agent_link_ui.rs"]
+mod ui;
 
 pub(super) const DEFAULT_PORT: u16 = pairing::DEFAULT_PORT;
 const BACKOFF_START: f64 = 1.;
@@ -77,7 +77,10 @@ pub(super) struct Preferences {
 
 impl Default for Preferences {
     fn default() -> Self {
-        Self { enabled: false, port: DEFAULT_PORT }
+        Self {
+            enabled: false,
+            port: DEFAULT_PORT,
+        }
     }
 }
 
@@ -90,7 +93,9 @@ impl Preferences {
 }
 
 /// Stable identifiers for the remembered agent setup tab.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum SetupTab {
     #[default]
@@ -173,12 +178,28 @@ impl Connector for SocketConnector {
 /// What the bridge can send.
 #[derive(Debug, PartialEq)]
 pub(super) enum Frame {
-    Challenge { nonce: String, protocol: Option<u64> },
-    Ready { proof: Option<String>, protocol: Option<u64> },
+    Challenge {
+        nonce: String,
+        protocol: Option<u64>,
+    },
+    Ready {
+        proof: Option<String>,
+        protocol: Option<u64>,
+    },
     /// A refusal: its `code` (translated when known) and English text.
-    Error { code: Option<String>, message: String },
-    Cancel { id: String },
-    Call { id: String, client: String, deadline_ms: Option<u64>, call: Result<(String, Value), String> },
+    Error {
+        code: Option<String>,
+        message: String,
+    },
+    Cancel {
+        id: String,
+    },
+    Call {
+        id: String,
+        client: String,
+        deadline_ms: Option<u64>,
+        call: Result<(String, Value), String>,
+    },
     /// Unknown type, or not an object: ignored.
     Ignored,
 }
@@ -194,7 +215,13 @@ fn printable(c: char) -> bool {
 }
 pub(super) fn clean_client(client: &str) -> String {
     let clean: String = client.chars().filter(|c| printable(*c)).collect();
-    clean.trim().chars().take(MAX_CLIENT_CHARS).collect::<String>().trim().to_owned()
+    clean
+        .trim()
+        .chars()
+        .take(MAX_CLIENT_CHARS)
+        .collect::<String>()
+        .trim()
+        .to_owned()
 }
 
 /// Seconds for the connection's timers. Not `egui::InputState::time`, which
@@ -224,7 +251,10 @@ fn json_len(value: &Value) -> usize {
 fn now_ms() -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -254,22 +284,38 @@ pub(super) fn new_token() -> Result<String, String> {
 /// Strict frame parsing: anything unexpected is `Ignored`, except a call that
 /// has an id, which is always answered (with an error if it is malformed).
 pub(super) fn parse_frame(value: &Value) -> Frame {
-    let Some(object) = value.as_object() else { return Frame::Ignored };
+    let Some(object) = value.as_object() else {
+        return Frame::Ignored;
+    };
     match object.get("type").and_then(Value::as_str) {
         Some("challenge") => Frame::Challenge {
-            nonce: object.get("nonce").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            nonce: object
+                .get("nonce")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
             protocol: object.get("protocol").and_then(Value::as_u64),
         },
         Some("ready") => Frame::Ready {
-            proof: object.get("proof").and_then(Value::as_str).map(str::to_owned),
+            proof: object
+                .get("proof")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             protocol: object.get("protocol").and_then(Value::as_u64),
         },
-        Some("cancel") => match object.get("id").and_then(Value::as_str).filter(|id| !id.is_empty()) {
+        Some("cancel") => match object
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+        {
             Some(id) => Frame::Cancel { id: id.to_owned() },
             None => Frame::Ignored,
         },
         Some("error") => Frame::Error {
-            code: object.get("code").and_then(Value::as_str).map(str::to_owned),
+            code: object
+                .get("code")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             message: object
                 .get("message")
                 .and_then(Value::as_str)
@@ -280,10 +326,18 @@ pub(super) fn parse_frame(value: &Value) -> Frame {
                 .collect(),
         },
         Some("call") => {
-            let Some(id) = object.get("id").and_then(Value::as_str).filter(|id| !id.is_empty()) else {
+            let Some(id) = object
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+            else {
                 return Frame::Ignored;
             };
-            let client = object.get("client").and_then(Value::as_str).map(clean_client).unwrap_or_default();
+            let client = object
+                .get("client")
+                .and_then(Value::as_str)
+                .map(clean_client)
+                .unwrap_or_default();
             let call = (|| {
                 let name = object
                     .get("name")
@@ -298,9 +352,18 @@ pub(super) fn parse_frame(value: &Value) -> Frame {
                 Ok((name.to_owned(), arguments))
             })();
             let deadline_ms = object.get("deadline_ms").and_then(|v| {
-                v.as_u64().or_else(|| v.as_f64().filter(|f| f.is_finite() && *f >= 0.).map(|f| f as u64))
+                v.as_u64().or_else(|| {
+                    v.as_f64()
+                        .filter(|f| f.is_finite() && *f >= 0.)
+                        .map(|f| f as u64)
+                })
             });
-            Frame::Call { id: id.to_owned(), client, deadline_ms, call }
+            Frame::Call {
+                id: id.to_owned(),
+                client,
+                deadline_ms,
+                call,
+            }
         }
         _ => Frame::Ignored,
     }
@@ -312,10 +375,20 @@ pub(super) fn changes_model(name: &str, arguments: &Value) -> bool {
         "undo" => true,
         "render_view" => false,
         "run_batch" => {
-            !arguments.get("dry_run").and_then(Value::as_bool).unwrap_or(false)
-                && arguments.get("calls").and_then(Value::as_array).is_some_and(|calls| {
-                    calls.iter().any(|call| call.get("tool").and_then(Value::as_str).is_some_and(benchup_tools::is_mutating))
-                })
+            !arguments
+                .get("dry_run")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                && arguments
+                    .get("calls")
+                    .and_then(Value::as_array)
+                    .is_some_and(|calls| {
+                        calls.iter().any(|call| {
+                            call.get("tool")
+                                .and_then(Value::as_str)
+                                .is_some_and(benchup_tools::is_mutating)
+                        })
+                    })
         }
         name => benchup_tools::is_mutating(name),
     }
@@ -326,10 +399,18 @@ pub(super) fn changes_selection(name: &str, arguments: &Value) -> bool {
     match name {
         "select" => true,
         "run_batch" => {
-            !arguments.get("dry_run").and_then(Value::as_bool).unwrap_or(false)
-                && arguments.get("calls").and_then(Value::as_array).is_some_and(|calls| {
-                    calls.iter().any(|call| call.get("tool").and_then(Value::as_str) == Some("select"))
-                })
+            !arguments
+                .get("dry_run")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+                && arguments
+                    .get("calls")
+                    .and_then(Value::as_array)
+                    .is_some_and(|calls| {
+                        calls
+                            .iter()
+                            .any(|call| call.get("tool").and_then(Value::as_str) == Some("select"))
+                    })
         }
         _ => false,
     }
@@ -364,7 +445,10 @@ enum Phase {
     /// Waiting for the bridge's `challenge`.
     Challenge,
     /// `prove` sent; waiting for a `ready` carrying the bridge's proof.
-    Proved { bridge_nonce: String, app_nonce: String },
+    Proved {
+        bridge_nonce: String,
+        app_nonce: String,
+    },
     /// The bridge proved the token. Only now are calls accepted.
     Ready,
 }
@@ -447,13 +531,21 @@ impl Default for AgentLink {
 /// The token goes in the environment, never in the program's arguments (which
 /// other local users can read).
 pub(super) fn claude_command(token: &str, port: u16) -> String {
-    let port = if port == DEFAULT_PORT { String::new() } else { format!(" --port {port}") };
+    let port = if port == DEFAULT_PORT {
+        String::new()
+    } else {
+        format!(" --port {port}")
+    };
     format!("claude mcp add benchup -e BENCHUP_AGENT_TOKEN={token} -- benchup bridge{port}")
 }
 
 /// `codex mcp add` command; the bridge receives the token in its environment.
 pub(super) fn codex_command(token: &str, port: u16) -> String {
-    let port = if port == DEFAULT_PORT { String::new() } else { format!(" --port {port}") };
+    let port = if port == DEFAULT_PORT {
+        String::new()
+    } else {
+        format!(" --port {port}")
+    };
     format!("codex mcp add benchup --env BENCHUP_AGENT_TOKEN={token} -- benchup bridge{port}")
 }
 
@@ -471,7 +563,11 @@ pub(super) fn mcp_json(token: &str, port: u16) -> String {
 
 /// Shell lines for agents that use the `benchup` command (`--live`).
 pub(super) fn shell_setup(token: &str, port: u16) -> String {
-    let port = if port == DEFAULT_PORT { String::new() } else { format!("\nexport BENCHUP_BRIDGE_PORT={port}") };
+    let port = if port == DEFAULT_PORT {
+        String::new()
+    } else {
+        format!("\nexport BENCHUP_BRIDGE_PORT={port}")
+    };
     format!("export BENCHUP_AGENT_TOKEN={token}{port}\nbenchup scene --live")
 }
 
@@ -582,14 +678,19 @@ impl AgentLink {
     }
     /// Who is asking, for the dialog.
     pub(super) fn waiting_client(&self) -> Option<&str> {
-        self.queue.iter().find(|queued| queued.changes).map(|queued| queued.client.as_str())
+        self.queue
+            .iter()
+            .find(|queued| queued.changes)
+            .map(|queued| queued.client.as_str())
     }
     pub(super) fn waiting_changes(&self) -> usize {
         self.queue.iter().filter(|queued| queued.changes).count()
     }
     pub(super) fn client_name(&self) -> Option<&str> {
         match &self.status {
-            Status::Connected { client: Some(client) } => Some(client),
+            Status::Connected {
+                client: Some(client),
+            } => Some(client),
             _ => None,
         }
     }
@@ -597,17 +698,25 @@ impl AgentLink {
     /// A task stays visible across arbitrary pauses between tool calls. A
     /// live agent sends `agent_activity {phase: "finished"}` before replying.
     fn observe_work(&mut self, client: &str, activity: Activity, now: f64) {
-        if self.work.len() >= QUEUE_LIMIT && !self.work.contains_key(client) { return; }
+        if self.work.len() >= QUEUE_LIMIT && !self.work.contains_key(client) {
+            return;
+        }
         let work = self.work.entry(client.to_owned()).or_insert(Work {
-            activity, since: now, updated: now, explicit: false,
+            activity,
+            since: now,
+            updated: now,
+            explicit: false,
         });
-        if work.activity.viewport_mode() != activity.viewport_mode() { work.since = now; }
+        if work.activity.viewport_mode() != activity.viewport_mode() {
+            work.since = now;
+        }
         work.activity = activity;
         work.updated = now;
     }
 
     fn current_work(&self, now: f64) -> Option<(Activity, f64)> {
-        self.work.values()
+        self.work
+            .values()
             .filter(|work| work.explicit || now - work.updated < ACTIVITY_LINGER)
             .max_by(|a, b| a.updated.total_cmp(&b.updated))
             .map(|work| (work.activity, work.since))
@@ -618,7 +727,10 @@ impl AgentLink {
         if arguments.as_object().is_none_or(|object| object.len() != 1)
             || !matches!(phase, Some("analyzing" | "preparing" | "finished"))
         {
-            return (false, json!({"ok": false, "error": tr!("agent_link.error.activity_phase")}));
+            return (
+                false,
+                json!({"ok": false, "error": tr!("agent_link.error.activity_phase")}),
+            );
         }
         match phase.unwrap() {
             "finished" => {
@@ -627,29 +739,63 @@ impl AgentLink {
                 self.last_activity = None;
                 if self.work.is_empty() && !self.queue.iter().any(|queued| queued.changes) {
                     self.last_change = None;
-                    if self.control == Control::Agent { self.control = Control::Shared; }
+                    if self.control == Control::Agent {
+                        self.control = Control::Shared;
+                    }
                 }
             }
             phase => {
                 if self.work.len() >= QUEUE_LIMIT && !self.work.contains_key(client) {
-                    return (false, json!({"ok": false, "error": tr!("agent_link.error.busy")}));
+                    return (
+                        false,
+                        json!({"ok": false, "error": tr!("agent_link.error.busy")}),
+                    );
                 }
-                self.observe_work(client, if phase == "analyzing" { Activity::Reading } else { Activity::Creating }, now);
-                if let Some(work) = self.work.get_mut(client) { work.explicit = true; }
+                self.observe_work(
+                    client,
+                    if phase == "analyzing" {
+                        Activity::Reading
+                    } else {
+                        Activity::Creating
+                    },
+                    now,
+                );
+                if let Some(work) = self.work.get_mut(client) {
+                    work.explicit = true;
+                }
                 self.last_activity = None;
             }
         }
         (true, json!({"ok": true, "phase": phase.unwrap()}))
     }
 
-    pub(super) fn viewport_activity(&self, now: f64) -> Option<(renderer::agent_effects::Mode, f64)> {
-        if !self.connected() { return None; }
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.rendering.as_ref().is_some_and(|(_, _, epoch)| *epoch == self.epoch) {
-            return Some((renderer::agent_effects::Mode::Looking, self.last_activity.map_or(now, |(_, at)| at)));
+    pub(super) fn viewport_activity(
+        &self,
+        now: f64,
+    ) -> Option<(renderer::agent_effects::Mode, f64)> {
+        if !self.connected() {
+            return None;
         }
-        if let Some(queued) = self.queue.iter().find(|q| q.epoch == self.epoch && q.name != "agent_activity") {
-            return Some((Activity::for_call(&queued.name, &queued.arguments).viewport_mode(), queued.queued_at));
+        #[cfg(not(target_arch = "wasm32"))]
+        if self
+            .rendering
+            .as_ref()
+            .is_some_and(|(_, _, epoch)| *epoch == self.epoch)
+        {
+            return Some((
+                renderer::agent_effects::Mode::Looking,
+                self.last_activity.map_or(now, |(_, at)| at),
+            ));
+        }
+        if let Some(queued) = self
+            .queue
+            .iter()
+            .find(|q| q.epoch == self.epoch && q.name != "agent_activity")
+        {
+            return Some((
+                Activity::for_call(&queued.name, &queued.arguments).viewport_mode(),
+                queued.queued_at,
+            ));
         }
         if let Some((activity, since)) = self.current_work(now) {
             return Some((activity.viewport_mode(), since));
@@ -657,7 +803,11 @@ impl AgentLink {
         None
     }
 
-    pub(super) fn viewport_frame(&mut self, now: f64, bounds: Option<(DVec3, DVec3)>) -> renderer::agent_effects::Frame {
+    pub(super) fn viewport_frame(
+        &mut self,
+        now: f64,
+        bounds: Option<(DVec3, DVec3)>,
+    ) -> renderer::agent_effects::Frame {
         let activity = self.viewport_activity(now);
         self.visuals.frame(now, activity, bounds)
     }
@@ -669,8 +819,15 @@ impl AgentLink {
             return None;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if self.rendering.as_ref().is_some_and(|(_, _, epoch)| *epoch == self.epoch) {
-            return Some(tr!("agent_link.activity.current", activity = Activity::Rendering.label()));
+        if self
+            .rendering
+            .as_ref()
+            .is_some_and(|(_, _, epoch)| *epoch == self.epoch)
+        {
+            return Some(tr!(
+                "agent_link.activity.current",
+                activity = Activity::Rendering.label()
+            ));
         }
         if let Some(queued) = self.queue.iter().find(|queued| queued.epoch == self.epoch) {
             let activity = Activity::for_call(&queued.name, &queued.arguments).label();
@@ -687,7 +844,11 @@ impl AgentLink {
             .map(|activity| {
                 // The real render is handled above. A completed render is not
                 // evidence that the agent is still rendering during its planning.
-                let activity = if activity == Activity::Rendering { Activity::Working } else { activity };
+                let activity = if activity == Activity::Rendering {
+                    Activity::Working
+                } else {
+                    activity
+                };
                 tr!("agent_link.activity.current", activity = activity.label())
             })
     }
@@ -729,8 +890,9 @@ impl AgentLink {
     }
     /// Refuses every waiting call that would change the model.
     fn refuse_changes(&mut self, error: &str, hint: Option<&str>) {
-        let (refused, kept): (VecDeque<Queued>, VecDeque<Queued>) =
-            std::mem::take(&mut self.queue).into_iter().partition(|queued| queued.changes);
+        let (refused, kept): (VecDeque<Queued>, VecDeque<Queued>) = std::mem::take(&mut self.queue)
+            .into_iter()
+            .partition(|queued| queued.changes);
         self.queue = kept;
         for queued in refused {
             self.refuse(&queued.id, error, hint);
@@ -746,7 +908,10 @@ impl AgentLink {
         self.last_activity = None;
         self.visuals = Default::default();
         self.work.clear();
-        self.refuse_changes(tr!("agent_link.error.taken_control"), Some(tr!("agent_link.error.denied_hint")));
+        self.refuse_changes(
+            tr!("agent_link.error.taken_control"),
+            Some(tr!("agent_link.error.denied_hint")),
+        );
     }
     /// The designer lets the agent edit again without asking.
     pub(super) fn release_control(&mut self) {
@@ -759,7 +924,10 @@ impl AgentLink {
         self.last_activity = None;
         self.visuals = Default::default();
         self.work.clear();
-        self.refuse_changes(tr!("agent_link.error.denied"), Some(tr!("agent_link.error.denied_hint")));
+        self.refuse_changes(
+            tr!("agent_link.error.denied"),
+            Some(tr!("agent_link.error.denied_hint")),
+        );
     }
 
     /// Drops the connection; queued calls can no longer be answered.
@@ -789,7 +957,11 @@ impl AgentLink {
             if let Some(mut active) = self.active.take() {
                 // Answer what is waiting, then close.
                 for queued in std::mem::take(&mut self.queue) {
-                    let reply = self.result_frame(&queued.id, false, json!({"ok": false, "error": tr!("agent_link.error.disabled")}));
+                    let reply = self.result_frame(
+                        &queued.id,
+                        false,
+                        json!({"ok": false, "error": tr!("agent_link.error.disabled")}),
+                    );
                     let _ = active.link.send(reply);
                 }
             }
@@ -806,7 +978,11 @@ impl AgentLink {
             self.status = Status::Error(self.token_error.clone().unwrap_or_default());
             return;
         };
-        if self.active.as_ref().is_some_and(|a| a.port != prefs.port || a.token != token) {
+        if self
+            .active
+            .as_ref()
+            .is_some_and(|a| a.port != prefs.port || a.token != token)
+        {
             self.stop();
             self.backoff = BACKOFF_START;
             self.retry_at = 0.;
@@ -817,11 +993,23 @@ impl AgentLink {
                 return;
             }
             let url = format!("ws://127.0.0.1:{}", prefs.port);
-            let link = self.connector.connect(ctx, &url, concat!("benchup-app-", env!("CARGO_PKG_VERSION")));
-            self.active = Some(Active { link, port: prefs.port, token: token.clone(), started: now, phase: Phase::Challenge });
+            let link = self.connector.connect(
+                ctx,
+                &url,
+                concat!("benchup-app-", env!("CARGO_PKG_VERSION")),
+            );
+            self.active = Some(Active {
+                link,
+                port: prefs.port,
+                token: token.clone(),
+                started: now,
+                phase: Phase::Challenge,
+            });
             self.status = Status::Connecting;
         }
-        let Some(active) = &mut self.active else { return };
+        let Some(active) = &mut self.active else {
+            return;
+        };
         let events = active.link.events();
         let started = active.started;
         for event in events {
@@ -829,7 +1017,9 @@ impl AgentLink {
                 Ok(value) => value,
                 Err(message) => return self.fail(now, message),
             };
-            let Some(phase) = self.active.as_ref().map(|a| a.phase.clone()) else { return };
+            let Some(phase) = self.active.as_ref().map(|a| a.phase.clone()) else {
+                return;
+            };
             match parse_frame(&value) {
                 Frame::Challenge { nonce, protocol } => {
                     // Exactly one challenge, first.
@@ -846,17 +1036,28 @@ impl AgentLink {
                     let proof = pairing::app_proof(&token, &nonce, &app_nonce);
                     self.send(json!({"type": "prove", "nonce": app_nonce, "proof": proof}));
                     if let Some(active) = &mut self.active {
-                        active.phase = Phase::Proved { bridge_nonce: nonce, app_nonce };
+                        active.phase = Phase::Proved {
+                            bridge_nonce: nonce,
+                            app_nonce,
+                        };
                     }
                 }
                 Frame::Ready { proof, protocol } => match phase {
-                    Phase::Challenge => return self.fail(now, tr!("agent_link.error.protocol").into()),
-                    Phase::Proved { bridge_nonce, app_nonce } => {
+                    Phase::Challenge => {
+                        return self.fail(now, tr!("agent_link.error.protocol").into());
+                    }
+                    Phase::Proved {
+                        bridge_nonce,
+                        app_nonce,
+                    } => {
                         if protocol.is_some_and(|p| p != u64::from(pairing::PROTOCOL)) {
                             return self.fail(now, tr!("agent_link.error.protocol").into());
                         }
                         let expected = pairing::bridge_proof(&token, &bridge_nonce, &app_nonce);
-                        if !proof.as_deref().is_some_and(|proof| pairing::proofs_match(proof, &expected)) {
+                        if !proof
+                            .as_deref()
+                            .is_some_and(|proof| pairing::proofs_match(proof, &expected))
+                        {
                             return self.fail(now, tr!("agent_link.error.unproven").into());
                         }
                         if let Some(active) = &mut self.active {
@@ -869,8 +1070,12 @@ impl AgentLink {
                 },
                 Frame::Error { code, message } => {
                     let reason = match code.as_deref() {
-                        Some(pairing::refusal::APP_BUSY) => tr!("agent_link.error.app_busy").to_owned(),
-                        Some(pairing::refusal::TOKEN_MISMATCH) => tr!("agent_link.error.unproven").to_owned(),
+                        Some(pairing::refusal::APP_BUSY) => {
+                            tr!("agent_link.error.app_busy").to_owned()
+                        }
+                        Some(pairing::refusal::TOKEN_MISMATCH) => {
+                            tr!("agent_link.error.unproven").to_owned()
+                        }
                         Some(pairing::refusal::UNKNOWN_ROLE | pairing::refusal::UNEXPECTED) => {
                             tr!("agent_link.error.protocol").to_owned()
                         }
@@ -884,22 +1089,40 @@ impl AgentLink {
                         self.queue.retain(|queued| queued.id != id);
                     }
                 }
-                Frame::Call { id, client, deadline_ms, call } => {
+                Frame::Call {
+                    id,
+                    client,
+                    deadline_ms,
+                    call,
+                } => {
                     if phase != Phase::Ready {
                         // Calls before a verified `ready` are not trusted.
                         continue;
                     }
                     // No deadline: the bridge's own limit, as a cap.
-                    let deadline_ms = deadline_ms.unwrap_or(now_ms() + (QUEUE_TIMEOUT * 1000.) as u64);
+                    let deadline_ms =
+                        deadline_ms.unwrap_or(now_ms() + (QUEUE_TIMEOUT * 1000.) as u64);
                     match call {
                         Err(message) => self.refuse(&id, &message, None),
-                        Ok(_) if self.queue.len() >= QUEUE_LIMIT => self.refuse(&id, tr!("agent_link.error.queue_full"), None),
+                        Ok(_) if self.queue.len() >= QUEUE_LIMIT => {
+                            self.refuse(&id, tr!("agent_link.error.queue_full"), None)
+                        }
                         Ok((name, arguments)) => {
-                            if !client.is_empty() && !(name == "agent_activity" && arguments.get("phase").and_then(Value::as_str) == Some("finished")) {
-                                self.status = Status::Connected { client: Some(client.clone()) };
+                            if !client.is_empty()
+                                && !(name == "agent_activity"
+                                    && arguments.get("phase").and_then(Value::as_str)
+                                        == Some("finished"))
+                            {
+                                self.status = Status::Connected {
+                                    client: Some(client.clone()),
+                                };
                             }
                             if name != "agent_activity" {
-                                self.observe_work(&client, Activity::for_call(&name, &arguments), now);
+                                self.observe_work(
+                                    &client,
+                                    Activity::for_call(&name, &arguments),
+                                    now,
+                                );
                             }
                             let changes = needs_grant(&name, &arguments);
                             let epoch = self.epoch;
@@ -924,7 +1147,9 @@ impl AgentLink {
             if now - started > READY_TIMEOUT {
                 self.fail(now, tr!("agent_link.error.connect_timeout").into());
             } else {
-                ctx.request_repaint_after(Duration::from_secs_f64((READY_TIMEOUT - (now - started)).max(0.1)));
+                ctx.request_repaint_after(Duration::from_secs_f64(
+                    (READY_TIMEOUT - (now - started)).max(0.1),
+                ));
             }
         }
     }
@@ -932,13 +1157,15 @@ impl AgentLink {
     /// Drops calls past their deadline and answers those that waited longer
     /// than the bridge will. The only place deadlines are checked.
     fn expire(&mut self, now: f64) {
-        self.work.retain(|_, work| work.explicit || now - work.updated < ACTIVITY_LINGER);
+        self.work
+            .retain(|_, work| work.explicit || now - work.updated < ACTIVITY_LINGER);
         // The bridge has already answered calls that are about to pass their
         // deadline; running them would only change the model unseen.
         let limit = now_ms() + DEADLINE_MARGIN_MS;
         self.queue.retain(|queued| queued.deadline_ms > limit);
-        let (stale, kept): (VecDeque<Queued>, VecDeque<Queued>) =
-            std::mem::take(&mut self.queue).into_iter().partition(|queued| now - queued.queued_at > QUEUE_TIMEOUT);
+        let (stale, kept): (VecDeque<Queued>, VecDeque<Queued>) = std::mem::take(&mut self.queue)
+            .into_iter()
+            .partition(|queued| now - queued.queued_at > QUEUE_TIMEOUT);
         self.queue = kept;
         for queued in stale {
             self.refuse(&queued.id, tr!("agent_link.error.busy"), None);
@@ -963,8 +1190,16 @@ fn summary(name: &str, arguments: &Value) -> String {
         return name.to_owned();
     }
     let mut tools: Vec<&str> = Vec::new();
-    for call in arguments.get("calls").and_then(Value::as_array).into_iter().flatten() {
-        if let Some(tool) = call.get("tool").and_then(Value::as_str).filter(|tool| benchup_tools::is_mutating(tool))
+    for call in arguments
+        .get("calls")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(tool) = call
+            .get("tool")
+            .and_then(Value::as_str)
+            .filter(|tool| benchup_tools::is_mutating(tool))
             && !tools.contains(&tool)
         {
             tools.push(tool);
@@ -1026,8 +1261,11 @@ impl BenchUpApp {
                 break;
             }
             let queued = &self.agent_link.queue[index];
-            let (changes, stale, render) =
-                (queued.changes, queued.epoch != self.doc_epoch, queued.name == "render_view");
+            let (changes, stale, render) = (
+                queued.changes,
+                queued.epoch != self.doc_epoch,
+                queued.name == "render_view",
+            );
             let edits = changes && changes_model(&queued.name, &queued.arguments);
             if stale {
                 if let Some(queued) = self.agent_link.queue.remove(index) {
@@ -1043,7 +1281,11 @@ impl BenchUpApp {
                 let ask = self.agent_must_ask();
                 if ask && self.agent_link.denied {
                     if let Some(queued) = self.agent_link.queue.remove(index) {
-                        self.agent_link.refuse(&queued.id, tr!("agent_link.error.denied"), Some(tr!("agent_link.error.denied_hint")));
+                        self.agent_link.refuse(
+                            &queued.id,
+                            tr!("agent_link.error.denied"),
+                            Some(tr!("agent_link.error.denied_hint")),
+                        );
                     }
                     continue;
                 }
@@ -1077,7 +1319,9 @@ impl BenchUpApp {
                     continue;
                 }
             }
-            let Some(queued) = self.agent_link.queue.remove(index) else { break };
+            let Some(queued) = self.agent_link.queue.remove(index) else {
+                break;
+            };
             ran += 1;
             if render {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -1093,13 +1337,17 @@ impl BenchUpApp {
             let selection_before = self.selected.clone();
             let activity_report = queued.name == "agent_activity";
             let (ok, result) = if activity_report {
-                self.agent_link.report_activity(&queued.client, &queued.arguments, clock())
+                self.agent_link
+                    .report_activity(&queued.client, &queued.arguments, clock())
             } else {
                 self.run_agent_request(&queued.name, &queued.arguments, ctx)
             };
             if !activity_report {
                 let activity = Activity::for_call(&queued.name, &queued.arguments);
-                if ok { self.agent_link.observe_work(&queued.client, activity, clock()); }
+                if ok {
+                    self.agent_link
+                        .observe_work(&queued.client, activity, clock());
+                }
                 self.agent_link.last_activity = ok.then(|| (activity, clock()));
             }
             // `select` or `undo` may change the selection; in a shared
@@ -1154,11 +1402,15 @@ impl BenchUpApp {
         #[cfg(not(target_arch = "wasm32"))]
         {
             use std::sync::mpsc::TryRecvError;
-            let Some((id, rx, epoch)) = &self.agent_link.rendering else { return };
+            let Some((id, rx, epoch)) = &self.agent_link.rendering else {
+                return;
+            };
             let answer = match rx.try_recv() {
                 Ok(answer) => answer,
                 Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => (false, json!({"ok": false, "error": "the render failed"})),
+                Err(TryRecvError::Disconnected) => {
+                    (false, json!({"ok": false, "error": "the render failed"}))
+                }
             };
             let id = id.clone();
             let current_document = *epoch == self.doc_epoch;
@@ -1238,7 +1490,13 @@ impl BenchUpApp {
     /// read-only and lease rules for shared projects, and the selection.
     pub(super) fn tool_env(&self) -> ToolEnv {
         let mut catalog: std::collections::BTreeMap<_, _> = self.doc.model.stock_materials.clone();
-        catalog.extend(self.general_settings.stock.wood.iter().map(|stock| (stock.id, stock.definition())));
+        catalog.extend(
+            self.general_settings
+                .stock
+                .wood
+                .iter()
+                .map(|stock| (stock.id, stock.definition())),
+        );
         ToolEnv {
             // Only a view-only share is read-only. Other refusals (no
             // connection, a lease on its way) are reported when the edit is
@@ -1257,26 +1515,60 @@ impl BenchUpApp {
 
     /// Runs one request from the bridge: a tool, `run_batch`, `undo` or
     /// `render_view`.
-    pub(super) fn run_agent_request(&mut self, name: &str, arguments: &Value, ctx: &egui::Context) -> (bool, Value) {
+    pub(super) fn run_agent_request(
+        &mut self,
+        name: &str,
+        arguments: &Value,
+        ctx: &egui::Context,
+    ) -> (bool, Value) {
         match name {
-            "undo" => self.agent_undo(arguments.get("redo").and_then(Value::as_bool).unwrap_or(false), ctx),
+            "undo" => self.agent_undo(
+                arguments
+                    .get("redo")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                ctx,
+            ),
             "render_view" => render_answer(&self.doc.model, arguments),
             "run_batch" => {
-                let Some(list) = arguments.get("calls").and_then(Value::as_array).filter(|list| !list.is_empty()) else {
-                    return (false, json!({"ok": false, "error": tr!("agent_link.error.calls_list")}));
+                let Some(list) = arguments
+                    .get("calls")
+                    .and_then(Value::as_array)
+                    .filter(|list| !list.is_empty())
+                else {
+                    return (
+                        false,
+                        json!({"ok": false, "error": tr!("agent_link.error.calls_list")}),
+                    );
                 };
                 let mut calls = Vec::with_capacity(list.len());
                 for call in list {
                     let Some(tool) = call.get("tool").and_then(Value::as_str) else {
-                        return (false, json!({"ok": false, "error": tr!("agent_link.error.calls_list")}));
+                        return (
+                            false,
+                            json!({"ok": false, "error": tr!("agent_link.error.calls_list")}),
+                        );
                     };
-                    calls.push((tool.to_owned(), call.get("arguments").cloned().unwrap_or_else(|| json!({}))));
+                    calls.push((
+                        tool.to_owned(),
+                        call.get("arguments").cloned().unwrap_or_else(|| json!({})),
+                    ));
                 }
-                let dry_run = arguments.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+                let dry_run = arguments
+                    .get("dry_run")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
                 // `single` (`benchup call --live --dry-run`): one call keeps
                 // "$" text as written and answers with its own result.
-                let single = calls.len() == 1 && arguments.get("single").and_then(Value::as_bool).unwrap_or(false);
-                let label = tr!("agent_link.history_label", summary = summary(name, arguments));
+                let single = calls.len() == 1
+                    && arguments
+                        .get("single")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                let label = tr!(
+                    "agent_link.history_label",
+                    summary = summary(name, arguments)
+                );
                 let (mut value, ok) = self.run_agent_calls(&calls, !single, dry_run, &label, ctx);
                 if dry_run && let Some(object) = value.as_object_mut() {
                     object.insert("dry_run".into(), json!(true));
@@ -1284,8 +1576,17 @@ impl BenchUpApp {
                 (ok, value)
             }
             _ => {
-                let label = tr!("agent_link.history_label", summary = summary(name, arguments));
-                let (value, ok) = self.run_agent_calls(&[(name.to_owned(), arguments.clone())], false, false, &label, ctx);
+                let label = tr!(
+                    "agent_link.history_label",
+                    summary = summary(name, arguments)
+                );
+                let (value, ok) = self.run_agent_calls(
+                    &[(name.to_owned(), arguments.clone())],
+                    false,
+                    false,
+                    &label,
+                    ctx,
+                );
                 (ok, value)
             }
         }
@@ -1307,8 +1608,16 @@ impl BenchUpApp {
         let mut results: Vec<Value> = Vec::with_capacity(calls.len());
         let (mut created, mut modified) = (Vec::new(), Vec::new());
         for (index, (name, arguments)) in calls.iter().enumerate() {
-            let failure = |result: Value, earlier: Vec<Value>| batch::Applied::Failed { index, result, earlier };
-            let arguments = if batch { batch::resolve(arguments, &results) } else { Ok(arguments.clone()) };
+            let failure = |result: Value, earlier: Vec<Value>| batch::Applied::Failed {
+                index,
+                result,
+                earlier,
+            };
+            let arguments = if batch {
+                batch::resolve(arguments, &results)
+            } else {
+                Ok(arguments.clone())
+            };
             let outcome = match arguments {
                 Err(error) => Err(json!({"ok": false, "error": error,
                     "hint": "Refer to an earlier call as \"$N.field\" (N counts calls from 1), e.g. \"$1.created[0]\"."})),
@@ -1325,12 +1634,20 @@ impl BenchUpApp {
                     erased: Vec::new(),
                     joints: Vec::new(),
                 }),
-                Ok(_) if matches!(name.as_str(), "run_batch" | "undo" | "render_view") => {
-                    Err(json!({"ok": false, "error": tr!("agent_link.error.nested_session", tool = name)}))
-                }
+                Ok(_) if matches!(name.as_str(), "run_batch" | "undo" | "render_view") => Err(
+                    json!({"ok": false, "error": tr!("agent_link.error.nested_session", tool = name)}),
+                ),
                 Ok(arguments) => {
-                    let outcome = benchup_tools::execute(&mut self.doc.model, &Call::new(format!("agent-{index}"), name, arguments), &mut env);
-                    if outcome.ok { Ok(outcome) } else { Err(outcome.result) }
+                    let outcome = benchup_tools::execute(
+                        &mut self.doc.model,
+                        &Call::new(format!("agent-{index}"), name, arguments),
+                        &mut env,
+                    );
+                    if outcome.ok {
+                        Ok(outcome)
+                    } else {
+                        Err(outcome.result)
+                    }
                 }
             };
             let mut outcome = match outcome {
@@ -1350,7 +1667,10 @@ impl BenchUpApp {
             }
             results.push(outcome.result);
         }
-        let selection = calls.iter().any(|(name, _)| name == "select").then(|| env.selection.clone());
+        let selection = calls
+            .iter()
+            .any(|(name, _)| name == "select")
+            .then(|| env.selection.clone());
         if dry_run {
             if let Some(before) = env.before.take() {
                 self.doc.model = before;
@@ -1374,10 +1694,17 @@ impl BenchUpApp {
         // One full comparison: the model is compared once here, not again
         // while recording.
         if before != self.doc.model {
-            let transition = renderer::agent_effects::Change::between(&before, &self.doc.model, &self.doc.display);
+            let transition = renderer::agent_effects::Change::between(
+                &before,
+                &self.doc.model,
+                &self.doc.display,
+            );
             if !self.commit_changed_edit(label, before, ctx) {
                 // Shared edit access lapsed: rolled back whole.
-                return (json!({"ok": false, "error": self.shared_edit_block_reason(ctx)}), false);
+                return (
+                    json!({"ok": false, "error": self.shared_edit_block_reason(ctx)}),
+                    false,
+                );
             }
             self.agent_link.visuals.record(transition, clock());
         }
@@ -1396,7 +1723,9 @@ impl BenchUpApp {
             .into_iter()
             .filter(|id| model.entity_in_context(*id) == Some(*id) && !model.is_hidden(*id))
             .collect();
-        if !focus.is_empty() && !(self.account.sharing_available() && self.doc.shared_project.is_some()) {
+        if !focus.is_empty()
+            && !(self.account.sharing_available() && self.doc.shared_project.is_some())
+        {
             self.selected = focus;
         }
     }
@@ -1410,39 +1739,62 @@ impl BenchUpApp {
     }
 
     fn agent_undo(&mut self, redo: bool, ctx: &egui::Context) -> (bool, Value) {
-        let label = if redo { self.doc.history.redo_label() } else { self.doc.history.undo_label() }.map(str::to_owned);
+        let label = if redo {
+            self.doc.history.redo_label()
+        } else {
+            self.doc.history.undo_label()
+        }
+        .map(str::to_owned);
         let Some(label) = label else {
-            let error = if redo { tr!("agent_link.error.nothing_to_redo") } else { tr!("agent_link.error.nothing_to_undo") };
+            let error = if redo {
+                tr!("agent_link.error.nothing_to_redo")
+            } else {
+                tr!("agent_link.error.nothing_to_undo")
+            };
             return (false, json!({"ok": false, "error": error}));
         };
         if !self.shared_edit_allowed(ctx) {
-            return (false, json!({"ok": false, "error": self.shared_edit_block_reason(ctx)}));
+            return (
+                false,
+                json!({"ok": false, "error": self.shared_edit_block_reason(ctx)}),
+            );
         }
         let position = self.doc.history.position();
         let before = self.doc.model.clone();
         self.undo(ctx, redo);
         if self.doc.history.position() == position {
-            return (false, json!({"ok": false, "error": self.shared_edit_block_reason(ctx)}));
+            return (
+                false,
+                json!({"ok": false, "error": self.shared_edit_block_reason(ctx)}),
+            );
         }
-        let transition = renderer::agent_effects::Change::between(&before, &self.doc.model, &self.doc.display);
+        let transition =
+            renderer::agent_effects::Change::between(&before, &self.doc.model, &self.doc.display);
         self.agent_link.visuals.record(transition, clock());
         let key = if redo { "redone" } else { "undone" };
         let mut result = json!({"ok": true});
         result[key] = json!(label);
         (true, result)
     }
-
 }
 
 /// The answer to `render_view` for `model`.
 fn render_answer(model: &Model, arguments: &Value) -> (bool, Value) {
-    let view = arguments.get("view").and_then(Value::as_str).unwrap_or("iso");
-    let size =
-        |key: &str, default: u32| arguments.get(key).and_then(Value::as_u64).map_or(default, |v| v.min(u64::from(u32::MAX)) as u32);
+    let view = arguments
+        .get("view")
+        .and_then(Value::as_str)
+        .unwrap_or("iso");
+    let size = |key: &str, default: u32| {
+        arguments
+            .get(key)
+            .and_then(Value::as_u64)
+            .map_or(default, |v| v.min(u64::from(u32::MAX)) as u32)
+    };
     match benchup_tools::render::render(model, view, size("width", 1000), size("height", 750)) {
-        Ok(rendered) => {
-            (true, json!({"ok": true, "png_base64": benchup_tools::render::base64(&rendered.png), "info": rendered.info}))
-        }
+        Ok(rendered) => (
+            true,
+            json!({"ok": true, "png_base64": benchup_tools::render::base64(&rendered.png), "info": rendered.info}),
+        ),
         Err(error) => (false, json!({"ok": false, "error": error})),
     }
 }

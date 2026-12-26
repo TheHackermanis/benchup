@@ -1,17 +1,17 @@
-mod realtime;
 mod account;
-mod server_config;
 mod app;
-mod identity;
 mod brand_mark;
 mod cutting_layout;
 mod cutting_plan;
-mod environment;
 mod empty_state;
+mod environment;
 mod estimate_pdf;
-mod pdf_header;
 mod icons;
+mod identity;
 mod inspector_table;
+mod pdf_header;
+mod realtime;
+mod server_config;
 pub(crate) use benchup_io::{interchange, mesh_exchange};
 mod modal;
 mod natural_text;
@@ -21,17 +21,17 @@ mod release_notes;
 mod renderer;
 mod screenshots;
 mod shadows;
-#[cfg(not(target_arch = "wasm32"))]
-mod viewport_workers;
 mod storage;
 mod theme;
 #[cfg(not(target_arch = "wasm32"))]
 mod updates;
+#[cfg(not(target_arch = "wasm32"))]
+mod viewport_workers;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use updates::initialize as initialize_updater;
-#[cfg(not(target_arch = "wasm32"))]
 pub use identity::{APP_ID, preferences_path};
+#[cfg(not(target_arch = "wasm32"))]
+pub use updates::initialize as initialize_updater;
 
 pub use app::BenchUpApp;
 

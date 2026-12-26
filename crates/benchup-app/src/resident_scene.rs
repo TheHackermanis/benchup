@@ -3,16 +3,16 @@
 //! available for every other display mode and transient editing preview.
 use super::*;
 
-use crate::theme::{FacePalette, Palette};
 use crate::app::surface_appearance::{Materials, appearance_changed};
+use crate::theme::{FacePalette, Palette};
 #[path = "resident_appearance.rs"]
 mod appearance;
 #[path = "resident_bounds.rs"]
 mod bounds;
-#[path = "resident_shadows.rs"]
-mod shadows;
 #[path = "resident_markers.rs"]
 mod markers;
+#[path = "resident_shadows.rs"]
+mod shadows;
 
 // Match fragment_visibility: face ID followed by the unmodified f32 depth bits.
 #[cfg(target_arch = "wasm32")]
@@ -170,10 +170,19 @@ fn geometry_key(key: &SceneKey) -> SceneKey {
         joinery_members: key.joinery_members,
         joint_preview: key.joint_preview.clone(),
         model_revision: key.model_revision,
-        edit_context: None, camera: Camera::default(), size: DVec2::ZERO,
-        pixels_per_point: 1., display: key.display.clone(), surface_catalog: key.surface_catalog.clone(), dark: key.dark,
-        tool: benchup_core::Tool::Orbit, selected: Default::default(), hover: None,
-        outliner_hover: Default::default(), erasing: Default::default(), reference_bounds: None,
+        edit_context: None,
+        camera: Camera::default(),
+        size: DVec2::ZERO,
+        pixels_per_point: 1.,
+        display: key.display.clone(),
+        surface_catalog: key.surface_catalog.clone(),
+        dark: key.dark,
+        tool: benchup_core::Tool::Orbit,
+        selected: Default::default(),
+        hover: None,
+        outliner_hover: Default::default(),
+        erasing: Default::default(),
+        reference_bounds: None,
     };
     key.display.group_emphasis = false;
     // Reference overlays are submitted separately from the retained geometry.
@@ -270,8 +279,11 @@ pub(crate) fn edited_geometry(
     model: &Model,
 ) -> Option<std::collections::BTreeSet<u64>> {
     if source.routing_appearance.edge_controls != model.routing_appearance.edge_controls
-        || source.routing_appearance.stock_edge_controls != model.routing_appearance.stock_edge_controls
-    { return None; }
+        || source.routing_appearance.stock_edge_controls
+            != model.routing_appearance.stock_edge_controls
+    {
+        return None;
+    }
 
     use std::collections::{BTreeSet, HashSet};
     fn changed<T: PartialEq>(before: &BTreeMap<u64, T>, after: &BTreeMap<u64, T>) -> BTreeSet<u64> {
@@ -344,9 +356,16 @@ pub(crate) fn edited_geometry(
     let mut edges = changed(&source.edges, &model.edges);
     edges.extend(changed(&source.dimensions, &model.dimensions));
     if !vertices.is_empty() {
-        edges.extend(model.dimensions.values().filter(|d| {
-            d.anchors().any(|anchor| anchor.weights.iter().any(|(id, _)| vertices.contains(id)))
-        }).map(|d| d.id));
+        edges.extend(
+            model
+                .dimensions
+                .values()
+                .filter(|d| {
+                    d.anchors()
+                        .any(|anchor| anchor.weights.iter().any(|(id, _)| vertices.contains(id)))
+                })
+                .map(|d| d.id),
+        );
     }
     if !vertices.is_empty() {
         edges.extend(
@@ -383,9 +402,16 @@ pub(crate) fn edited_geometry(
     for (&id, object) in &source.objects {
         if let Some(after) = model.objects.get(&id) {
             if object.transform != after.transform {
-                faces.extend(object.entities.iter().chain(&after.entities)
-                    .filter(|id| source.wood_glue.contains_key(id) || model.wood_glue.contains_key(id))
-                    .copied());
+                faces.extend(
+                    object
+                        .entities
+                        .iter()
+                        .chain(&after.entities)
+                        .filter(|id| {
+                            source.wood_glue.contains_key(id) || model.wood_glue.contains_key(id)
+                        })
+                        .copied(),
+                );
             }
             edges.extend(
                 object
@@ -478,13 +504,17 @@ impl CaptureScene {
         self.key.size = DVec2::new(f64::from(rect.width()), f64::from(rect.height()));
         self.key.pixels_per_point = ui.ctx().pixels_per_point();
         let references = self.cache.resident_reference_mesh(&self.key, &self.model);
-        self.cache.paint_prepared_resident(&self.key, &self.model, ui, rect, references);
+        self.cache
+            .paint_prepared_resident(&self.key, &self.model, ui, rect, references);
     }
 }
 
 impl SceneCache {
     pub(crate) fn capture_resident(
-        &self, display: &benchup_core::DisplaySettings, model: Arc<Model>, revision: u64,
+        &self,
+        display: &benchup_core::DisplaySettings,
+        model: Arc<Model>,
+        revision: u64,
     ) -> Option<CaptureScene> {
         let previous = self.resident.key.as_ref()?;
         let mut key = previous.clone();
@@ -538,7 +568,9 @@ impl SceneCache {
                 previous.model_revision = geometry_key.model_revision;
                 // Catalog edits can replace only the stock faces, like other
                 // retained edits. Display-mode changes still rebuild normally.
-                previous.surface_catalog.clone_from(&geometry_key.surface_catalog);
+                previous
+                    .surface_catalog
+                    .clone_from(&geometry_key.surface_catalog);
                 previous == geometry_key
             });
             let dirty = same_style
@@ -557,14 +589,24 @@ impl SceneCache {
                     // baked attributes independently of the affected vertices.
                     let mut touched = std::collections::BTreeSet::new();
                     for (&id, object) in &model.objects {
-                        if (catalog_changed && (object.stock_material_id.is_some() || object.stock_material.is_some()))
-                            || source.objects.get(&id).is_some_and(|before| appearance_changed(before, object))
+                        if (catalog_changed
+                            && (object.stock_material_id.is_some()
+                                || object.stock_material.is_some()))
+                            || source
+                                .objects
+                                .get(&id)
+                                .is_some_and(|before| appearance_changed(before, object))
                         {
                             touched.insert(id);
                         }
                     }
                     if !touched.is_empty() {
-                        dirty.extend(model.expand_entities(&touched).into_iter().filter(|id| model.faces.contains_key(id)));
+                        dirty.extend(
+                            model
+                                .expand_entities(&touched)
+                                .into_iter()
+                                .filter(|id| model.faces.contains_key(id)),
+                        );
                     }
                 }
                 (dirty.len() < 4096).then_some(dirty)
@@ -578,11 +620,11 @@ impl SceneCache {
                     .bounds_index
                     .update(model, entities, &key.display, &touched);
                 self.resident.removed = dirty;
-                let live = self
-                    .resident
-                    .removed
-                    .iter()
-                    .any(|id| model.faces.contains_key(id) || model.edges.contains_key(id) || model.dimensions.contains_key(id));
+                let live = self.resident.removed.iter().any(|id| {
+                    model.faces.contains_key(id)
+                        || model.edges.contains_key(id)
+                        || model.dimensions.contains_key(id)
+                });
                 self.resident.overlay = live.then(|| {
                     Arc::new(Geometry::subset(
                         key,
@@ -605,7 +647,9 @@ impl SceneCache {
                 self.resident.hierarchy = Some(Arc::new(hierarchy));
                 self.resident.bounds_index = bounds::Index::new(model, entities, &key.display);
                 self.resident.source = Some(model.clone());
-                self.resident.source_catalog.clone_from(&key.surface_catalog);
+                self.resident
+                    .source_catalog
+                    .clone_from(&key.surface_catalog);
                 self.resident.overlay = None;
                 self.resident.removed.clear();
                 self.resident.builds += 1;
@@ -629,7 +673,12 @@ impl SceneCache {
         self.paint_prepared_resident(key, model, ui, rect, references);
     }
     fn paint_prepared_resident(
-        &mut self, key: &SceneKey, model: &Model, ui: &egui::Ui, rect: Rect, references: Mesh,
+        &mut self,
+        key: &SceneKey,
+        model: &Model,
+        ui: &egui::Ui,
+        rect: Rect,
+        references: Mesh,
     ) {
         let geometry = Arc::clone(self.resident.geometry.as_ref().unwrap());
         let source_bounds = self.resident.bounds.unwrap_or(geometry.bounds);
@@ -644,12 +693,17 @@ impl SceneCache {
         let toward_eye = (eye - key.camera.target).normalize();
         let light =
             (toward_eye * 0.8 - key.camera.right() * 0.45 + key.camera.up() * 0.65).normalize();
-        let appearance = self.resident.hierarchy.as_ref().unwrap().update_with_effects(
-            &mut self.resident.appearance,
-            key,
-            &self.resident.removed,
-            &self.agent_effects.starts,
-        );
+        let appearance = self
+            .resident
+            .hierarchy
+            .as_ref()
+            .unwrap()
+            .update_with_effects(
+                &mut self.resident.appearance,
+                key,
+                &self.resident.removed,
+                &self.agent_effects.starts,
+            );
         if self.resident.state_capacity != appearance.len() {
             self.resident.states = Arc::new(OnceLock::new());
             self.resident.state_capacity = appearance.len();
@@ -659,26 +713,49 @@ impl SceneCache {
         let rgba = |color: Color32| color.to_array().map(|v| v as f32 / 255.);
         let previous_shadow = self.resident.shadows.clone();
         let shadows = shadows::Map::for_scene_scaled(
-            &mut self.resident.shadows, key, bounds, geometry.origin, self.scale_transform,
+            &mut self.resident.shadows,
+            key,
+            bounds,
+            geometry.origin,
+            self.scale_transform,
         );
-        if shadows.as_ref().is_some_and(|map| previous_shadow.as_ref().is_none_or(|old| !Arc::ptr_eq(old, map))) {
+        if shadows.as_ref().is_some_and(|map| {
+            previous_shadow
+                .as_ref()
+                .is_none_or(|old| !Arc::ptr_eq(old, map))
+        }) {
             self.resident.shadow_builds += 1;
         }
         let callback = Draw {
             shadows: shadows.clone(),
-            markers: key.selected.iter().any(|id| model.edges.contains_key(id)
-                || model.routing_appearance.endpoint_control(*id).is_some()),
+            markers: key.selected.iter().any(|id| {
+                model.edges.contains_key(id)
+                    || model.routing_appearance.endpoint_control(*id).is_some()
+            }),
             appearance,
             geometry: Arc::clone(&geometry),
             overlay: self.resident.overlay.clone(),
             states: Arc::clone(&self.resident.states),
             uniform: Uniform {
                 matrix: matrix.as_mat4().to_cols_array_2d(),
-                shadow_matrix: shadows.as_ref().map_or(glam::Mat4::IDENTITY.to_cols_array_2d(),
-                    |map| map.matrix.as_mat4().to_cols_array_2d()),
+                shadow_matrix: shadows
+                    .as_ref()
+                    .map_or(glam::Mat4::IDENTITY.to_cols_array_2d(), |map| {
+                        map.matrix.as_mat4().to_cols_array_2d()
+                    }),
                 shadow_params: [
-                    if shadows.is_some() { key.display.shadow_darkness as f32 } else { 0. },
-                    if key.display.shadow_antialiasing { 1. } else { 0. }, 0.000002, 0.,
+                    if shadows.is_some() {
+                        key.display.shadow_darkness as f32
+                    } else {
+                        0.
+                    },
+                    if key.display.shadow_antialiasing {
+                        1.
+                    } else {
+                        0.
+                    },
+                    0.000002,
+                    0.,
                 ],
                 plane_matrix: matrix.inverse().transpose().as_mat4().to_cols_array_2d(),
                 eye: (eye - self.resident.geometry.as_ref().unwrap().origin)
@@ -708,7 +785,11 @@ impl SceneCache {
                 face_hovered: rgba(face_palette.hovered),
                 face_inactive: rgba(face_palette.inactive),
                 edge_selected: rgba(crate::theme::ACCENT),
-                edge_hovered: rgba(if key.tool == benchup_core::Tool::Router { palette.accent } else { palette.green }),
+                edge_hovered: rgba(if key.tool == benchup_core::Tool::Router {
+                    palette.accent
+                } else {
+                    palette.green
+                }),
                 edge_inactive: rgba(if key.dark {
                     palette.border
                 } else {
@@ -717,15 +798,22 @@ impl SceneCache {
                 edge_muted: rgba(palette.muted.gamma_multiply(0.55)),
                 edge_normal: rgba(palette.ink),
                 marker_fill: rgba(palette.paper),
-                scale_pivot: self.scale_transform.map_or([0.; 4], |scale|
-                    (scale.pivot - geometry.origin).extend(1.).as_vec4().to_array()),
-                scale_factors: self.scale_transform.map_or([1.; 4], |scale|
-                    scale.factors.extend(0.).as_vec4().to_array()),
+                scale_pivot: self.scale_transform.map_or([0.; 4], |scale| {
+                    (scale.pivot - geometry.origin)
+                        .extend(1.)
+                        .as_vec4()
+                        .to_array()
+                }),
+                scale_factors: self.scale_transform.map_or([1.; 4], |scale| {
+                    scale.factors.extend(0.).as_vec4().to_array()
+                }),
                 agent_effect: self.agent_effects.parameters(&key.camera, rect),
-                volume_low: key.reference_bounds.map_or([0.; 4], |(low, _)|
-                    (low - geometry.origin).extend(1.).as_vec4().to_array()),
-                volume_high: key.reference_bounds.map_or([0.; 4], |(_, high)|
-                    (high - geometry.origin).extend(0.).as_vec4().to_array()),
+                volume_low: key.reference_bounds.map_or([0.; 4], |(low, _)| {
+                    (low - geometry.origin).extend(1.).as_vec4().to_array()
+                }),
+                volume_high: key.reference_bounds.map_or([0.; 4], |(_, high)| {
+                    (high - geometry.origin).extend(0.).as_vec4().to_array()
+                }),
                 flags: [
                     0.,
                     if key.camera.projection == benchup_core::Projection::Parallel {
@@ -808,7 +896,8 @@ impl Geometry {
         let mut surfaces: BTreeMap<(u64, u64), Vec<(DVec3, DVec3, u32)>> = BTreeMap::new();
         let mut materials = Materials::new(model, entities, key.surface_catalog.as_deref());
         for face in model.faces.values().filter(|f| {
-            !model.reference_images.contains_key(&f.id) && dirty.is_none_or(|dirty| dirty.contains(&f.id))
+            !model.reference_images.contains_key(&f.id)
+                && dirty.is_none_or(|dirty| dirty.contains(&f.id))
                 && entities.get(f.id).displayed(&key.display)
         }) {
             // Visibility IDs also address interaction states. Retained edges
@@ -823,18 +912,35 @@ impl Geometry {
             } else {
                 None
             };
-            let finish = if material.is_none() { materials.for_face(face.id) } else { None };
+            let finish = if material.is_none() {
+                materials.for_face(face.id)
+            } else {
+                None
+            };
             let material = if model.routing_appearance.faces.contains(&face.id) {
                 Some(&benchup_core::router::CUT_COLOR)
-            } else { material };
-            let color = material.copied().or(finish.map(|surface| surface.color))
+            } else {
+                material
+            };
+            let color = material
+                .copied()
+                .or(finish.map(|surface| surface.color))
                 .map_or(face_palette.front, |[r, g, b]| Color32::from_rgb(r, g, b));
             let anchor = model.vertices[&face.vertices[0]].position;
-            let (bare, coated, glue) = cached.glue.as_ref().map_or(
-                (cached.triangles.as_slice(), &[][..], None),
-                |glue| (glue.bare.as_slice(), glue.coated.as_slice(), Some(glue.material)),
-            );
-            for (triangle, finish) in bare.iter().map(|triangle| (triangle, finish))
+            let (bare, coated, glue) =
+                cached
+                    .glue
+                    .as_ref()
+                    .map_or((cached.triangles.as_slice(), &[][..], None), |glue| {
+                        (
+                            glue.bare.as_slice(),
+                            glue.coated.as_slice(),
+                            Some(glue.material),
+                        )
+                    });
+            for (triangle, finish) in bare
+                .iter()
+                .map(|triangle| (triangle, finish))
                 .chain(coated.iter().map(|triangle| (triangle, glue)))
             {
                 for &p in triangle {
@@ -847,7 +953,11 @@ impl Geometry {
                     }
                     vertices.push(FaceVertex {
                         position: point(p),
-                        normal: model.routing_appearance.normal_at(model, face.id, p, cached.normal).as_vec3().to_array(),
+                        normal: model
+                            .routing_appearance
+                            .normal_at(model, face.id, p, cached.normal)
+                            .as_vec3()
+                            .to_array(),
                         anchor: point(anchor),
                         color: color.to_array(),
                         face_id,
@@ -907,13 +1017,17 @@ impl Geometry {
         for edge in model.edges.values().filter(|e| {
             dirty.is_none_or(|dirty| dirty.contains(&e.id))
                 && entities.get(e.id).displayed(&key.display)
-                && (!model.routing_appearance.smooth_edges.contains(&e.id) || key.display.hidden_geometry)
+                && (!model.routing_appearance.smooth_edges.contains(&e.id)
+                    || key.display.hidden_geometry)
         }) {
             // Evaluated machining vertices describe tessellation, not editable
             // drawing endpoints. Their controls are retained from the stock.
             if !model.routing_appearance.sources.contains_key(&edge.id) {
                 for vertex in [edge.a, edge.b] {
-                    endpoints.entry(vertex).or_default().push(hierarchy.slot(edge.id));
+                    endpoints
+                        .entry(vertex)
+                        .or_default()
+                        .push(hierarchy.slot(edge.id));
                 }
             }
             let state = entities.get(edge.id);
@@ -961,47 +1075,73 @@ impl Geometry {
         // reveals them for explicit edge selection/hover, never group selection.
         let mut route_markers = Vec::new();
         for (&id, control) in &model.routing_appearance.edge_controls {
-            if dirty.is_some_and(|dirty| !dirty.contains(&id)) || control.hidden
-                || control.parent.is_some_and(|parent| !entities.get(parent).displayed(&key.display))
-            { continue; }
+            if dirty.is_some_and(|dirty| !dirty.contains(&id))
+                || control.hidden
+                || control
+                    .parent
+                    .is_some_and(|parent| !entities.get(parent).displayed(&key.display))
+            {
+                continue;
+            }
             edges.push(EdgeInstance {
-                a: point(control.points[0]), b: point(control.points[1]),
-                color: palette.ink.to_array(), width: -2., interaction: hierarchy.pair(id),
+                a: point(control.points[0]),
+                b: point(control.points[1]),
+                color: palette.ink.to_array(),
+                width: -2.,
+                interaction: hierarchy.pair(id),
                 ..bytemuck::Zeroable::zeroed()
             });
         }
         for (&id, control) in model.routing_appearance.endpoint_controls() {
-            if dirty.is_some_and(|dirty| !dirty.contains(&id)) || control.hidden
-                || control.parent.is_some_and(|parent| !entities.get(parent).displayed(&key.display))
-            { continue; }
+            if dirty.is_some_and(|dirty| !dirty.contains(&id))
+                || control.hidden
+                || control
+                    .parent
+                    .is_some_and(|parent| !entities.get(parent).displayed(&key.display))
+            {
+                continue;
+            }
             for p in control.points {
-                route_markers.push(MarkerInstance { position: point(p), edges: [hierarchy.slot(id), 0, 0, 0] });
+                route_markers.push(MarkerInstance {
+                    position: point(p),
+                    edges: [hierarchy.slot(id), 0, 0, 0],
+                });
             }
         }
         // Angular strokes share the retained edge buffers, camera uniforms,
         // interaction texture and fragment depth clipping. Tessellate only
         // when their geometry changes, never during camera movement.
         for dimension in model.dimensions.values().filter(|d| {
-            key.display.dimensions && d.vertex.is_some()
+            key.display.dimensions
+                && d.vertex.is_some()
                 && dirty.is_none_or(|dirty| dirty.contains(&d.id))
                 && entities.get(d.id).displayed(&key.display)
         }) {
             for (a, b) in dimension.segments(model) {
                 edges.push(EdgeInstance {
-                    a: point(a), b: point(b), color: palette.ink.to_array(), width: -1.,
+                    a: point(a),
+                    b: point(b),
+                    color: palette.ink.to_array(),
+                    width: -1.,
                     interaction: hierarchy.pair(dimension.id),
                     ..bytemuck::Zeroable::zeroed()
                 });
             }
         }
-        let mut markers: Vec<_> = endpoints.into_iter().flat_map(|(id, edges)| {
-            let position = point(model.vertices[&id].position);
-            edges.chunks(4).map(|chunk| {
-                let mut edges = [0; 4];
-                edges[..chunk.len()].copy_from_slice(chunk);
-                MarkerInstance { position, edges }
-            }).collect::<Vec<_>>()
-        }).collect();
+        let mut markers: Vec<_> = endpoints
+            .into_iter()
+            .flat_map(|(id, edges)| {
+                let position = point(model.vertices[&id].position);
+                edges
+                    .chunks(4)
+                    .map(|chunk| {
+                        let mut edges = [0; 4];
+                        edges[..chunk.len()].copy_from_slice(chunk);
+                        MarkerInstance { position, edges }
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         markers.extend(route_markers);
         if !material_vertices.is_empty() {
             material_vertices.resize(vertices.len(), SurfaceVertex::default());
@@ -1025,7 +1165,16 @@ pub(super) fn install(
 ) {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("BenchUp resident world geometry"),
-        source: wgpu::ShaderSource::Wgsl(concat!(include_str!("surface_appearance.wgsl"), "\n", include_str!("agent_effects.wgsl"), "\n", include_str!("resident_scene.wgsl")).into()),
+        source: wgpu::ShaderSource::Wgsl(
+            concat!(
+                include_str!("surface_appearance.wgsl"),
+                "\n",
+                include_str!("agent_effects.wgsl"),
+                "\n",
+                include_str!("resident_scene.wgsl")
+            )
+            .into(),
+        ),
     });
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Resident camera"),
@@ -1059,25 +1208,28 @@ pub(super) fn install(
     });
     let visibility_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("Resident visibility and shadows"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Uint,
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Uint,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
             },
-            count: None,
-        }, wgpu::BindGroupLayoutEntry {
-            binding: 1,
-            visibility: wgpu::ShaderStages::FRAGMENT,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Uint,
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Uint,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
             },
-            count: None,
-        }],
+        ],
     });
     let edge_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("Resident edges with centerline visibility"),
@@ -1093,9 +1245,16 @@ pub(super) fn install(
                 .to_vec()
         };
         let mut buffers = vec![Some(wgpu::VertexBufferLayout {
-            array_stride: if edge { std::mem::size_of::<EdgeInstance>() }
-                else { std::mem::size_of::<FaceVertex>() } as u64,
-            step_mode: if edge { wgpu::VertexStepMode::Instance } else { wgpu::VertexStepMode::Vertex },
+            array_stride: if edge {
+                std::mem::size_of::<EdgeInstance>()
+            } else {
+                std::mem::size_of::<FaceVertex>()
+            } as u64,
+            step_mode: if edge {
+                wgpu::VertexStepMode::Instance
+            } else {
+                wgpu::VertexStepMode::Vertex
+            },
             attributes: &attributes,
         })];
         if material {
@@ -1107,12 +1266,20 @@ pub(super) fn install(
         }
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Resident viewport geometry"),
-            layout: Some(if visibility { &pipeline_layout } else { &edge_layout }),
+            layout: Some(if visibility {
+                &pipeline_layout
+            } else {
+                &edge_layout
+            }),
             vertex: wgpu::VertexState {
                 module: &shader,
-                entry_point: Some(if edge { "edge_vertex" }
-                    else if material { "material_vertex" }
-                    else { "face_vertex" }),
+                entry_point: Some(if edge {
+                    "edge_vertex"
+                } else if material {
+                    "material_vertex"
+                } else {
+                    "face_vertex"
+                }),
                 buffers: &buffers,
                 compilation_options: Default::default(),
             },
@@ -1193,18 +1360,26 @@ impl egui_wgpu::CallbackTrait for Draw {
         for geometry in &geometries {
             geometry.gpu.get_or_init(|| GeometryBuffers {
                 visibility: Mutex::new(None),
-                materials: (!geometry.materials.is_empty()).then(|| upload(
-                    device, queue, &wgpu::util::BufferInitDescriptor {
-                        label: Some("Resident procedural face attributes"),
-                        contents: bytemuck::cast_slice(&geometry.materials),
+                materials: (!geometry.materials.is_empty()).then(|| {
+                    upload(
+                        device,
+                        queue,
+                        &wgpu::util::BufferInitDescriptor {
+                            label: Some("Resident procedural face attributes"),
+                            contents: bytemuck::cast_slice(&geometry.materials),
+                            usage: wgpu::BufferUsages::VERTEX,
+                        },
+                    )
+                }),
+                markers: upload(
+                    device,
+                    queue,
+                    &wgpu::util::BufferInitDescriptor {
+                        label: Some("Resident endpoint handles"),
+                        contents: bytemuck::cast_slice(&geometry.markers),
                         usage: wgpu::BufferUsages::VERTEX,
                     },
-                )),
-                markers: upload(device, queue, &wgpu::util::BufferInitDescriptor {
-                    label: Some("Resident endpoint handles"),
-                    contents: bytemuck::cast_slice(&geometry.markers),
-                    usage: wgpu::BufferUsages::VERTEX,
-                }),
+                ),
                 faces: upload(
                     device,
                     queue,
@@ -1274,9 +1449,15 @@ impl egui_wgpu::CallbackTrait for Draw {
             }
             Arc::clone(saved.as_ref().unwrap())
         };
-        let new_shadow = self.shadows.as_ref().is_some_and(|map| map.prepared.get().is_none());
-        let shadow = self.shadows.as_ref().map(|map|
-            map.gpu.get_or_init(|| shadows::target(device, 4096.min(device.limits().max_texture_dimension_2d))));
+        let new_shadow = self
+            .shadows
+            .as_ref()
+            .is_some_and(|map| map.prepared.get().is_none());
+        let shadow = self.shadows.as_ref().map(|map| {
+            map.gpu.get_or_init(|| {
+                shadows::target(device, 4096.min(device.limits().max_texture_dimension_2d))
+            })
+        });
         let draw = self.gpu.get_or_init(|| {
             let layers = geometries
                 .iter()
@@ -1319,14 +1500,18 @@ impl egui_wgpu::CallbackTrait for Draw {
             let visibility_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("Resident centerline visibility"),
                 layout: &pipelines.visibility_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&visibility.faces),
-                }, wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(
-                        shadow.map_or(&pipelines.unshadowed, |target| &target.faces)),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&visibility.faces),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(
+                            shadow.map_or(&pipelines.unshadowed, |target| &target.faces),
+                        ),
+                    },
+                ],
             });
             DrawBuffers {
                 layers,
@@ -1357,12 +1542,20 @@ impl egui_wgpu::CallbackTrait for Draw {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Cached resident sunlight"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &target.faces, depth_slice: None, resolve_target: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                    view: &target.faces,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &target.depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.), store: wgpu::StoreOp::Store }),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.),
+                        store: wgpu::StoreOp::Store,
+                    }),
                     stencil_ops: None,
                 }),
                 ..Default::default()
@@ -1528,7 +1721,11 @@ mod tests {
             ..Default::default()
         };
         let shared = include_str!("surface_appearance.wgsl");
-        for shader in [include_str!("resident_scene.wgsl"), include_str!("edges.wgsl"), include_str!("agent_robot.wgsl")] {
+        for shader in [
+            include_str!("resident_scene.wgsl"),
+            include_str!("edges.wgsl"),
+            include_str!("agent_robot.wgsl"),
+        ] {
             let effects = include_str!("agent_effects.wgsl");
             let source = format!("{shared}\n{effects}\n{shader}");
             let module = wgsl::parse_str(&source).unwrap();
@@ -1625,11 +1822,17 @@ mod tests {
         let ctx = egui::Context::default();
         let mut model = model(1025);
         let face = *model.faces.keys().next().unwrap();
-        let part = model.make_object(&[face].into_iter().collect(), false, "Board").unwrap();
+        let part = model
+            .make_object(&[face].into_iter().collect(), false, "Board")
+            .unwrap();
         model.objects.get_mut(&part).unwrap().stock_material_id =
             Some(benchup_core::MaterialId::new_v4());
-        let face = model.objects[&part].entities.iter().copied()
-            .find(|id| model.faces.contains_key(id)).unwrap();
+        let face = model.objects[&part]
+            .entities
+            .iter()
+            .copied()
+            .find(|id| model.faces.contains_key(id))
+            .unwrap();
         let mut faces = FaceCache::default();
         faces.update(&model);
         let mut entities = EntityCache::default();
@@ -1644,19 +1847,33 @@ mod tests {
             });
         };
         render(&key, &mut cache);
-        assert!(!cache.resident.geometry.as_ref().unwrap().materials.is_empty());
+        assert!(
+            !cache
+                .resident
+                .geometry
+                .as_ref()
+                .unwrap()
+                .materials
+                .is_empty()
+        );
         recipe.stain.enabled = true;
         key.surface_catalog = Some(Arc::new(Catalog::from_defaults_for_test(&recipe)));
         render(&key, &mut cache);
         let overlay = Arc::clone(cache.resident.overlay.as_ref().unwrap());
-        assert_eq!(cache.resident.removed, std::collections::BTreeSet::from([face]));
+        assert_eq!(
+            cache.resident.removed,
+            std::collections::BTreeSet::from([face])
+        );
         assert_eq!(overlay.faces.len(), 3);
         assert_eq!(overlay.materials.len(), 3);
         key.selected.insert(part);
         key.camera.yaw += 0.5;
         render(&key, &mut cache);
         assert_eq!(cache.resident.builds, 1);
-        assert!(Arc::ptr_eq(cache.resident.overlay.as_ref().unwrap(), &overlay));
+        assert!(Arc::ptr_eq(
+            cache.resident.overlay.as_ref().unwrap(),
+            &overlay
+        ));
     }
 
     #[test]
@@ -1679,27 +1896,74 @@ mod tests {
         };
         render(&model, &mut key, &mut cache);
         let geometry = cache.resident.geometry.as_ref().unwrap().clone();
-        let id = model.add_angular_dimension(DVec3::Z, DVec3::new(4., 0., 1.), DVec3::new(0., 4., 1.)).unwrap();
+        let id = model
+            .add_angular_dimension(DVec3::Z, DVec3::new(4., 0., 1.), DVec3::new(0., 4., 1.))
+            .unwrap();
         render(&model, &mut key, &mut cache);
-        assert!(Arc::ptr_eq(&geometry, cache.resident.geometry.as_ref().unwrap()));
-        assert_eq!(cache.resident.overlay.as_ref().unwrap().edges.iter().filter(|e| e.width < 0.).count(), 34);
+        assert!(Arc::ptr_eq(
+            &geometry,
+            cache.resident.geometry.as_ref().unwrap()
+        ));
+        assert_eq!(
+            cache
+                .resident
+                .overlay
+                .as_ref()
+                .unwrap()
+                .edges
+                .iter()
+                .filter(|e| e.width < 0.)
+                .count(),
+            34
+        );
         key.camera.yaw += 0.5;
         key.selected.insert(id);
         key.display.edges = false;
         render(&model, &mut key, &mut cache);
-        assert!(Arc::ptr_eq(&geometry, cache.resident.geometry.as_ref().unwrap()));
-        model.move_selection(&std::collections::BTreeSet::from([id]), DVec3::Z).unwrap();
+        assert!(Arc::ptr_eq(
+            &geometry,
+            cache.resident.geometry.as_ref().unwrap()
+        ));
+        model
+            .move_selection(&std::collections::BTreeSet::from([id]), DVec3::Z)
+            .unwrap();
         render(&model, &mut key, &mut cache);
-        assert!(Arc::ptr_eq(&geometry, cache.resident.geometry.as_ref().unwrap()));
+        assert!(Arc::ptr_eq(
+            &geometry,
+            cache.resident.geometry.as_ref().unwrap()
+        ));
         assert_eq!(cache.resident.builds, 1);
-        assert_eq!(cache.resident.removed, std::collections::BTreeSet::from([id]));
+        assert_eq!(
+            cache.resident.removed,
+            std::collections::BTreeSet::from([id])
+        );
         assert_eq!(cache.resident.overlay.as_ref().unwrap().edges.len(), 34);
         key.display.dimensions = false;
         render(&model, &mut key, &mut cache);
-        assert!(cache.resident.geometry.as_ref().unwrap().edges.iter().all(|e| e.width >= 0.));
+        assert!(
+            cache
+                .resident
+                .geometry
+                .as_ref()
+                .unwrap()
+                .edges
+                .iter()
+                .all(|e| e.width >= 0.)
+        );
         key.display.dimensions = true;
         render(&model, &mut key, &mut cache);
-        assert_eq!(cache.resident.geometry.as_ref().unwrap().edges.iter().filter(|e| e.width < 0.).count(), 34);
+        assert_eq!(
+            cache
+                .resident
+                .geometry
+                .as_ref()
+                .unwrap()
+                .edges
+                .iter()
+                .filter(|e| e.width < 0.)
+                .count(),
+            34
+        );
     }
 
     #[test]
@@ -1718,7 +1982,8 @@ mod tests {
         key.selected = selected;
         let mut geometry = None;
         for factor in [1., 1.5, 0.75, 2., 1.] {
-            plan.update(&mut preview, DVec3::ZERO, factor, None).unwrap();
+            plan.update(&mut preview, DVec3::ZERO, factor, None)
+                .unwrap();
             key.model_revision = snapshot.update_scene(&preview);
             faces.update_for_revision(&preview, key.model_revision);
             entities.update_for_revision(&preview, key.model_revision);
@@ -1729,7 +1994,9 @@ mod tests {
             let current = cache.resident.geometry.as_ref().unwrap();
             if let Some(original) = &geometry {
                 assert!(Arc::ptr_eq(original, current));
-            } else { geometry = Some(Arc::clone(current)); }
+            } else {
+                geometry = Some(Arc::clone(current));
+            }
             assert_eq!(cache.resident.builds, 1);
             assert!(cache.resident.removed.len() <= 4);
         }
@@ -1824,22 +2091,34 @@ mod tests {
         use std::collections::BTreeSet;
         let mut stock = Model::default();
         let points = [DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y];
-        for i in 0..4 { stock.add_edge(points[i], points[(i + 1) % 4]).unwrap(); }
+        for i in 0..4 {
+            stock.add_edge(points[i], points[(i + 1) % 4]).unwrap();
+        }
         let face = *stock.faces.keys().next().unwrap();
         stock.push_pull(face, 0.1).unwrap();
-        let board = stock.make_object(&stock.root_entities(), false, "Board").unwrap();
+        let board = stock
+            .make_object(&stock.root_entities(), false, "Board")
+            .unwrap();
         let edge = *stock.edges.keys().next().unwrap();
-        stock.routes.insert(edge, benchup_core::router::Settings {
-            profile: benchup_core::router::Profile::Roundover, ..Default::default()
-        });
+        stock.routes.insert(
+            edge,
+            benchup_core::router::Settings {
+                profile: benchup_core::router::Profile::Roundover,
+                ..Default::default()
+            },
+        );
         stock.paste_entities(&model(1024), DVec3::splat(10.));
         let evaluated = stock.evaluate_joinery();
         assert!(evaluated.errors.is_empty(), "{:?}", evaluated.errors);
         let model = evaluated.model;
-        let mut faces = FaceCache::default(); faces.update(&model);
-        let mut entities = EntityCache::default(); entities.update(&model);
+        let mut faces = FaceCache::default();
+        faces.update(&model);
+        let mut entities = EntityCache::default();
+        entities.update(&model);
         let mut key = key();
-        key.selected = model.routing_appearance.selection_entities(&BTreeSet::from([edge]));
+        key.selected = model
+            .routing_appearance
+            .selection_entities(&BTreeSet::from([edge]));
         let ctx = egui::Context::default();
         let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| {
             assert!(supported(&key, &model, &faces));
@@ -1854,10 +2133,25 @@ mod tests {
             let controls: Vec<_> = geometry.edges.iter().filter(|e| e.width == -2.).collect();
             assert_eq!(controls.len(), 1);
             assert_eq!(controls[0].interaction[1], control_slot);
-            let markers: Vec<_> = geometry.markers.iter().filter(|marker| marker.edges.iter().any(|&slot|
-                slot != 0 && state[slot as usize] & appearance::SELECTED != 0)).collect();
-            assert_eq!(markers.len(), 2, "generated profile endpoints must not become handles");
-            for (marker, point) in markers.iter().zip(model.routing_appearance.edge_controls[&edge].points) {
+            let markers: Vec<_> = geometry
+                .markers
+                .iter()
+                .filter(|marker| {
+                    marker
+                        .edges
+                        .iter()
+                        .any(|&slot| slot != 0 && state[slot as usize] & appearance::SELECTED != 0)
+                })
+                .collect();
+            assert_eq!(
+                markers.len(),
+                2,
+                "generated profile endpoints must not become handles"
+            );
+            for (marker, point) in markers
+                .iter()
+                .zip(model.routing_appearance.edge_controls[&edge].points)
+            {
                 let world = DVec3::from_array(marker.position.map(f64::from)) + geometry.origin;
                 assert!(world.distance(point) < 1e-5);
             }
@@ -1866,13 +2160,34 @@ mod tests {
             cache.prepare_resident(&key, &model, &faces, &entities, ui);
             key.selected.insert(board);
             cache.prepare_resident(&key, &model, &faces, &entities, ui);
-            assert_eq!(cache.resident.builds, builds, "selection must reuse the GPU buffers");
-            let state = cache.resident.hierarchy.as_ref().unwrap()
-                .update(&mut appearance, &key, &BTreeSet::new());
-            assert_eq!(state[control_slot as usize] & appearance::SELECTED, 0,
-                "selecting the board must not reveal the source edge controls");
-            assert!(!cache.resident.geometry.as_ref().unwrap().markers.iter().any(|marker|
-                marker.edges.iter().any(|&slot| slot != 0 && state[slot as usize] & appearance::SELECTED != 0)));
+            assert_eq!(
+                cache.resident.builds, builds,
+                "selection must reuse the GPU buffers"
+            );
+            let state = cache.resident.hierarchy.as_ref().unwrap().update(
+                &mut appearance,
+                &key,
+                &BTreeSet::new(),
+            );
+            assert_eq!(
+                state[control_slot as usize] & appearance::SELECTED,
+                0,
+                "selecting the board must not reveal the source edge controls"
+            );
+            assert!(
+                !cache
+                    .resident
+                    .geometry
+                    .as_ref()
+                    .unwrap()
+                    .markers
+                    .iter()
+                    .any(|marker| {
+                        marker.edges.iter().any(|&slot| {
+                            slot != 0 && state[slot as usize] & appearance::SELECTED != 0
+                        })
+                    })
+            );
         });
     }
 
@@ -1978,8 +2293,11 @@ mod tests {
             .make_object(&BTreeSet::from([child]), false, "Root")
             .unwrap();
         // Grouping copies descendants and assigns their current entity IDs.
-        let child = *model.objects[&root].entities.iter()
-            .find(|id| model.objects.contains_key(id)).unwrap();
+        let child = *model.objects[&root]
+            .entities
+            .iter()
+            .find(|id| model.objects.contains_key(id))
+            .unwrap();
         model.locked.insert(child);
         let face = *model
             .faces
@@ -2059,10 +2377,18 @@ mod tests {
         let rect = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.));
         let mut geometry = None;
         let mut animation = agent_effects::State::default();
-        for (now, mode) in [(5., Some(agent_effects::Mode::Looking)),
+        for (now, mode) in [
+            (5., Some(agent_effects::Mode::Looking)),
             (5.3, Some(agent_effects::Mode::Looking)),
-            (5.6, Some(agent_effects::Mode::Preparing)), (6.1, None)] {
-            key.selected = model.faces.keys().take(if now > 5. { 10 } else { 0 }).copied().collect();
+            (5.6, Some(agent_effects::Mode::Preparing)),
+            (6.1, None),
+        ] {
+            key.selected = model
+                .faces
+                .keys()
+                .take(if now > 5. { 10 } else { 0 })
+                .copied()
+                .collect();
             cache.agent_effects = animation.frame(now, mode.map(|mode| (mode, 5.)), model.bounds());
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let references = cache.resident_reference_mesh(&key, &model);
@@ -2070,7 +2396,9 @@ mod tests {
             });
             output.textures_delta.clear();
             let current = cache.resident.geometry.as_ref().unwrap();
-            if let Some(previous) = &geometry { assert!(Arc::ptr_eq(previous, current)); }
+            if let Some(previous) = &geometry {
+                assert!(Arc::ptr_eq(previous, current));
+            }
             geometry = Some(current.clone());
             assert_eq!(cache.resident_builds(), 1);
         }
@@ -2092,8 +2420,10 @@ mod tests {
         let values = hierarchy.update_with_effects(&mut cache, &key, &Default::default(), &starts);
         assert_eq!(values[slot] & 128, 128);
         assert_eq!(values[slot] >> 8, 4_095_500);
-        assert!(Arc::ptr_eq(&values,
-            &hierarchy.update_with_effects(&mut cache, &key, &Default::default(), &starts)));
+        assert!(Arc::ptr_eq(
+            &values,
+            &hierarchy.update_with_effects(&mut cache, &key, &Default::default(), &starts)
+        ));
         let restored = hierarchy.update(&mut cache, &key, &Default::default());
         assert_eq!(restored[slot] & 128, 0);
         assert_eq!(restored[slot] >> 8, 0);
@@ -2123,25 +2453,55 @@ mod tests {
     #[test]
     fn glue_frame_edits_refresh_cached_and_retained_coordinates_without_retriangulating() {
         let mut source = model(1);
-        let owner = source.make_object(&source.root_entities(), false, "Part").unwrap();
+        let owner = source
+            .make_object(&source.root_entities(), false, "Part")
+            .unwrap();
         let id = *source.faces.keys().next().unwrap();
         assert!(source.glue_face(id));
         let mut faces = FaceCache::default();
         faces.update(&source);
         let point = source.vertices[&source.faces[&id].vertices[1]].position;
-        let initial = faces.get(id).glue.as_ref().unwrap().material.coordinates(point);
+        let initial = faces
+            .get(id)
+            .glue
+            .as_ref()
+            .unwrap()
+            .material
+            .coordinates(point);
         let triangles = faces.get(id).triangles.as_ptr();
         let mut rotated = source.clone();
-        rotated.objects.get_mut(&owner).unwrap().transform = Some(benchup_core::InstanceTransform {
-            basis: glam::DMat3::from_rotation_z(std::f64::consts::FRAC_PI_2),
-            ..Default::default()
-        });
-        assert_eq!(edited_geometry(&source, &rotated).unwrap(), std::collections::BTreeSet::from([id]));
+        rotated.objects.get_mut(&owner).unwrap().transform =
+            Some(benchup_core::InstanceTransform {
+                basis: glam::DMat3::from_rotation_z(std::f64::consts::FRAC_PI_2),
+                ..Default::default()
+            });
+        assert_eq!(
+            edited_geometry(&source, &rotated).unwrap(),
+            std::collections::BTreeSet::from([id])
+        );
         faces.update(&rotated);
         assert_eq!(faces.get(id).triangles.as_ptr(), triangles);
-        assert_ne!(faces.get(id).glue.as_ref().unwrap().material.coordinates(point), initial);
+        assert_ne!(
+            faces
+                .get(id)
+                .glue
+                .as_ref()
+                .unwrap()
+                .material
+                .coordinates(point),
+            initial
+        );
         faces.update(&source);
-        assert_eq!(faces.get(id).glue.as_ref().unwrap().material.coordinates(point), initial);
+        assert_eq!(
+            faces
+                .get(id)
+                .glue
+                .as_ref()
+                .unwrap()
+                .material
+                .coordinates(point),
+            initial
+        );
     }
 
     #[test]
@@ -2160,9 +2520,22 @@ mod tests {
         let ctx = egui::Context::default();
         let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| {
             let hierarchy = appearance::Hierarchy::new(&coated, &entities, &faces);
-            let mesh = Geometry::subset(&key(), &coated, &faces, &entities, ui, &hierarchy, Some(&dirty), None);
+            let mesh = Geometry::subset(
+                &key(),
+                &coated,
+                &faces,
+                &entities,
+                ui,
+                &hierarchy,
+                Some(&dirty),
+                None,
+            );
             assert_eq!(mesh.faces.len(), 3);
-            assert!(mesh.materials.iter().all(|vertex| vertex.finish == [255, 255, 255, 0]));
+            assert!(
+                mesh.materials
+                    .iter()
+                    .all(|vertex| vertex.finish == [255, 255, 255, 0])
+            );
             assert_eq!(mesh.materials.len(), 3);
         });
         faces.update(&source);
@@ -2206,7 +2579,10 @@ mod tests {
     fn shadow_projection_and_cache_invalidation() {
         let mut scene = key();
         scene.display.shadows = true;
-        assert_eq!(shadows::validate(&scene, (DVec3::splat(-100.), DVec3::splat(100.))).unwrap(), 27);
+        assert_eq!(
+            shadows::validate(&scene, (DVec3::splat(-100.), DVec3::splat(100.))).unwrap(),
+            27
+        );
     }
 
     #[test]
@@ -2245,8 +2621,15 @@ mod tests {
         key.selected.insert(*model.faces.keys().next().unwrap());
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             let references = cache.resident_reference_mesh(&key, &model);
-            cache.paint_resident(&key, &model, &faces, &entities, ui,
-                Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.)), references);
+            cache.paint_resident(
+                &key,
+                &model,
+                &faces,
+                &entities,
+                ui,
+                Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.)),
+                references,
+            );
         });
         output.textures_delta.clear();
         let original_appearance = cache.resident.appearance.values.clone();
@@ -2254,23 +2637,44 @@ mod tests {
         display.axes = false;
         display.grid = false;
         display.guides = false;
-        let mut capture = cache.capture_resident(&display, model.clone(), key.model_revision).unwrap();
+        let mut capture = cache
+            .capture_resident(&display, model.clone(), key.model_revision)
+            .unwrap();
         assert!(capture.key.selected.is_empty());
         assert!(capture.key.edit_context.is_none());
-        assert!(Arc::ptr_eq(cache.resident.geometry.as_ref().unwrap(),
-            capture.cache.resident.geometry.as_ref().unwrap()));
-        assert!(Arc::ptr_eq(cache.resident.hierarchy.as_ref().unwrap(),
-            capture.cache.resident.hierarchy.as_ref().unwrap()));
-        assert!(!Arc::ptr_eq(&cache.resident.states, &capture.cache.resident.states));
+        assert!(Arc::ptr_eq(
+            cache.resident.geometry.as_ref().unwrap(),
+            capture.cache.resident.geometry.as_ref().unwrap()
+        ));
+        assert!(Arc::ptr_eq(
+            cache.resident.hierarchy.as_ref().unwrap(),
+            capture.cache.resident.hierarchy.as_ref().unwrap()
+        ));
+        assert!(!Arc::ptr_eq(
+            &cache.resident.states,
+            &capture.cache.resident.states
+        ));
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            capture.paint(ui, Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.)), &key.camera);
+            capture.paint(
+                ui,
+                Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.)),
+                &key.camera,
+            );
         });
         output.textures_delta.clear();
         assert_eq!(capture.cache.resident.builds, 0);
         assert_eq!(cache.resident.appearance.values, original_appearance);
-        assert!(cache.capture_resident(&display, model.clone(), key.model_revision + 1).is_none());
+        assert!(
+            cache
+                .capture_resident(&display, model.clone(), key.model_revision + 1)
+                .is_none()
+        );
         display.color_by_tag = !display.color_by_tag;
-        assert!(cache.capture_resident(&display, model, key.model_revision).is_none());
+        assert!(
+            cache
+                .capture_resident(&display, model, key.model_revision)
+                .is_none()
+        );
     }
 
     #[test]
@@ -2285,19 +2689,33 @@ mod tests {
         let mut key = key();
         key.display.shadows = true;
         for view in 0..8 {
-            key.camera = crate::screenshots::view_camera(
-                &model, &Camera::default(), view, [800, 600],
-            );
+            key.camera =
+                crate::screenshots::view_camera(&model, &Camera::default(), view, [800, 600]);
             assert!(supported(&key, &model, &faces), "view {view}");
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 cache.prepare_resident(&key, &model, &faces, &entities, ui);
                 let references = cache.resident_reference_mesh(&key, &model);
-                cache.paint_resident(&key, &model, &faces, &entities, ui,
-                    Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.)), references);
+                cache.paint_resident(
+                    &key,
+                    &model,
+                    &faces,
+                    &entities,
+                    ui,
+                    Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.)),
+                    references,
+                );
             });
             output.textures_delta.clear();
-            assert_eq!(cache.resident_builds(), 1, "geometry rebuilt for view {view}");
-            assert_eq!(cache.resident_shadow_builds(), 1, "sunlight rebuilt for view {view}");
+            assert_eq!(
+                cache.resident_builds(),
+                1,
+                "geometry rebuilt for view {view}"
+            );
+            assert_eq!(
+                cache.resident_shadow_builds(),
+                1,
+                "sunlight rebuilt for view {view}"
+            );
         }
     }
 
@@ -2330,9 +2748,15 @@ mod tests {
 
     #[test]
     fn resident_reference_mesh_keeps_the_volume_when_geometry_moves_away() {
-        let volume = (DVec3::new(-0.128, -0.128, 0.), DVec3::new(0.128, 0.128, 0.256));
+        let volume = (
+            DVec3::new(-0.128, -0.128, 0.),
+            DVec3::new(0.128, 0.128, 0.256),
+        );
         let cache = SceneCache::default();
-        for projection in [benchup_core::Projection::Perspective, benchup_core::Projection::Parallel] {
+        for projection in [
+            benchup_core::Projection::Perspective,
+            benchup_core::Projection::Parallel,
+        ] {
             let mut key = key();
             key.reference_bounds = Some(volume);
             key.camera.projection = projection;
@@ -2347,7 +2771,10 @@ mod tests {
                 for y in [volume.0.y, volume.1.y] {
                     for z in [volume.0.z, volume.1.z] {
                         let p = references.view.project_depth(DVec3::new(x, y, z)).unwrap();
-                        assert!((0. ..=1.).contains(&p.z), "reference corner clipped in {projection:?}");
+                        assert!(
+                            (0. ..=1.).contains(&p.z),
+                            "reference corner clipped in {projection:?}"
+                        );
                     }
                 }
             }

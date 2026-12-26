@@ -72,7 +72,9 @@ impl Model {
             .filter(|id| self.guides.contains_key(id))
             .collect();
         if vertices.is_empty() && dimensions.is_empty() && texts.is_empty() && guides.is_empty() {
-            return Err(tr!("core.modeling.select_geometry_a_dimension_text_or_a_guide"));
+            return Err(tr!(
+                "core.modeling.select_geometry_a_dimension_text_or_a_guide"
+            ));
         }
         let protected: BTreeSet<_> = self
             .edges
@@ -82,7 +84,9 @@ impl Model {
             .filter(|id| self.is_locked(*id))
             .collect();
         if !vertices.is_disjoint(&self.selection_vertices(&protected)) {
-            return Err(tr!("core.modeling.unlock_the_connected_geometry_before_editing_it"));
+            return Err(tr!(
+                "core.modeling.unlock_the_connected_geometry_before_editing_it"
+            ));
         }
         let mut next = self.clone();
         for id in guides {
@@ -105,7 +109,9 @@ impl Model {
             let changed = next.dimensions.get_mut(&id).unwrap();
             changed.start.point = f(a);
             changed.end.point = f(b);
-            if let Some(vertex) = &mut changed.vertex { vertex.point = f(d.vertex.as_ref().unwrap().position(self)); }
+            if let Some(vertex) = &mut changed.vertex {
+                vertex.point = f(d.vertex.as_ref().unwrap().position(self));
+            }
             changed.offset = f(a + d.offset) - f(a);
             for anchor in changed.anchors_mut() {
                 if anchor.weights.iter().any(|(id, _)| !vertices.contains(id)) {
@@ -136,9 +142,8 @@ impl Model {
             next.vertices.get_mut(&id).unwrap().position = f(self.vertices[&id].position);
         }
         next.sync_dimensions();
-        next.validate().map_err(
-            |_| tr!("core.modeling.this_change_would_collapse_an_edge_or_bend"),
-        )?;
+        next.validate()
+            .map_err(|_| tr!("core.modeling.this_change_would_collapse_an_edge_or_bend"))?;
         *self = next;
         Ok(())
     }
@@ -174,7 +179,9 @@ impl Model {
         if !pivot.is_finite() || !axis.is_finite() || !degrees.is_finite() {
             return Err(tr!("core.modeling.enter_a_finite_rotation_and_pivot"));
         }
-        let axis = axis.try_normalize().ok_or(tr!("core.modeling.choose_a_rotation_axis_first"))?;
+        let axis = axis
+            .try_normalize()
+            .ok_or(tr!("core.modeling.choose_a_rotation_axis_first"))?;
         if self.edit_context.is_some() {
             return self
                 .edit_in_context(|model| model.rotate_selection(selected, pivot, axis, degrees));
@@ -301,7 +308,9 @@ impl Model {
         }
         let entities = self.expand_entities(selected);
         if entities.iter().any(|id| self.is_locked(*id)) {
-            return Err(tr!("core.modeling.unlock_the_selected_items_and_their_children_before"));
+            return Err(tr!(
+                "core.modeling.unlock_the_selected_items_and_their_children_before"
+            ));
         }
         for face in entities
             .into_iter()
@@ -357,7 +366,9 @@ impl Model {
             .get(&object)
             .ok_or(tr!("core.modeling.click_a_face_in_a_group_or_component"))?;
         if self.is_locked(object.id) {
-            return Err(tr!("core.modeling.unlock_the_group_or_component_before_painting_it"));
+            return Err(tr!(
+                "core.modeling.unlock_the_group_or_component_before_painting_it"
+            ));
         }
         let faces: Vec<_> = self
             .expand_entities(&object.entities)
@@ -368,7 +379,9 @@ impl Model {
             return Err(tr!("core.modeling.the_group_or_component_has_no_faces_to"));
         }
         if faces.iter().any(|id| self.is_locked(*id)) {
-            return Err(tr!("core.modeling.unlock_all_faces_in_the_group_or_component"));
+            return Err(tr!(
+                "core.modeling.unlock_all_faces_in_the_group_or_component"
+            ));
         }
         let mut next = self.clone();
         for face in faces {
@@ -386,7 +399,9 @@ impl Model {
             return Err(tr!("core.modeling.unlock_the_object_before_editing_it"));
         }
         if self.parent(face).is_some() {
-            return Err(tr!("core.modeling.double_click_the_object_to_edit_its_faces"));
+            return Err(tr!(
+                "core.modeling.double_click_the_object_to_edit_its_faces"
+            ));
         }
         Ok(())
     }
@@ -406,7 +421,10 @@ impl Model {
         if let Some(id) = self
             .faces
             .values()
-            .find(|face| face.vertices.len() == vertices.len() && faces::canonical_ring(&face.vertices) == key)
+            .find(|face| {
+                face.vertices.len() == vertices.len()
+                    && faces::canonical_ring(&face.vertices) == key
+            })
             .map(|face| face.id)
         {
             // Connecting the extrusion's edges can already have filled this
@@ -474,7 +492,9 @@ impl Model {
         let rings = |face: &Face| {
             std::iter::once(&face.vertices)
                 .chain(&face.holes)
-                .flat_map(|ring| (0..ring.len()).map(move |i| key(ring[i], ring[(i + 1) % ring.len()])))
+                .flat_map(|ring| {
+                    (0..ring.len()).map(move |i| key(ring[i], ring[(i + 1) % ring.len()]))
+                })
                 .collect::<Vec<_>>()
         };
         let boundary: BTreeSet<_> = faces
@@ -978,7 +998,8 @@ impl Model {
             .faces
             .get(&face_id)
             .ok_or(tr!("core.modeling.click_a_filled_face_first"))?;
-        let plane = faces::plane(self, &face.vertices).ok_or(tr!("core.modeling.the_face_must_be_planar"))?;
+        let plane = faces::plane(self, &face.vertices)
+            .ok_or(tr!("core.modeling.the_face_must_be_planar"))?;
         let rings: Vec<_> = std::iter::once(&face.vertices)
             .chain(face.holes.iter())
             .enumerate()
@@ -1018,10 +1039,16 @@ impl Model {
             }
         }
         next.face_colors.retain(|id, _| next.faces.contains_key(id));
-        next.reference_images.retain(|id, _| next.faces.contains_key(id));
+        next.reference_images
+            .retain(|id, _| next.faces.contains_key(id));
         if self.wood_glue.contains_key(&face_id) {
             let polygons = self.glued_polygons(face_id);
-            let new: Vec<_> = next.faces.keys().filter(|id| !old_faces.contains(id)).copied().collect();
+            let new: Vec<_> = next
+                .faces
+                .keys()
+                .filter(|id| !old_faces.contains(id))
+                .copied()
+                .collect();
             for id in new {
                 next.transfer_glue(id, &polygons);
             }
@@ -1138,7 +1165,9 @@ pub struct MovePreview {
 impl MovePreview {
     pub fn new(model: &Model, selected: &BTreeSet<u64>) -> Result<Self, &'static str> {
         if model.edit_context.is_some() {
-            return Err(tr!("core.modeling.scoped_moves_require_component_synchronization"));
+            return Err(tr!(
+                "core.modeling.scoped_moves_require_component_synchronization"
+            ));
         }
         if model.selection_locked(selected) {
             return Err(tr!("core.modeling.unlock_the_selection_before_editing_it"));
@@ -1153,7 +1182,9 @@ impl MovePreview {
                 let (a, b) = d.points(model);
                 d.start.point = a;
                 d.end.point = b;
-                if let Some(vertex) = &mut d.vertex { vertex.point = vertex.position(model); }
+                if let Some(vertex) = &mut d.vertex {
+                    vertex.point = vertex.position(model);
+                }
                 for anchor in d.anchors_mut() {
                     if anchor.weights.iter().any(|(id, _)| !vertices.contains(id)) {
                         anchor.weights.clear();
@@ -1172,7 +1203,9 @@ impl MovePreview {
             .filter_map(|id| model.guides.get(id).map(|g| (*id, g.clone())))
             .collect();
         if vertices.is_empty() && dimensions.is_empty() && texts.is_empty() && guides.is_empty() {
-            return Err(tr!("core.modeling.select_geometry_a_dimension_text_or_a_guide"));
+            return Err(tr!(
+                "core.modeling.select_geometry_a_dimension_text_or_a_guide"
+            ));
         }
         let protected = model
             .edges
@@ -1182,7 +1215,9 @@ impl MovePreview {
             .filter(|id| model.is_locked(*id))
             .collect();
         if !vertices.is_disjoint(&model.selection_vertices(&protected)) {
-            return Err(tr!("core.modeling.unlock_the_connected_geometry_before_editing_it"));
+            return Err(tr!(
+                "core.modeling.unlock_the_connected_geometry_before_editing_it"
+            ));
         }
         let edges = model
             .edges
@@ -1219,8 +1254,7 @@ impl MovePreview {
     }
     /// `preview` is a clone of the source passed to `new`, reused between frames.
     pub fn update(&self, preview: &mut Model, delta: DVec3) -> Result<(), &'static str> {
-        let invalid: &str =
-            tr!("core.modeling.this_change_would_collapse_an_edge_or_bend");
+        let invalid: &str = tr!("core.modeling.this_change_would_collapse_an_edge_or_bend");
         if !delta.is_finite() {
             return Err(tr!("core.modeling.enter_a_finite_displacement"));
         }
@@ -1236,7 +1270,9 @@ impl MovePreview {
             d.clone_from(source);
             d.start.point += delta;
             d.end.point += delta;
-            if let Some(vertex) = &mut d.vertex { vertex.point += delta; }
+            if let Some(vertex) = &mut d.vertex {
+                vertex.point += delta;
+            }
             d.offset = (source.start.point + source.offset + delta) - (source.start.point + delta);
         }
         for source in &self.texts {
@@ -1329,27 +1365,47 @@ impl ScalePreview {
                 (*id, normal * model.face_area(face))
             })
             .collect();
-        let min_area = areas.values().map(|area| area.length()).fold(f64::INFINITY, f64::min);
+        let min_area = areas
+            .values()
+            .map(|area| area.length())
+            .fold(f64::INFINITY, f64::min);
         let entities = model.expand_entities(selected);
         // The shader transforms complete selected primitives. Shared vertices,
         // scoped definitions and attached annotations need the CPU edit path.
-        let gpu_bounds = (model.dimensions.is_empty() && model.texts.is_empty()
-            && model.connections.is_empty() && model.reference_images.is_empty()
+        let gpu_bounds = (model.dimensions.is_empty()
+            && model.texts.is_empty()
+            && model.connections.is_empty()
+            && model.reference_images.is_empty()
             && affected.guides.is_empty()
             && affected.edges.iter().all(|id| entities.contains(id))
-            && affected.faces.iter().all(|(id, partial)| !partial && entities.contains(id)))
-            .then(|| model.selection_bounds(selected)).flatten();
-        let min_edge = affected.edges.iter().map(|id| model.edge_length(&model.edges[id]))
+            && affected
+                .faces
+                .iter()
+                .all(|(id, partial)| !partial && entities.contains(id)))
+        .then(|| model.selection_bounds(selected))
+        .flatten();
+        let min_edge = affected
+            .edges
+            .iter()
+            .map(|id| model.edge_length(&model.edges[id]))
             .fold(f64::INFINITY, f64::min);
-        let min_altitude = affected.faces.iter().flat_map(|(id, _)| {
-            let face = &model.faces[id];
-            std::iter::once(&face.vertices).chain(face.holes.iter()).map(|ring| {
-                let origin = model.vertices[&ring[0]].position;
-                let u = (model.vertices[&ring[1]].position - origin).normalize();
-                ring.iter().skip(2).map(|id| u.cross(model.vertices[id].position - origin).length())
-                    .fold(0., f64::max)
+        let min_altitude = affected
+            .faces
+            .iter()
+            .flat_map(|(id, _)| {
+                let face = &model.faces[id];
+                std::iter::once(&face.vertices)
+                    .chain(face.holes.iter())
+                    .map(|ring| {
+                        let origin = model.vertices[&ring[0]].position;
+                        let u = (model.vertices[&ring[1]].position - origin).normalize();
+                        ring.iter()
+                            .skip(2)
+                            .map(|id| u.cross(model.vertices[id].position - origin).length())
+                            .fold(0., f64::max)
+                    })
             })
-        }).fold(f64::INFINITY, f64::min);
+            .fold(f64::INFINITY, f64::min);
         Ok(Self {
             affected,
             texts,
@@ -1364,22 +1420,33 @@ impl ScalePreview {
     /// Conservative, constant-time eligibility for a GPU-only preview. A
     /// positive diagonal transform preserves complete faces; bounds and lower
     /// singular-value limits reject numeric collapse before touching buffers.
-    pub fn gpu_factors(&self, center: DVec3, factor: f64,
-        constraint: Option<crate::inference::AxisConstraint>) -> Option<DVec3> {
+    pub fn gpu_factors(
+        &self,
+        center: DVec3,
+        factor: f64,
+        constraint: Option<crate::inference::AxisConstraint>,
+    ) -> Option<DVec3> {
         let (lo, hi) = self.gpu_bounds?;
-        if !factor.is_finite() || factor <= EPS || factor > 1e7 { return None; }
-        let factors = constraint.map_or(DVec3::splat(factor), |lock|
-            DVec3::ONE + lock.project(DVec3::ONE) * (factor - 1.));
+        if !factor.is_finite() || factor <= EPS || factor > 1e7 {
+            return None;
+        }
+        let factors = constraint.map_or(DVec3::splat(factor), |lock| {
+            DVec3::ONE + lock.project(DVec3::ONE) * (factor - 1.)
+        });
         let min = factors.min_element();
         if self.min_edge * min < EPS * 2.
             || self.min_area * min * min <= EPS * EPS * 2.
-            || self.min_altitude * min * min / factors.max_element() <= faces::TOL * 2. {
+            || self.min_altitude * min * min / factors.max_element() <= faces::TOL * 2.
+        {
             return None;
         }
-        [lo, hi].into_iter().all(|point| {
-            let point = center + (point - center) * factors;
-            point.is_finite() && point.abs().max_element() <= 1e10
-        }).then_some(factors)
+        [lo, hi]
+            .into_iter()
+            .all(|point| {
+                let point = center + (point - center) * factors;
+                point.is_finite() && point.abs().max_element() <= 1e10
+            })
+            .then_some(factors)
     }
 
     /// The destination starts as a clone of the source and is reused. Invalid
@@ -1411,7 +1478,9 @@ impl ScalePreview {
             dimension.clone_from(source);
             dimension.start.point = scale(source.start.point);
             dimension.end.point = scale(source.end.point);
-            if let Some(vertex) = &mut dimension.vertex { vertex.point = scale(source.vertex.as_ref().unwrap().point); }
+            if let Some(vertex) = &mut dimension.vertex {
+                vertex.point = scale(source.vertex.as_ref().unwrap().point);
+            }
             dimension.offset =
                 scale(source.start.point + source.offset) - scale(source.start.point);
         }

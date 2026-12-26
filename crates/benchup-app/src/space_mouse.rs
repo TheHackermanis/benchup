@@ -75,8 +75,16 @@ impl Default for Settings {
 
 impl Settings {
     pub(super) fn normalize(&mut self) {
-        for speed in [&mut self.orbit_speed, &mut self.pan_speed, &mut self.zoom_speed] {
-            *speed = if speed.is_finite() { speed.clamp(0.1, 4.) } else { 1. };
+        for speed in [
+            &mut self.orbit_speed,
+            &mut self.pan_speed,
+            &mut self.zoom_speed,
+        ] {
+            *speed = if speed.is_finite() {
+                speed.clamp(0.1, 4.)
+            } else {
+                1.
+            };
         }
     }
 }
@@ -147,12 +155,17 @@ impl Shared {
     fn driver_state(&mut self, command: u16, axis: [i16; 6], buttons: u32) -> bool {
         match command {
             DRIVER_AXIS => {
-                let triplet = |i: usize| DVec3::new(
-                    normalize_axis(axis[i]),
-                    normalize_axis(axis[i + 1]),
-                    normalize_axis(axis[i + 2]),
-                );
-                self.axes = Axes { translation: triplet(0), rotation: triplet(3) };
+                let triplet = |i: usize| {
+                    DVec3::new(
+                        normalize_axis(axis[i]),
+                        normalize_axis(axis[i + 1]),
+                        normalize_axis(axis[i + 2]),
+                    )
+                };
+                self.axes = Axes {
+                    translation: triplet(0),
+                    rotation: triplet(3),
+                };
             }
             DRIVER_BUTTONS => {
                 self.pressed |= buttons & !self.buttons;
@@ -171,7 +184,10 @@ impl Shared {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     fn spnav_event(&mut self, event: [i32; 8]) -> bool {
         let button = |number: i32| {
-            u32::try_from(number).ok().and_then(|number| 1u32.checked_shl(number)).unwrap_or(0)
+            u32::try_from(number)
+                .ok()
+                .and_then(|number| 1u32.checked_shl(number))
+                .unwrap_or(0)
         };
         match event[0] {
             0 => {
@@ -206,15 +222,18 @@ fn is_3dconnexion(vendor: u32, product: u32) -> bool {
 /// The 3Dconnexion device listed in the text of `/proc/bus/input/devices`.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn input_device_name(devices: &str) -> Option<&'static str> {
-    devices.lines().filter(|line| line.starts_with("I:")).find_map(|line| {
-        let field = |key: &str| {
-            line.split_whitespace()
-                .find_map(|field| field.strip_prefix(key))
-                .and_then(|value| u32::from_str_radix(value, 16).ok())
-        };
-        let (vendor, product) = (field("Vendor=")?, field("Product=")?);
-        is_3dconnexion(vendor, product).then(|| product_name(product))
-    })
+    devices
+        .lines()
+        .filter(|line| line.starts_with("I:"))
+        .find_map(|line| {
+            let field = |key: &str| {
+                line.split_whitespace()
+                    .find_map(|field| field.strip_prefix(key))
+                    .and_then(|value| u32::from_str_radix(value, 16).ok())
+            };
+            let (vendor, product) = (field("Vendor=")?, field("Product=")?);
+            is_3dconnexion(vendor, product).then(|| product_name(product))
+        })
 }
 
 /// kConnexionCmdHandleButtons and kConnexionCmdHandleAxis.
@@ -250,7 +269,10 @@ pub(super) fn apply(
     viewport: DVec2,
 ) {
     let sign = |invert: bool| if invert { -1. } else { 1. };
-    let Axes { translation: t, rotation: r } = axes;
+    let Axes {
+        translation: t,
+        rotation: r,
+    } = axes;
     let orbit = DVec2::new(-r.z, r.x)
         * (ORBIT_RATE * settings.orbit_speed * sign(settings.invert_orbit) * dt);
     if orbit != DVec2::ZERO {
@@ -374,13 +396,16 @@ impl SpaceMouse {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Shared> {
-        self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.shared
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
 impl BenchUpApp {
     pub(super) fn space_mouse_navigation(&mut self, ctx: &egui::Context) {
-        self.space_mouse.sync(ctx, self.general_settings.space_mouse.enabled);
+        self.space_mouse
+            .sync(ctx, self.general_settings.space_mouse.enabled);
         let (axes, pressed) = self.space_mouse.take();
         #[cfg(not(target_arch = "wasm32"))]
         let updating = self.updates.open;
@@ -476,13 +501,18 @@ mod worker {
             // events when it is installed and read raw HID otherwise.
             #[cfg(target_os = "macos")]
             if let Some(driver) = driver::Client::start(ctx.clone(), shared.clone()) {
-                return Self { stop, driver: Some(driver) };
+                return Self {
+                    stop,
+                    driver: Some(driver),
+                };
             }
             let flag = stop.clone();
             #[cfg(target_os = "linux")]
             let focused = Arc::new(AtomicBool::new(true));
             #[cfg(target_os = "linux")]
-            let source = Source { focused: focused.clone() };
+            let source = Source {
+                focused: focused.clone(),
+            };
             #[cfg(not(target_os = "linux"))]
             let source = Source {};
             let spawned = std::thread::Builder::new()
@@ -501,7 +531,10 @@ mod worker {
         }
 
         /// Only the focused window receives driver events, like other 3D apps.
-        #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(unused_variables))]
+        #[cfg_attr(
+            not(any(target_os = "macos", target_os = "linux")),
+            allow(unused_variables)
+        )]
         pub fn focus(&mut self, focused: bool) {
             #[cfg(target_os = "linux")]
             self.focused.store(focused, Ordering::Relaxed);
@@ -513,7 +546,9 @@ mod worker {
     }
 
     fn lock(shared: &Mutex<Shared>) -> std::sync::MutexGuard<'_, Shared> {
-        shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        shared
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn is_space_mouse(info: &hidapi::DeviceInfo) -> bool {
@@ -585,7 +620,10 @@ mod worker {
         let Ok(mut stream) = std::os::unix::net::UnixStream::connect(path) else {
             return false;
         };
-        if stream.set_read_timeout(Some(Duration::from_millis(100))).is_err() {
+        if stream
+            .set_read_timeout(Some(Duration::from_millis(100)))
+            .is_err()
+        {
             return false;
         }
         // Clients that send nothing stay on protocol 0: eight native ints per event.
@@ -596,7 +634,8 @@ mod worker {
             // The daemon stays up without a device, so report what is plugged in.
             if scanned.is_none_or(|time| time.elapsed() >= SCAN_INTERVAL) {
                 scanned = Some(std::time::Instant::now());
-                let devices = std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
+                let devices =
+                    std::fs::read_to_string("/proc/bus/input/devices").unwrap_or_default();
                 let device = super::input_device_name(&devices).map(str::to_owned);
                 let mut shared = lock(shared);
                 if shared.device != device {
@@ -644,7 +683,12 @@ mod worker {
         true
     }
 
-    fn read(ctx: &egui::Context, shared: &Mutex<Shared>, stop: &AtomicBool, device: &hidapi::HidDevice) {
+    fn read(
+        ctx: &egui::Context,
+        shared: &Mutex<Shared>,
+        stop: &AtomicBool,
+        device: &hidapi::HidDevice,
+    ) {
         let mut buffer = [0u8; 64];
         while !stop.load(Ordering::Relaxed) {
             match device.read_timeout(&mut buffer, 100) {
@@ -746,9 +790,15 @@ mod driver {
     static ACTIVE: Mutex<Option<(Arc<Mutex<Shared>>, egui::Context)>> = Mutex::new(None);
 
     fn with_active(update: impl FnOnce(&mut Shared) -> bool) {
-        let active = ACTIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let active = ACTIVE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some((shared, ctx)) = active.as_ref() {
-            if update(&mut shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner())) {
+            if update(
+                &mut shared
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            ) {
                 ctx.request_repaint();
             }
         }
@@ -787,15 +837,26 @@ mod driver {
     impl Client {
         pub fn start(ctx: egui::Context, shared: Arc<Mutex<Shared>>) -> Option<Self> {
             let api = api()?;
-            *ACTIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((shared, ctx));
+            *ACTIVE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((shared, ctx));
             if (api.set_handlers)(message, added, removed, true) != 0 {
-                *ACTIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+                *ACTIVE
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
                 return None;
             }
-            let id = (api.register)(MANUAL_CLIENT, c"\x07BenchUp".as_ptr().cast(), MODE_TAKE_OVER, MASK_ALL);
+            let id = (api.register)(
+                MANUAL_CLIENT,
+                c"\x07BenchUp".as_ptr().cast(),
+                MODE_TAKE_OVER,
+                MASK_ALL,
+            );
             if id == 0 {
                 (api.cleanup_handlers)();
-                *ACTIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+                *ACTIVE
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
                 return None;
             }
             (api.set_button_mask)(id, MASK_ALL_BUTTONS);
@@ -809,7 +870,16 @@ mod driver {
             self.focused = Some(focused);
             if let Some(api) = api() {
                 let mut result = 0;
-                (api.control)(self.id, if focused { CTL_ACTIVATE } else { CTL_DEACTIVATE }, 0, &mut result);
+                (api.control)(
+                    self.id,
+                    if focused {
+                        CTL_ACTIVATE
+                    } else {
+                        CTL_DEACTIVATE
+                    },
+                    0,
+                    &mut result,
+                );
             }
             if !focused {
                 // Stop moving when another app takes over the device.
@@ -827,7 +897,9 @@ mod driver {
                 (api.unregister)(self.id);
                 (api.cleanup_handlers)();
             }
-            *ACTIVE.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+            *ACTIVE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
         }
     }
 }
@@ -862,14 +934,32 @@ mod tests {
         let _reset = Reset;
         for (language, connected, denied) in [
             ("zh_CN", "已连接：My SpaceMouse", "未获准访问 3D 鼠标"),
-            ("pt_BR", "Conectado: My SpaceMouse", "O acesso ao mouse 3D não foi permitido"),
-            ("es_419", "Conectado: My SpaceMouse", "No se permitió el acceso al Mouse 3D"),
-            ("en_US", "Connected: My SpaceMouse", "3D Mouse access was not allowed"),
+            (
+                "pt_BR",
+                "Conectado: My SpaceMouse",
+                "O acesso ao mouse 3D não foi permitido",
+            ),
+            (
+                "es_419",
+                "Conectado: My SpaceMouse",
+                "No se permitió el acceso al Mouse 3D",
+            ),
+            (
+                "en_US",
+                "Connected: My SpaceMouse",
+                "3D Mouse access was not allowed",
+            ),
         ] {
             benchup_core::i18n::set_language(language);
-            assert_eq!(browser_status_label("connected", Some("My SpaceMouse")), connected);
+            assert_eq!(
+                browser_status_label("connected", Some("My SpaceMouse")),
+                connected
+            );
             assert!(browser_status_label("denied", None).starts_with(denied));
-            assert_eq!(browser_status_label("disabled", None), tr!("settings.disabled"));
+            assert_eq!(
+                browser_status_label("disabled", None),
+                tr!("settings.disabled")
+            );
         }
     }
 
@@ -958,7 +1048,10 @@ mod tests {
             I: Bus=0003 Vendor=256f Product=c635 Version=0111\n\
             N: Name=\"3Dconnexion SpaceMouse Compact\"\n";
         assert_eq!(input_device_name(devices), Some("SpaceMouse Compact"));
-        assert_eq!(input_device_name("I: Bus=0003 Vendor=046d Product=c52b Version=0111\n"), None);
+        assert_eq!(
+            input_device_name("I: Bus=0003 Vendor=046d Product=c52b Version=0111\n"),
+            None
+        );
         assert_eq!(input_device_name(""), None);
     }
 
@@ -990,15 +1083,29 @@ mod tests {
         let frame = |space_mouse: &mut SpaceMouse, time: f64| {
             let mut raw = egui::RawInput {
                 time: Some(time),
-                events: vec![wheel(), egui::Event::Zoom(0.9), egui::Event::Text("a".into())],
+                events: vec![
+                    wheel(),
+                    egui::Event::Zoom(0.9),
+                    egui::Event::Text("a".into()),
+                ],
                 ..Default::default()
             };
             space_mouse.filter_input(&mut raw);
             raw.events.len()
         };
         let mut space_mouse = SpaceMouse::default();
-        assert_eq!(frame(&mut space_mouse, 1.), 3, "an idle cap keeps mouse wheel input");
-        space_mouse.inject(Axes { rotation: DVec3::X * 0.5, ..Default::default() }, 0);
+        assert_eq!(
+            frame(&mut space_mouse, 1.),
+            3,
+            "an idle cap keeps mouse wheel input"
+        );
+        space_mouse.inject(
+            Axes {
+                rotation: DVec3::X * 0.5,
+                ..Default::default()
+            },
+            0,
+        );
         assert_eq!(frame(&mut space_mouse, 2.), 1);
         space_mouse.inject(Axes::default(), 0);
         assert_eq!(frame(&mut space_mouse, 2. + WHEEL_GRACE / 2.), 1);
@@ -1015,19 +1122,28 @@ mod tests {
 
     #[test]
     fn pulling_toward_the_user_zooms_in_and_invert_reverses_it() {
-        let axes = Axes { translation: DVec3::Y * 0.5, ..Default::default() };
+        let axes = Axes {
+            translation: DVec3::Y * 0.5,
+            ..Default::default()
+        };
         let start = Camera::default();
         let camera = moved(axes, 0.1, &Settings::default());
         assert!(camera.distance < start.distance);
         assert_eq!((camera.yaw, camera.pitch), (start.yaw, start.pitch));
-        let inverted = Settings { invert_zoom: true, ..Default::default() };
+        let inverted = Settings {
+            invert_zoom: true,
+            ..Default::default()
+        };
         assert!(moved(axes, 0.1, &inverted).distance > start.distance);
     }
 
     #[test]
     fn sliding_pans_without_rotating_or_zooming() {
         let start = Camera::default();
-        let axes = Axes { translation: DVec3::new(0.5, 0., -0.5), ..Default::default() };
+        let axes = Axes {
+            translation: DVec3::new(0.5, 0., -0.5),
+            ..Default::default()
+        };
         let camera = moved(axes, 0.1, &Settings::default());
         assert_ne!(camera.target, start.target);
         assert_eq!((camera.yaw, camera.pitch), (start.yaw, start.pitch));
@@ -1041,11 +1157,17 @@ mod tests {
     #[test]
     fn tilt_and_twist_orbit_with_a_level_horizon_and_clamped_pitch() {
         let start = Camera::default();
-        let axes = Axes { rotation: DVec3::new(0.5, 0.8, 0.), ..Default::default() };
+        let axes = Axes {
+            rotation: DVec3::new(0.5, 0.8, 0.),
+            ..Default::default()
+        };
         let camera = moved(axes, 0.1, &Settings::default());
         assert!(camera.pitch > start.pitch);
         assert_eq!(camera.yaw, start.yaw, "roll must not change the view");
-        let twist = Axes { rotation: DVec3::Z * 0.5, ..Default::default() };
+        let twist = Axes {
+            rotation: DVec3::Z * 0.5,
+            ..Default::default()
+        };
         assert!(moved(twist, 0.1, &Settings::default()).yaw > start.yaw);
         let held = moved(axes, 30., &Settings::default());
         assert!(held.pitch <= std::f64::consts::FRAC_PI_2);
@@ -1054,22 +1176,49 @@ mod tests {
 
     #[test]
     fn idle_cap_leaves_camera_unchanged_and_speed_scales_with_time() {
-        assert_eq!(moved(Axes::default(), 0.1, &Settings::default()), Camera::default());
-        let axes = Axes { rotation: DVec3::X * 0.2, ..Default::default() };
+        assert_eq!(
+            moved(Axes::default(), 0.1, &Settings::default()),
+            Camera::default()
+        );
+        let axes = Axes {
+            rotation: DVec3::X * 0.2,
+            ..Default::default()
+        };
         let start = Camera::default().pitch;
         let short = moved(axes, 0.01, &Settings::default()).pitch - start;
         let long = moved(axes, 0.02, &Settings::default()).pitch - start;
         assert!((long - 2. * short).abs() < 1e-9);
-        let fast = Settings { orbit_speed: 2., ..Default::default() };
+        let fast = Settings {
+            orbit_speed: 2.,
+            ..Default::default()
+        };
         assert!((moved(axes, 0.01, &fast).pitch - start - 2. * short).abs() < 1e-9);
     }
 
     #[test]
     fn settings_normalize_invalid_speeds_and_load_older_data() {
-        let mut settings = Settings { orbit_speed: f64::NAN, pan_speed: 10., zoom_speed: 0., ..Default::default() };
+        let mut settings = Settings {
+            orbit_speed: f64::NAN,
+            pan_speed: 10.,
+            zoom_speed: 0.,
+            ..Default::default()
+        };
         settings.normalize();
-        assert_eq!((settings.orbit_speed, settings.pan_speed, settings.zoom_speed), (1., 4., 0.1));
+        assert_eq!(
+            (
+                settings.orbit_speed,
+                settings.pan_speed,
+                settings.zoom_speed
+            ),
+            (1., 4., 0.1)
+        );
         let older: Settings = serde_json::from_str(r#"{"orbit_speed":2.0}"#).unwrap();
-        assert_eq!(older, Settings { orbit_speed: 2., ..Default::default() });
+        assert_eq!(
+            older,
+            Settings {
+                orbit_speed: 2.,
+                ..Default::default()
+            }
+        );
     }
 }

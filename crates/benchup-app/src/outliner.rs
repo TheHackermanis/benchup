@@ -1,5 +1,5 @@
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 #[derive(Clone, Copy)]
 struct OutlinerAction {
@@ -397,7 +397,6 @@ fn matching_outliner_objects(model: &Model, query: &str) -> Option<BTreeSet<u64>
     Some(visible)
 }
 
-
 impl Outliner<'_> {
     fn row(&mut self, ui: &mut egui::Ui, id: u64) -> egui::Response {
         let state = self.entities.get(id);
@@ -425,7 +424,12 @@ impl Outliner<'_> {
             (tr!("outliner.face"), "face")
         } else if self.model.texts.contains_key(&id) {
             (tr!("outliner.text"), "text")
-        } else if self.model.dimensions.get(&id).is_some_and(|d| d.vertex.is_some()) {
+        } else if self
+            .model
+            .dimensions
+            .get(&id)
+            .is_some_and(|d| d.vertex.is_some())
+        {
             (tr!("outliner.angle_dimension"), "dimension")
         } else {
             (tr!("outliner.dimension"), "dimension")
@@ -503,16 +507,37 @@ impl Outliner<'_> {
             .scope_builder(egui::UiBuilder::new().scope_id(row_id), |ui| {
                 ui.horizontal(|ui| {
                     let height = ui.spacing().interact_size.y;
-                    let width = (ui.available_width() - 2. * (height + ui.spacing().item_spacing.x))
+                    let width = (ui.available_width()
+                        - 2. * (height + ui.spacing().item_spacing.x))
                         .max(0.);
                     let response = ui.add_sized(egui::vec2(width, height), button);
-                    let material = self.materials.get(&id).copied().unwrap_or(OutlinerMaterial::None);
-                    let (rect, indicator) = ui.allocate_exact_size(egui::vec2(height, height), Sense::focusable_noninteractive());
+                    let material = self
+                        .materials
+                        .get(&id)
+                        .copied()
+                        .unwrap_or(OutlinerMaterial::None);
+                    let (rect, indicator) = ui.allocate_exact_size(
+                        egui::vec2(height, height),
+                        Sense::focusable_noninteractive(),
+                    );
                     let color = material.color(ui);
                     icons::line_icon(ui.painter(), rect.center(), material.icon(), color);
-                    let material_label = tr!("outliner.material_accessibility", material.label(), kind = kind, label = label);
-                    indicator.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), &material_label));
-                    indicator.accessible_name(material_label.clone()).on_hover_text(material_label);
+                    let material_label = tr!(
+                        "outliner.material_accessibility",
+                        material.label(),
+                        kind = kind,
+                        label = label
+                    );
+                    indicator.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::Role::Label,
+                            ui.is_enabled(),
+                            &material_label,
+                        )
+                    });
+                    indicator
+                        .accessible_name(material_label.clone())
+                        .on_hover_text(material_label);
                     let hidden = self.model.hidden.contains(&id);
                     let eye_hidden = state.hidden;
                     let eye = egui::Atom::paint(egui::vec2(18., 18.), move |ui, args| {
@@ -527,14 +552,29 @@ impl Outliner<'_> {
                             },
                         );
                     });
-                    let name = tr!("outliner.visibility_accessibility", if hidden { tr!("outliner.show") } else { tr!("outliner.hide") }, kind = kind, label = label);
+                    let name = tr!(
+                        "outliner.visibility_accessibility",
+                        if hidden {
+                            tr!("outliner.show")
+                        } else {
+                            tr!("outliner.hide")
+                        },
+                        kind = kind,
+                        label = label
+                    );
                     let tooltip = if state.hidden && !hidden {
-                        tr!("outliner.visibility_is_also_controlled_by_the_parent_object", name = name)
+                        tr!(
+                            "outliner.visibility_is_also_controlled_by_the_parent_object",
+                            name = name
+                        )
                     } else {
                         name.clone()
                     };
                     if ui
-                        .add_sized(egui::vec2(height, height), egui::Button::new(eye).frame(false))
+                        .add_sized(
+                            egui::vec2(height, height),
+                            egui::Button::new(eye).frame(false),
+                        )
                         .accessible_name(name)
                         .on_hover_text(tooltip)
                         .clicked()
@@ -546,7 +586,11 @@ impl Outliner<'_> {
                 .inner
             })
             .inner
-            .accessible_name(tr!("outliner.entity_accessibility", kind = kind, label = label))
+            .accessible_name(tr!(
+                "outliner.entity_accessibility",
+                kind = kind,
+                label = label
+            ))
             .on_hover_text(tr!(
                 "outliner.entity",
                 match paint {
@@ -801,8 +845,7 @@ impl Outliner<'_> {
                 let label = tr!("outliner.geometry", count = geometry.len());
                 let response = ui.add_sized(
                     egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                    egui::Button::selectable(false, (icon, label, egui::Atom::grow()))
-                        .truncate(),
+                    egui::Button::selectable(false, (icon, label, egui::Atom::grow())).truncate(),
                 );
                 clicked = response.clicked();
                 response
@@ -1422,7 +1465,11 @@ mod tests {
     #[test]
     fn expanded_geometry_renders_selected_text() {
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
-        let id = app.doc.model.add_text(DVec3::ZERO, DVec3::Y, "Beam label").unwrap();
+        let id = app
+            .doc
+            .model
+            .add_text(DVec3::ZERO, DVec3::Y, "Beam label")
+            .unwrap();
         app.selected.insert(id);
         let ctx = egui::Context::default();
         ctx.memory_mut(|memory| memory.set_everything_is_visible(true));
@@ -1676,12 +1723,20 @@ impl BenchUpApp {
         );
         let roots = &self.outliner_cache.roots;
         if roots.is_empty() {
-            crate::empty_state::EmptyState::new(tr!("outliner.no_objects_or_geometry_yet"), tr!("outliner.draw_geometry_or_import_a_model_to_see")).show(ui);
+            crate::empty_state::EmptyState::new(
+                tr!("outliner.no_objects_or_geometry_yet"),
+                tr!("outliner.draw_geometry_or_import_a_model_to_see"),
+            )
+            .show(ui);
             return;
         }
         let filtered_objects = &self.outliner_cache.filtered_objects;
         if filtered_objects.as_ref().is_some_and(BTreeSet::is_empty) {
-            crate::empty_state::EmptyState::new(tr!("outliner.no_matching_objects"), tr!("outliner.try_another_name_or_clear_the_search_to")).show(ui);
+            crate::empty_state::EmptyState::new(
+                tr!("outliner.no_matching_objects"),
+                tr!("outliner.try_another_name_or_clear_the_search_to"),
+            )
+            .show(ui);
             return;
         }
         let hover_id = ui.scope_id().with("outliner_drag_hover");
@@ -1804,7 +1859,10 @@ impl BenchUpApp {
                         .is_some_and(|object| !object.entities.is_empty())
                 });
                 ui.separator();
-                for (label, open) in [(tr!("outliner.expand_children"), true), (tr!("outliner.collapse_children"), false)] {
+                for (label, open) in [
+                    (tr!("outliner.expand_children"), true),
+                    (tr!("outliner.collapse_children"), false),
+                ] {
                     if ui
                         .add_enabled(has_children, Self::menu_item_button(ui, label, None))
                         .clicked()
@@ -1837,7 +1895,15 @@ impl BenchUpApp {
             self.say(ctx, message);
             return;
         }
-        self.finish_edit(if show { tr!("outliner.unhide") } else { tr!("outliner.hide") }, before, ctx);
+        self.finish_edit(
+            if show {
+                tr!("outliner.unhide")
+            } else {
+                tr!("outliner.hide")
+            },
+            before,
+            ctx,
+        );
         if context.is_some_and(|id| self.doc.model.is_hidden(id)) {
             self.navigate_context(None, ctx);
         }

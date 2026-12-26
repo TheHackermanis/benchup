@@ -22,13 +22,25 @@ fn compass_shift_matches_orbit_pan_and_can_toggle_during_drag() {
             let start = BenchUpApp::compass_center(compass.app.viewport).unwrap();
             let orbit_start = orbit.app.viewport.center();
             let pan_shift = !(button == egui::PointerButton::Middle && middle_mouse_pan);
-            let pan_modifiers = egui::Modifiers { shift: pan_shift, ..Default::default() };
-            let orbit_modifiers = egui::Modifiers { shift: !pan_shift, ..Default::default() };
+            let pan_modifiers = egui::Modifiers {
+                shift: pan_shift,
+                ..Default::default()
+            };
+            let orbit_modifiers = egui::Modifiers {
+                shift: !pan_shift,
+                ..Default::default()
+            };
             compass.pointer(start, button, true, pan_shift);
             orbit.pointer(orbit_start, button, true, pan_shift);
             let delta = egui::vec2(-28., -16.);
-            compass.frame(vec![egui::Event::PointerMoved(start + delta)], pan_modifiers);
-            orbit.frame(vec![egui::Event::PointerMoved(orbit_start + delta)], pan_modifiers);
+            compass.frame(
+                vec![egui::Event::PointerMoved(start + delta)],
+                pan_modifiers,
+            );
+            orbit.frame(
+                vec![egui::Event::PointerMoved(orbit_start + delta)],
+                pan_modifiers,
+            );
             assert_eq!(compass.app.doc.camera, orbit.app.doc.camera);
 
             // Toggle Shift: retain the gizmo's original rotation sensitivity.
@@ -45,11 +57,18 @@ fn compass_shift_matches_orbit_pan_and_can_toggle_during_drag() {
                 dv(delta) * compass.app.general_settings.pan_speed,
                 compass.app.viewport.height() as f64,
             );
-            compass.frame(vec![egui::Event::PointerMoved(start + delta * 3.)], pan_modifiers);
+            compass.frame(
+                vec![egui::Event::PointerMoved(start + delta * 3.)],
+                pan_modifiers,
+            );
             assert_eq!(compass.app.doc.camera, expected);
             assert!(matches!(
                 compass.app.gesture.as_ref().map(|g| &g.kind),
-                Some(GestureKind::Compass { pivot: None, dragged: true, .. })
+                Some(GestureKind::Compass {
+                    pivot: None,
+                    dragged: true,
+                    ..
+                })
             ));
             compass.pointer(start + delta * 3., button, false, pan_shift);
             assert!(compass.app.gesture.is_none());

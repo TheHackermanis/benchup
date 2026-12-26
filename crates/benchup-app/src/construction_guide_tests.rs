@@ -158,14 +158,24 @@ fn eraser_strokes_highlight_the_guides_they_will_delete() {
         output.shapes.iter().any(|shape| matches!(&shape.shape,
             egui::Shape::LineSegment { stroke, .. } if stroke.color == Color32::from_rgb(220, 91, 76)))
     };
-    h.pointer(point - egui::vec2(0., 20.), egui::PointerButton::Primary, true, false);
+    h.pointer(
+        point - egui::vec2(0., 20.),
+        egui::PointerButton::Primary,
+        true,
+        false,
+    );
     h.frame(
         vec![egui::Event::PointerMoved(point + egui::vec2(0., 20.))],
         egui::Modifiers::NONE,
     );
     assert!(h.app.doc.model.guides.contains_key(&id));
     assert!(erased_color(&mut h), "pending erase must tint the guide");
-    h.pointer(point + egui::vec2(0., 20.), egui::PointerButton::Primary, false, false);
+    h.pointer(
+        point + egui::vec2(0., 20.),
+        egui::PointerButton::Primary,
+        false,
+        false,
+    );
     assert!(!h.app.doc.model.guides.contains_key(&id));
     assert!(!erased_color(&mut h));
 }

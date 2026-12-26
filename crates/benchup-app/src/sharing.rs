@@ -1,7 +1,7 @@
 //! Approved project access, optimistic revisions and server-arbitrated selection leases.
-use benchup_core::tr;
 use super::*;
 use crate::account::ApiReply;
+use benchup_core::tr;
 use serde_json::{Value, json};
 use std::sync::mpsc::Receiver;
 
@@ -370,7 +370,11 @@ impl BenchUpApp {
         let path = self.project.path.clone();
         // A collaborator's revision of the same project is not a different
         // project: waiting agent calls still apply.
-        let other_project = self.doc.shared_project.as_ref().is_none_or(|open| open.id != remote.id);
+        let other_project = self
+            .doc
+            .shared_project
+            .as_ref()
+            .is_none_or(|open| open.id != remote.id);
         // Do not replace the whole project: preserve file operation / unsaved prompts.
         let edit_context = self.doc.model.edit_context;
         let previous_selection = self.sharing.desired.clone();
@@ -646,7 +650,8 @@ impl BenchUpApp {
                 if link.server.trim_end_matches('/') != self.account.server.trim_end_matches('/')
                     || !valid_id(&link.id)
                 {
-                    self.sharing.error = Some(tr!("sharing.this_file_belongs_to_a_different_or_invalid").into());
+                    self.sharing.error =
+                        Some(tr!("sharing.this_file_belongs_to_a_different_or_invalid").into());
                     return;
                 }
                 self.sharing.active = Some(link.id.clone());
@@ -733,11 +738,14 @@ impl BenchUpApp {
         true
     }
     pub(super) fn shared_selection_to_remember(&self) -> Option<&BTreeSet<u64>> {
-        (self.account.sharing_available() && self.doc.shared_project.is_some() && self.sharing.active.is_some())
-            .then_some(&self.sharing.desired)
+        (self.account.sharing_available()
+            && self.doc.shared_project.is_some()
+            && self.sharing.active.is_some())
+        .then_some(&self.sharing.desired)
     }
     pub(super) fn shared_edit_allowed(&self, ctx: &egui::Context) -> bool {
-        !self.account.sharing_available() || self.doc.shared_project.is_none()
+        !self.account.sharing_available()
+            || self.doc.shared_project.is_none()
             || (matches!(self.sharing.role.as_str(), "owner" | "edit")
                 && self.sharing.conflict.is_none()
                 && self.sharing.baseline.is_some()
@@ -750,7 +758,9 @@ impl BenchUpApp {
     }
     /// The project is shared with this user for viewing only.
     pub(super) fn shared_view_only(&self) -> bool {
-        self.account.sharing_available() && self.doc.shared_project.is_some() && self.sharing.role == "view"
+        self.account.sharing_available()
+            && self.doc.shared_project.is_some()
+            && self.sharing.role == "view"
     }
     /// Editing waits only for the server to confirm the selection lease:
     /// access, connection and project data are all fine.
@@ -761,14 +771,24 @@ impl BenchUpApp {
             && self.sharing.conflict.is_none()
             && self.sharing.baseline.is_some()
             && ctx.input(|i| i.time) - self.sharing.last_ack < 10.
-            && (self.sharing.frame_selection.as_ref().unwrap_or(&self.selected) != &self.sharing.confirmed
+            && (self
+                .sharing
+                .frame_selection
+                .as_ref()
+                .unwrap_or(&self.selected)
+                != &self.sharing.confirmed
                 || self.sharing.desired != self.sharing.confirmed)
     }
     /// Puts the shared-project state where agent tests need it: `role`
     /// access, a live connection (acknowledged at time 0), and the lease
     /// `desired` and `confirmed` so far.
     #[cfg(test)]
-    pub(super) fn simulate_shared_access(&mut self, role: &str, desired: BTreeSet<u64>, confirmed: BTreeSet<u64>) {
+    pub(super) fn simulate_shared_access(
+        &mut self,
+        role: &str,
+        desired: BTreeSet<u64>,
+        confirmed: BTreeSet<u64>,
+    ) {
         self.sharing.role = role.into();
         self.sharing.baseline = Some(serde_json::json!({}));
         self.sharing.last_ack = 0.;
@@ -779,7 +799,10 @@ impl BenchUpApp {
     /// call runs in `App::logic`, before `sharing_before_frame`): ask the
     /// server for the lease on it, as `sharing_after_frame` does for clicks.
     pub(super) fn selection_changed_outside_frame(&mut self, before: &BTreeSet<u64>) {
-        if self.account.sharing_available() && self.doc.shared_project.is_some() && *before != self.selected {
+        if self.account.sharing_available()
+            && self.doc.shared_project.is_some()
+            && *before != self.selected
+        {
             self.sharing.desired = self.selected.clone();
             self.sharing.selection_dirty = true;
         }
@@ -819,7 +842,8 @@ impl BenchUpApp {
         ctx: &egui::Context,
         pair: &BTreeSet<u64>,
     ) -> bool {
-        !self.account.sharing_available() || self.doc.shared_project.is_none()
+        !self.account.sharing_available()
+            || self.doc.shared_project.is_none()
             || (matches!(self.sharing.role.as_str(), "owner" | "edit")
                 && self.sharing.conflict.is_none()
                 && self.sharing.baseline.is_some()
@@ -912,7 +936,11 @@ impl BenchUpApp {
                     tr!("sharing.not_connected").into()
                 }
             });
-        tr!("sharing.account_sharing_connection", account = account, connection = connection)
+        tr!(
+            "sharing.account_sharing_connection",
+            account = account,
+            connection = connection
+        )
     }
     pub(super) fn share_dialog(&mut self, ctx: &egui::Context) {
         if !self.account.sharing_available() || !self.sharing.preferences.open {
@@ -1044,8 +1072,10 @@ impl BenchUpApp {
                     return;
                 }
                 if self.project.modified {
-                    self.sharing.error =
-                        Some(tr!("sharing.save_your_current_project_before_opening_an_invitation").into());
+                    self.sharing.error = Some(
+                        tr!("sharing.save_your_current_project_before_opening_an_invitation")
+                            .into(),
+                    );
                     return;
                 }
                 // An empty baseline marks a new invitation, not a conflicting file.
@@ -1759,9 +1789,10 @@ impl BenchUpApp {
         if let Some(receiver) = &self.sharing.ticket_pending {
             let result = match receiver.try_recv() {
                 Ok(r) => Some(r),
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    Some(Err(tr!("sharing.websocket_ticket_request_interrupted").into()))
-                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err(tr!(
+                    "sharing.websocket_ticket_request_interrupted"
+                )
+                .into())),
                 Err(_) => None,
             };
             if let Some(result) = result {
@@ -1773,7 +1804,8 @@ impl BenchUpApp {
                         if !crate::realtime::valid_endpoint(&self.account.server, url)
                             || ticket.is_empty()
                         {
-                            self.sharing.error = Some(tr!("sharing.invalid_websocket_endpoint").into());
+                            self.sharing.error =
+                                Some(tr!("sharing.invalid_websocket_endpoint").into());
                             self.sharing.socket_retry_at = now + 5.;
                         } else {
                             self.sharing.socket_last_message = now;
@@ -1863,7 +1895,10 @@ impl BenchUpApp {
                                 .iter()
                                 .any(|old| old.id == r.id && old.status == r.status)
                         }) {
-                            self.say(ctx, tr!("sharing.new_project_access_notification_file_share"));
+                            self.say(
+                                ctx,
+                                tr!("sharing.new_project_access_notification_file_share"),
+                            );
                         }
                         self.sharing.notifications = notices;
                     }
@@ -2008,7 +2043,10 @@ mod websocket_state_tests {
         let epoch = app.doc_epoch;
         let revision = remote(&app, "a", 2);
         app.apply_shared_remote(&ctx, &revision).unwrap();
-        assert_eq!(app.doc_epoch, epoch, "a revision of the open project is the same project");
+        assert_eq!(
+            app.doc_epoch, epoch,
+            "a revision of the open project is the same project"
+        );
         let other = remote(&app, "b", 3);
         app.apply_shared_remote(&ctx, &other).unwrap();
         assert_eq!(app.doc_epoch, epoch + 1);

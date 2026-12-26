@@ -6,7 +6,10 @@ fn main() -> eframe::Result {
     if let Some(result) = benchup_app::desktop_files::thumbnail_command()
         .or_else(benchup_app::desktop_files::convert_command)
     {
-        if let Err(error) = result { eprintln!("{error}"); std::process::exit(1); }
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
         return Ok(());
     }
     // Installer hooks must run before opening windows or loading user data.

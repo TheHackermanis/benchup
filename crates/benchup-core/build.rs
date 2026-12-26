@@ -106,7 +106,11 @@ fn read_catalog(path: &str, name: &str) -> Catalog {
 fn plural(one: &str, other: &str, singular: bool) -> String {
     let format = |text: &str| format!("::std::format!({text:?}, count = count $(, $($args)*)?)");
     if singular {
-        format!("if count as f64 == 1.0 {{ {} }} else {{ {} }}", format(one), format(other))
+        format!(
+            "if count as f64 == 1.0 {{ {} }} else {{ {} }}",
+            format(one),
+            format(other)
+        )
     } else {
         format(other)
     }
@@ -203,7 +207,11 @@ fn main() {
                     let body = plural(&one, &other, translation.singular);
                     write!(arms, "\n            {LANGUAGE}::{variant} => {body},").unwrap();
                 }
-                let english = plural(&form(forms, "one", "English"), &form(forms, "other", "English"), true);
+                let english = plural(
+                    &form(forms, "one", "English"),
+                    &form(forms, "other", "English"),
+                    true,
+                );
                 writeln!(
                     code,
                     "    ({key:?}, count = $count:expr $(, $($args:tt)*)?) => {{{{\n        let count = $count;\n        match $crate::i18n::current_language() {{{arms}\n            {LANGUAGE}::English => {english},\n        }}\n    }}}};"
@@ -222,13 +230,17 @@ fn main() {
             .get(key)
             .and_then(Value::as_str)
             .unwrap_or_else(|| panic!("{key}: expected a history label"));
-        assert!(!source.contains('{'), "{key}: history labels cannot have format arguments");
+        assert!(
+            !source.contains('{'),
+            "{key}: history labels cannot have format arguments"
+        );
         aliases.entry(source.to_owned()).or_insert(key);
         aliases.entry(key.to_owned()).or_insert(key);
     }
     for translation in &translations {
         for &key in HISTORY_LABEL_KEYS {
-            let label = translation.catalog
+            let label = translation
+                .catalog
                 .get(key)
                 .and_then(Value::as_str)
                 .unwrap_or_else(|| panic!("{key}: missing translated history label"));

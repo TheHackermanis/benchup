@@ -7,12 +7,25 @@ fn perpendicular_face_queries_filter_surfaces_and_centers_but_keep_edges() {
     use benchup_core::inference::{FaceQuery, Inference, SnapTargets, infer_with_targets};
     let size = DVec2::new(1000., 800.);
     let center = DVec3::new(3., 3., 3.);
-    let camera = Camera { target: center, ..Default::default() };
-    for normal in [DVec3::Z, -DVec3::Z, DVec3::X, (DVec3::X + DVec3::Z).normalize()] {
+    let camera = Camera {
+        target: center,
+        ..Default::default()
+    };
+    for normal in [
+        DVec3::Z,
+        -DVec3::Z,
+        DVec3::X,
+        (DVec3::X + DVec3::Z).normalize(),
+    ] {
         let mut model = Model::default();
         let u = DVec3::Y;
         let v = normal.cross(u);
-        let ring = [center - u - v, center + u - v, center + u + v, center - u + v];
+        let ring = [
+            center - u - v,
+            center + u - v,
+            center + u + v,
+            center - u + v,
+        ];
         for i in 0..4 {
             model.add_edge(ring[i], ring[(i + 1) % 4]).unwrap();
         }
@@ -23,17 +36,38 @@ fn perpendicular_face_queries_filter_surfaces_and_centers_but_keep_edges() {
         faces.update(&model);
         entities.update(&model);
         picking.prepare_snapping(&model, &faces, &entities, &camera, size);
-        let query = picking.snap_query(&faces, &entities).perpendicular_to(Some(DVec3::Z));
+        let query = picking
+            .snap_query(&faces, &entities)
+            .perpendicular_to(Some(DVec3::Z));
         let allowed = normal.z.abs() > 1. - 1e-6;
         assert_eq!(query.is_hidden(&model, face), !allowed);
         assert!(model.edges.keys().all(|id| !query.is_hidden(&model, *id)));
         for face_centers in [false, true] {
             let snap = infer_with_targets(
-                &model, &camera, size, camera.view(size).project(center).unwrap(),
-                None, None, true, false, Some(&query),
-                SnapTargets { measurements: false, edges: false, faces: true, face_centers, only_visible: false },
+                &model,
+                &camera,
+                size,
+                camera.view(size).project(center).unwrap(),
+                None,
+                None,
+                true,
+                false,
+                Some(&query),
+                SnapTargets {
+                    measurements: false,
+                    edges: false,
+                    faces: true,
+                    face_centers,
+                    only_visible: false,
+                },
             );
-            assert_eq!(snap.is_some_and(|snap| matches!(snap.kind, Inference::OnFace | Inference::FaceCenter)), allowed);
+            assert_eq!(
+                snap.is_some_and(|snap| matches!(
+                    snap.kind,
+                    Inference::OnFace | Inference::FaceCenter
+                )),
+                allowed
+            );
         }
     }
 }
@@ -87,12 +121,19 @@ fn cached_attachment_eligibility_matches_dimension_anchors() {
     let mut entities = EntityCache::default();
     let mut picking = PickingCache::default();
     for hidden in [false, true] {
-        if hidden { model.hidden.extend(model.faces.keys().take(4)); }
-        faces.update(&model); entities.update(&model); picking.update(&faces);
+        if hidden {
+            model.hidden.extend(model.faces.keys().take(4));
+        }
+        faces.update(&model);
+        entities.update(&model);
+        picking.update(&faces);
         for i in 0..160 {
             let point = DVec3::new(i as f64 * 0.3, (i % 7) as f64 * 0.2, 0.);
-            assert_eq!(picking.contains_geometry_point(&model, &faces, &entities, &camera, size, point),
-                !model.dimension_anchor(point).weights.is_empty(), "{point:?}, hidden={hidden}");
+            assert_eq!(
+                picking.contains_geometry_point(&model, &faces, &entities, &camera, size, point),
+                !model.dimension_anchor(point).weights.is_empty(),
+                "{point:?}, hidden={hidden}"
+            );
         }
     }
 }
@@ -472,8 +513,10 @@ fn markers_ignore_owners_but_are_occluded_by_other_objects() {
         let mut picking = PickingCache::default();
         picking.update(&faces);
         let owners = std::collections::BTreeSet::from([7]);
-        assert_eq!(picking.marker_visible(&faces, &entities, &camera, size, anchor, &owners),
-            !foreground);
+        assert_eq!(
+            picking.marker_visible(&faces, &entities, &camera, size, anchor, &owners),
+            !foreground
+        );
         let both = std::collections::BTreeSet::from([7, 14]);
         assert!(picking.marker_visible(&faces, &entities, &camera, size, anchor, &both));
     }
@@ -502,7 +545,13 @@ fn picking_refreshes_loose_edges_without_face_changes() {
     model.vertices.get_mut(&id).unwrap().position.z += 0.5;
     faces.update(&model);
     picking.prepare_view(&model, &faces, &camera, size);
-    assert!(picking.edges.world_edges.iter().any(|(_, a, b)| a.z == 0.5 || b.z == 0.5));
+    assert!(
+        picking
+            .edges
+            .world_edges
+            .iter()
+            .any(|(_, a, b)| a.z == 0.5 || b.z == 0.5)
+    );
 }
 
 #[test]
@@ -801,8 +850,12 @@ fn translated_cap_blocks_snap_targets_but_preserves_holes_and_foreground_edges()
     ] {
         let mut model = Model::default();
         for (lo, hi) in [((200., 200.), (600., 500.)), ((350., 250.), (450., 350.))] {
-            let ring = [world(lo.0, lo.1, 0.), world(hi.0, lo.1, 0.),
-                world(hi.0, hi.1, 0.), world(lo.0, hi.1, 0.)];
+            let ring = [
+                world(lo.0, lo.1, 0.),
+                world(hi.0, lo.1, 0.),
+                world(hi.0, hi.1, 0.),
+                world(lo.0, hi.1, 0.),
+            ];
             for i in 0..4 {
                 model.add_edge(ring[i], ring[(i + 1) % 4]).unwrap();
             }
@@ -811,7 +864,8 @@ fn translated_cap_blocks_snap_targets_but_preserves_holes_and_foreground_edges()
         // Keep only the outer face, whose inner ring remains an actual hole.
         model.faces.retain(|id, _| *id == cap);
         assert_eq!(model.faces[&cap].holes.len(), 1);
-        let excluded: std::collections::BTreeSet<_> = model.edges.keys().copied().chain([cap]).collect();
+        let excluded: std::collections::BTreeSet<_> =
+            model.edges.keys().copied().chain([cap]).collect();
         let back = world(back.0, back.1, 1.);
         model.add_edge(back, back + DVec3::X).unwrap();
         let front = world(cursor.0 + 2., cursor.1, 3.);
@@ -824,15 +878,28 @@ fn translated_cap_blocks_snap_targets_but_preserves_holes_and_foreground_edges()
         faces.update(&model);
         entities.update(&model);
         picking.update(&faces);
-        let query = picking.snap_query(&faces, &entities)
+        let query = picking
+            .snap_query(&faces, &entities)
             .excluding(Some(&excluded))
             .occluding_translated_face(Some((cap, DVec3::Z * 2.)));
         let cursor = DVec2::new(cursor.0, cursor.1);
         assert!(query.nearest(camera.ray(cursor, size), false).is_none());
         let snap = infer_with_targets(
-            &model, &camera, size, cursor, None, None, true, false, Some(&query),
-            SnapTargets { only_visible: true, ..Default::default() },
-        ).unwrap();
+            &model,
+            &camera,
+            size,
+            cursor,
+            None,
+            None,
+            true,
+            false,
+            Some(&query),
+            SnapTargets {
+                only_visible: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         if foreground || through_hole {
             assert_eq!(snap.kind, Inference::Endpoint);
             assert!(snap.point.distance(if foreground { front } else { back }) < 1e-7);
@@ -846,11 +913,18 @@ fn translated_cap_blocks_snap_targets_but_preserves_holes_and_foreground_edges()
 fn translated_cap_also_blocks_background_face_snaps_and_centers() {
     use benchup_core::inference::{Inference, SnapTargets, infer_with_targets};
     let size = DVec2::new(1000., 800.);
-    let camera = Camera { target: DVec3::new(2., 2., 0.), ..Default::default() };
+    let camera = Camera {
+        target: DVec3::new(2., 2., 0.),
+        ..Default::default()
+    };
     let mut model = Model::default();
     for z in [0., 1.] {
-        let ring = [DVec3::new(-2., -2., z), DVec3::new(6., -2., z),
-            DVec3::new(6., 6., z), DVec3::new(-2., 6., z)];
+        let ring = [
+            DVec3::new(-2., -2., z),
+            DVec3::new(6., -2., z),
+            DVec3::new(6., 6., z),
+            DVec3::new(-2., 6., z),
+        ];
         for i in 0..4 {
             model.add_edge(ring[i], ring[(i + 1) % 4]).unwrap();
         }
@@ -863,15 +937,30 @@ fn translated_cap_also_blocks_background_face_snaps_and_centers() {
     faces.update(&model);
     entities.update(&model);
     picking.update(&faces);
-    let query = picking.snap_query(&faces, &entities)
+    let query = picking
+        .snap_query(&faces, &entities)
         .excluding(Some(&excluded))
         .occluding_translated_face(Some((cap, DVec3::Z * 2.)));
     for face_centers in [false, true] {
         let snap = infer_with_targets(
-            &model, &camera, size, camera.project(DVec3::new(2., 2., 1.), size).unwrap(),
-            None, None, true, false, Some(&query),
-            SnapTargets { measurements: false, edges: false, faces: true, face_centers, only_visible: true },
-        ).unwrap();
+            &model,
+            &camera,
+            size,
+            camera.project(DVec3::new(2., 2., 1.), size).unwrap(),
+            None,
+            None,
+            true,
+            false,
+            Some(&query),
+            SnapTargets {
+                measurements: false,
+                edges: false,
+                faces: true,
+                face_centers,
+                only_visible: true,
+            },
+        )
+        .unwrap();
         assert_eq!(snap.kind, Inference::Plane);
     }
 }

@@ -11,8 +11,8 @@
 //! field, formulas, and commit logic are unchanged. Either side may be left
 //! empty to keep the size under the cursor.
 
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 /// Where a floating box is attached in screen space.
 enum OverlayAnchor {
@@ -96,7 +96,11 @@ impl BenchUpApp {
                 selected = true;
                 continue;
             }
-            let field = if height_active { &mut height } else { &mut width };
+            let field = if height_active {
+                &mut height
+            } else {
+                &mut width
+            };
             if std::mem::take(&mut selected) {
                 field.clear();
             }
@@ -113,7 +117,11 @@ impl BenchUpApp {
     /// Delete from the active rectangle side.
     pub(super) fn rect_input_backspace(&mut self) {
         let (mut width, mut height) = self.rect_parts();
-        let field = if self.rect_height_active { &mut height } else { &mut width };
+        let field = if self.rect_height_active {
+            &mut height
+        } else {
+            &mut width
+        };
         if std::mem::take(&mut self.rect_field_selected) {
             field.clear();
         } else {
@@ -138,33 +146,49 @@ impl BenchUpApp {
         };
         let units = self.doc.display.units;
         let (width, height) = self.rect_parts();
-        let field = |typed: &str, active: bool, label, a: DVec3, b: DVec3| -> Option<DimensionBox> {
-            // Trim only to detect an empty side; show the text as typed so a
-            // trailing space is visible while entering "2 cm".
-            let empty = typed.trim().is_empty();
-            Some(DimensionBox {
-                anchor: OverlayAnchor::Segment(screen(a)?, screen(b)?),
-                label,
-                text: if empty {
-                    units.format_length(a.distance(b))
-                } else {
-                    typed.to_owned()
-                },
-                active,
-                typed: !empty,
-                selected: active && self.rect_field_selected && !empty,
-                note: None,
-                invalid: !empty && precision::positive_length(typed, units.length).is_err(),
-            })
-        };
+        let field =
+            |typed: &str, active: bool, label, a: DVec3, b: DVec3| -> Option<DimensionBox> {
+                // Trim only to detect an empty side; show the text as typed so a
+                // trailing space is visible while entering "2 cm".
+                let empty = typed.trim().is_empty();
+                Some(DimensionBox {
+                    anchor: OverlayAnchor::Segment(screen(a)?, screen(b)?),
+                    label,
+                    text: if empty {
+                        units.format_length(a.distance(b))
+                    } else {
+                        typed.to_owned()
+                    },
+                    active,
+                    typed: !empty,
+                    selected: active && self.rect_field_selected && !empty,
+                    note: None,
+                    invalid: !empty && precision::positive_length(typed, units.length).is_err(),
+                })
+            };
         Some(vec![
-            field(&width, !self.rect_height_active, tr!("app.width"), *corner, *width_end)?,
-            field(&height, self.rect_height_active, tr!("app.height"), *width_end, *far)?,
+            field(
+                &width,
+                !self.rect_height_active,
+                tr!("app.width"),
+                *corner,
+                *width_end,
+            )?,
+            field(
+                &height,
+                self.rect_height_active,
+                tr!("app.height"),
+                *width_end,
+                *far,
+            )?,
         ])
     }
 
     /// Anchor and live value for the operation being sized.
-    fn dimension_target(&self, screen: &impl Fn(DVec3) -> Option<Pos2>) -> Option<(OverlayAnchor, String)> {
+    fn dimension_target(
+        &self,
+        screen: &impl Fn(DVec3) -> Option<Pos2>,
+    ) -> Option<(OverlayAnchor, String)> {
         let units = self.doc.display.units;
         if let Some(edit) = &self.modeling {
             let value = precision::modeling_value_with_units(self.tool, &self.length_input, units)
@@ -200,7 +224,10 @@ impl BenchUpApp {
             Tool::Freehand => {
                 let points = self.raw_drawing_points();
                 let total: f64 = points.windows(2).map(|p| p[0].distance(p[1])).sum();
-                Some((OverlayAnchor::Point(screen(snap.point)?), units.format_length(total)))
+                Some((
+                    OverlayAnchor::Point(screen(snap.point)?),
+                    units.format_length(total),
+                ))
             }
             Tool::Circle | Tool::Polygon => Some((
                 OverlayAnchor::Segment(screen(origin)?, screen(snap.point)?),
@@ -244,7 +271,8 @@ impl BenchUpApp {
         let side = across
             .try_normalize()
             .or_else(|| drawing.normal.cross(u).try_normalize())?;
-        let typed = precision::positive_length(&self.length_input, self.doc.display.units.length).ok();
+        let typed =
+            precision::positive_length(&self.length_input, self.doc.display.units.length).ok();
         let height = typed.unwrap_or_else(|| {
             if y < 1e-9 {
                 return 0.;
@@ -253,17 +281,25 @@ impl BenchUpApp {
             let cy = (x * (x - width) + y * y) / (2. * y);
             cy + (width * width / 4. + cy * cy).sqrt()
         });
-        height.is_finite().then(|| (midpoint, midpoint + side * height, height))
+        height
+            .is_finite()
+            .then(|| (midpoint, midpoint + side * height, height))
     }
 
     /// Push/Pull on an already extruded face: its resulting depth (see `push_pull_total`).
     pub(super) fn dimension_note(&self) -> Option<String> {
-        let edit = self.modeling.as_ref().filter(|_| self.tool == Tool::PushPull)?;
+        let edit = self
+            .modeling
+            .as_ref()
+            .filter(|_| self.tool == Tool::PushPull)?;
         let units = self.doc.display.units;
         let value = precision::modeling_value_with_units(self.tool, &self.length_input, units)
             .unwrap_or(edit.value);
         let total = self.push_pull_total(edit, value)?;
-        Some(tr!("app.push_pull_total", total = units.format_length(total)))
+        Some(tr!(
+            "app.push_pull_total",
+            total = units.format_length(total)
+        ))
     }
 
     /// Whether the typed text cannot be applied to the current operation.
@@ -290,7 +326,12 @@ impl BenchUpApp {
             return;
         }
         let size = dv(rect.size());
-        let screen = |point: DVec3| self.doc.camera.project(point, size).map(|v| rect.min + pv(v));
+        let screen = |point: DVec3| {
+            self.doc
+                .camera
+                .project(point, size)
+                .map(|v| rect.min + pv(v))
+        };
         let boxes = if self.rect_fields_active() {
             self.rect_boxes(&screen)
         } else {
@@ -299,7 +340,11 @@ impl BenchUpApp {
                 vec![DimensionBox {
                     anchor,
                     label: self.precision_field_label(),
-                    text: if typed { self.length_input.clone() } else { live },
+                    text: if typed {
+                        self.length_input.clone()
+                    } else {
+                        live
+                    },
                     active: true,
                     typed,
                     selected: false,
@@ -319,17 +364,31 @@ impl BenchUpApp {
     fn paint_dimension_box(&self, p: &egui::Painter, rect: Rect, dimension: DimensionBox) {
         let colors = Palette::for_painter(p);
         let show_caret = dimension.active && dimension.typed && !dimension.selected;
-        let label = p.layout_no_wrap(dimension.label.to_owned(), FontId::proportional(10.), colors.muted);
+        let label = p.layout_no_wrap(
+            dimension.label.to_owned(),
+            FontId::proportional(10.),
+            colors.muted,
+        );
         let value = p.layout_no_wrap(
-            if dimension.text.is_empty() { "—".to_owned() } else { dimension.text },
+            if dimension.text.is_empty() {
+                "—".to_owned()
+            } else {
+                dimension.text
+            },
             FontId::monospace(14.),
-            if dimension.typed || dimension.active { colors.ink } else { colors.muted },
+            if dimension.typed || dimension.active {
+                colors.ink
+            } else {
+                colors.muted
+            },
         );
         let padding = egui::vec2(9., 5.);
         let note = dimension
             .note
             .map(|note| p.layout_no_wrap(note, FontId::proportional(10.), colors.muted));
-        let note_size = note.as_ref().map_or(Vec2::ZERO, |note| note.size() + egui::vec2(0., 1.));
+        let note_size = note
+            .as_ref()
+            .map_or(Vec2::ZERO, |note| note.size() + egui::vec2(0., 1.));
         let caret = if show_caret { 5. } else { 0. };
         let inner = egui::vec2(
             label.size().x.max(value.size().x + caret).max(note_size.x),
@@ -359,10 +418,22 @@ impl BenchUpApp {
             colors.border
         };
         if dimension.active {
-            p.rect_filled(frame.translate(egui::vec2(0., 2.)), 6, Color32::from_black_alpha(40));
+            p.rect_filled(
+                frame.translate(egui::vec2(0., 2.)),
+                6,
+                Color32::from_black_alpha(40),
+            );
         }
         // Inactive fields recede so the one receiving typing is obvious.
-        p.rect_filled(frame, 6, if dimension.active { colors.paper } else { colors.paper.gamma_multiply(0.75) });
+        p.rect_filled(
+            frame,
+            6,
+            if dimension.active {
+                colors.paper
+            } else {
+                colors.paper.gamma_multiply(0.75)
+            },
+        );
         p.rect_stroke(
             frame,
             6,
@@ -375,16 +446,27 @@ impl BenchUpApp {
         p.galley(label_at, label, colors.muted);
         if dimension.selected {
             let selection = p.ctx().global_style().visuals.selection.bg_fill;
-            p.rect_filled(Rect::from_min_size(value_at, value_size).expand2(egui::vec2(2., 1.)), 2, selection);
+            p.rect_filled(
+                Rect::from_min_size(value_at, value_size).expand2(egui::vec2(2., 1.)),
+                2,
+                selection,
+            );
         }
         p.galley(value_at, value, colors.ink);
         if let Some(note) = note {
-            p.galley(value_at + egui::vec2(0., value_size.y + 1.), note, colors.muted);
+            p.galley(
+                value_at + egui::vec2(0., value_size.y + 1.),
+                note,
+                colors.muted,
+            );
         }
         if show_caret {
             let x = value_at.x + value_size.x + 2.;
             p.line_segment(
-                [egui::pos2(x, value_at.y + 1.), egui::pos2(x, value_at.y + value_size.y - 1.)],
+                [
+                    egui::pos2(x, value_at.y + 1.),
+                    egui::pos2(x, value_at.y + value_size.y - 1.),
+                ],
                 Stroke::new(1.5, border),
             );
         }

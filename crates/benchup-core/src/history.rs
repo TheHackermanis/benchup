@@ -521,12 +521,13 @@ impl History {
     pub fn attributed_labels(
         &self,
     ) -> impl Iterator<Item = (&str, Option<&HistoryAuthor>, Option<u64>)> {
-        self.undo
-            .iter()
-            .chain(self.redo.iter().rev())
-            .map(|entry| {
-                (crate::i18n::history_label(&entry.label), entry.author.as_ref(), entry.timestamp)
-            })
+        self.undo.iter().chain(self.redo.iter().rev()).map(|entry| {
+            (
+                crate::i18n::history_label(&entry.label),
+                entry.author.as_ref(),
+                entry.timestamp,
+            )
+        })
     }
     pub fn actions(&self) -> &[HistoryAction] {
         &self.actions
@@ -609,7 +610,12 @@ impl History {
         for entry_id in ids {
             self.actions.push(HistoryAction {
                 id: uuid::Uuid::new_v4(),
-                action: if position < current { tr!("common.undo") } else { tr!("common.redo") }.into(),
+                action: if position < current {
+                    tr!("common.undo")
+                } else {
+                    tr!("common.redo")
+                }
+                .into(),
                 entry_id,
                 author: author.clone(),
                 timestamp,
@@ -693,10 +699,14 @@ impl History {
         true
     }
     pub fn undo_label(&self) -> Option<&str> {
-        self.undo.last().map(|entry| crate::i18n::history_label(&entry.label))
+        self.undo
+            .last()
+            .map(|entry| crate::i18n::history_label(&entry.label))
     }
     pub fn redo_label(&self) -> Option<&str> {
-        self.redo.last().map(|entry| crate::i18n::history_label(&entry.label))
+        self.redo
+            .last()
+            .map(|entry| crate::i18n::history_label(&entry.label))
     }
     pub(crate) fn restore(&mut self, model: &Model) {
         if self.format_version != history_version() {
@@ -769,8 +779,10 @@ mod tests {
             line(&mut doc, 0., "Workshop cleanup");
             line(&mut doc, 1., &saved_label);
             let author = HistoryAuthor {
-                id: "test-author".into(), name: "Lin".into(),
-                kind: "account".into(), verified: true,
+                id: "test-author".into(),
+                name: "Lin".into(),
+                kind: "account".into(),
+                verified: true,
             };
             let entry = doc.history.undo.last_mut().unwrap();
             entry.author = Some(author.clone());
@@ -788,7 +800,10 @@ mod tests {
                     "saved label {saved_label:?}, language {language}",
                 );
                 assert_eq!(history.undo_label(), Some(label));
-                assert_eq!(history.attributed_labels().last(), Some((label, Some(&author), Some(123))));
+                assert_eq!(
+                    history.attributed_labels().last(),
+                    Some((label, Some(&author), Some(123)))
+                );
                 assert_eq!(serde_json::to_string(&history).unwrap(), saved);
                 assert!(history.undo(&mut doc.model));
                 assert_eq!(history.redo_label(), Some(label));

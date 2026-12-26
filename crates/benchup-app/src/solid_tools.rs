@@ -1,6 +1,6 @@
-use benchup_core::tr;
 use super::*;
 use benchup_core::SolidOperation;
+use benchup_core::tr;
 
 // Solid volume imports and unions object geometry. Reuse both successful and
 // failed measurements across redraws and selection changes. Model collections
@@ -164,7 +164,10 @@ impl BenchUpApp {
                 self.selected = result;
                 self.finish_edit(operation.label(), before, ctx);
                 if self.selected.is_empty() {
-                    self.say(ctx, tr!("solid_tools.the_target_was_entirely_removed_by_the_cutter"));
+                    self.say(
+                        ctx,
+                        tr!("solid_tools.the_target_was_entirely_removed_by_the_cutter"),
+                    );
                 }
             }
             Err(message) => self.say(ctx, message),
@@ -199,7 +202,10 @@ impl BenchUpApp {
             dv(pos - self.viewport.min),
             8.,
         ) else {
-            self.say(ctx, tr!("solid_tools.click_a_group_component_or_connected_body"));
+            self.say(
+                ctx,
+                tr!("solid_tools.click_a_group_component_or_connected_body"),
+            );
             return;
         };
         let ids = match self.doc.model.solid_entities(hit) {
@@ -289,7 +295,11 @@ impl BenchUpApp {
                 .unwrap_or(tr!("solid_tools.connected_body"));
             ui.text_label(RichText::new(name).strong());
             if let Ok(volume) = self.solid_volume_cache.volume(&self.doc.model, first) {
-                Self::property(ui, tr!("solid_tools.volume"), &self.doc.display.units.format_volume(volume));
+                Self::property(
+                    ui,
+                    tr!("solid_tools.volume"),
+                    &self.doc.display.units.format_volume(volume),
+                );
             }
             if ui
                 .add_sized(
@@ -303,16 +313,20 @@ impl BenchUpApp {
             }
         } else {
             ui.add_space(8.);
-            ui.text_label(
-                tr!("solid_tools.choose_groups_components_or_connected_bodies_results_are"),
-            );
+            ui.text_label(tr!(
+                "solid_tools.choose_groups_components_or_connected_bodies_results_are"
+            ));
             if self.tool == Tool::Intersect {
-                ui.text_label(tr!("solid_tools.intersect_also_keeps_the_portion_of_a_face"));
+                ui.text_label(tr!(
+                    "solid_tools.intersect_also_keeps_the_portion_of_a_face"
+                ));
             } else {
                 ui.text_label(tr!("solid_tools.use_closed_bodies_with_no_stray_edges_or"));
             }
             if self.tool == Tool::Trim {
-                ui.text_label(tr!("solid_tools.the_first_click_chooses_the_cutter_it_stays"));
+                ui.text_label(tr!(
+                    "solid_tools.the_first_click_chooses_the_cutter_it_stays"
+                ));
             }
         }
         ui.add_space(14.);

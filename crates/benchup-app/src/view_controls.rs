@@ -1,89 +1,106 @@
-use benchup_core::tr;
 use super::*;
 use benchup_core::StandardView;
+use benchup_core::tr;
 
 impl BenchUpApp {
     pub(super) fn view_contents(&mut self, ui: &mut egui::Ui) {
         let before = self.doc.camera.clone();
-        inspector_section(ui, tr!("view_controls.camera"), "view_camera", false, |ui| {
-            ui.text_label(tr!("view_controls.projection"));
-            let button_width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
-            ui.horizontal(|ui| {
-                for (projection, label) in [
-                    (Projection::Perspective, tr!("view_controls.perspective")),
-                    (Projection::Parallel, tr!("view_controls.parallel")),
-                ] {
-                    let response = ui.add_sized(
-                        [button_width, ui.spacing().interact_size.y],
-                        egui::Button::new(label).selected(self.doc.camera.projection == projection),
-                    );
-                    if response.clicked() {
-                        self.doc.camera.projection = projection;
+        inspector_section(
+            ui,
+            tr!("view_controls.camera"),
+            "view_camera",
+            false,
+            |ui| {
+                ui.text_label(tr!("view_controls.projection"));
+                let button_width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
+                ui.horizontal(|ui| {
+                    for (projection, label) in [
+                        (Projection::Perspective, tr!("view_controls.perspective")),
+                        (Projection::Parallel, tr!("view_controls.parallel")),
+                    ] {
+                        let response = ui.add_sized(
+                            [button_width, ui.spacing().interact_size.y],
+                            egui::Button::new(label)
+                                .selected(self.doc.camera.projection == projection),
+                        );
+                        if response.clicked() {
+                            self.doc.camera.projection = projection;
+                        }
+                        if projection == Projection::Parallel {
+                            response.on_hover_text(tr!(
+                                "view_controls.orthographic_projection_parallel_lines_stay_parallel"
+                            ));
+                        }
                     }
-                    if projection == Projection::Parallel {
-                        response
-                            .on_hover_text(tr!("view_controls.orthographic_projection_parallel_lines_stay_parallel"));
-                    }
-                }
-            });
-            ui.add_enabled_ui(
-                self.doc.camera.projection == Projection::Perspective,
-                |ui| {
-                    ui.text_label(tr!("view_controls.field_of_view"));
-                    let mut degrees = self.doc.camera.fov.to_degrees();
-                    if ui
-                        .add(egui::Slider::new(&mut degrees, 15. ..=100.).suffix(tr!("view_controls.degree_symbol")))
-                        .changed()
-                    {
-                        self.doc.camera.fov = degrees.to_radians();
-                    }
-                },
-            );
-            let button_width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
-            ui.horizontal(|ui| {
-                if ui
-                    .add_sized(
-                        [button_width, ui.spacing().interact_size.y],
-                        egui::Button::new(tr!("view_controls.fit_model")),
-                    )
-                    .clicked()
-                {
-                    self.doc.camera.fit(
-                        self.doc.model.bounds(),
-                        dv(self.viewport.size().max(Vec2::splat(1.))),
-                    );
-                }
-                ui.add_enabled_ui(!self.selected.is_empty(), |ui| {
+                });
+                ui.add_enabled_ui(
+                    self.doc.camera.projection == Projection::Perspective,
+                    |ui| {
+                        ui.text_label(tr!("view_controls.field_of_view"));
+                        let mut degrees = self.doc.camera.fov.to_degrees();
+                        if ui
+                            .add(
+                                egui::Slider::new(&mut degrees, 15. ..=100.)
+                                    .suffix(tr!("view_controls.degree_symbol")),
+                            )
+                            .changed()
+                        {
+                            self.doc.camera.fov = degrees.to_radians();
+                        }
+                    },
+                );
+                let button_width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
+                ui.horizontal(|ui| {
                     if ui
                         .add_sized(
                             [button_width, ui.spacing().interact_size.y],
-                            egui::Button::new(tr!("view_controls.fit_selection")),
+                            egui::Button::new(tr!("view_controls.fit_model")),
                         )
                         .clicked()
                     {
-                        self.fit_selection(ui.ctx());
+                        self.doc.camera.fit(
+                            self.doc.model.bounds(),
+                            dv(self.viewport.size().max(Vec2::splat(1.))),
+                        );
+                    }
+                    ui.add_enabled_ui(!self.selected.is_empty(), |ui| {
+                        if ui
+                            .add_sized(
+                                [button_width, ui.spacing().interact_size.y],
+                                egui::Button::new(tr!("view_controls.fit_selection")),
+                            )
+                            .clicked()
+                        {
+                            self.fit_selection(ui.ctx());
+                        }
+                    });
+                });
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_sized(
+                            [button_width, ui.spacing().interact_size.y],
+                            egui::Button::new(tr!("view_controls.reset_camera")),
+                        )
+                        .clicked()
+                    {
+                        self.doc.camera = Camera::default();
+                        self.doc.camera.fit(
+                            self.doc.model.bounds(),
+                            dv(self.viewport.size().max(Vec2::splat(1.))),
+                        );
                     }
                 });
-            });
-            ui.horizontal(|ui| {
-                if ui
-                    .add_sized(
-                        [button_width, ui.spacing().interact_size.y],
-                        egui::Button::new(tr!("view_controls.reset_camera")),
-                    )
-                    .clicked()
-                {
-                    self.doc.camera = Camera::default();
-                    self.doc.camera.fit(
-                        self.doc.model.bounds(),
-                        dv(self.viewport.size().max(Vec2::splat(1.))),
-                    );
-                }
-            });
-        });
-        inspector_section(ui, tr!("view_controls.standard_views"), "view_standard_views", false, |ui| {
-            standard_view_picker(ui, &mut self.doc.camera);
-        });
+            },
+        );
+        inspector_section(
+            ui,
+            tr!("view_controls.standard_views"),
+            "view_standard_views",
+            false,
+            |ui| {
+                standard_view_picker(ui, &mut self.doc.camera);
+            },
+        );
         if before != self.doc.camera {
             self.changed(ui.ctx());
         }
@@ -264,11 +281,13 @@ impl BenchUpApp {
         let response = ui
             .add(
                 egui::Button::new((icon, icons::dropdown_atom(colors.muted)))
-                .min_size(egui::vec2(0., 32.))
-                .selected(self.tool == Tool::Paint),
+                    .min_size(egui::vec2(0., 32.))
+                    .selected(self.tool == Tool::Paint),
             )
             .on_hover_text(tr!("view_controls.choose_how_to_paint_and_a_paint_color"));
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("view_controls.color")));
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Button, true, tr!("view_controls.color"))
+        });
         egui::Popup::menu(&response)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
@@ -282,9 +301,10 @@ impl BenchUpApp {
                         let button_width =
                             (ui.available_width() - ui.spacing().item_spacing.x) / 2.;
                         ui.horizontal(|ui| {
-                            for (target, label) in
-                                [(PaintTarget::Face, tr!("view_controls.face")), (PaintTarget::Group, tr!("view_controls.group"))]
-                            {
+                            for (target, label) in [
+                                (PaintTarget::Face, tr!("view_controls.face")),
+                                (PaintTarget::Group, tr!("view_controls.group")),
+                            ] {
                                 if ui
                                     .add_sized(
                                         [button_width, 30.],
@@ -307,14 +327,19 @@ impl BenchUpApp {
     }
 
     pub(in crate::app) fn paint_color_controls(&mut self, ui: &mut egui::Ui, activate_paint: bool) {
-        crate::inspector_table::inspector_field(ui, "paint_color", tr!("view_controls.choose_color"), |ui| {
-            ui.spacing_mut().interact_size.x = ui.available_width();
-            let response = ui.color_edit_button_srgb(&mut self.paint_color);
-            if response.changed() && activate_paint {
-                self.set_tool(Tool::Paint);
-            }
-            response
-        });
+        crate::inspector_table::inspector_field(
+            ui,
+            "paint_color",
+            tr!("view_controls.choose_color"),
+            |ui| {
+                ui.spacing_mut().interact_size.x = ui.available_width();
+                let response = ui.color_edit_button_srgb(&mut self.paint_color);
+                if response.changed() && activate_paint {
+                    self.set_tool(Tool::Paint);
+                }
+                response
+            },
+        );
         ui.add_space(6.);
         ui.text_label(
             RichText::new(tr!("view_controls.preset_colors"))
@@ -379,9 +404,12 @@ impl BenchUpApp {
 
     pub(in crate::app) fn sections_menu(&mut self, ui: &mut egui::Ui) {
         let before = self.doc.display.clone();
-        let button = egui::Button::new((Self::menu_item_icon(ui, Some("sections")), tr!("view_controls.sections")))
-            .gap(ui.spacing().icon_spacing)
-            .right_text(egui::menu::SubMenuButton::arrow_atom(None));
+        let button = egui::Button::new((
+            Self::menu_item_icon(ui, Some("sections")),
+            tr!("view_controls.sections"),
+        ))
+        .gap(ui.spacing().icon_spacing)
+        .right_text(egui::menu::SubMenuButton::arrow_atom(None));
         egui::menu::SubMenuButton::from_button(button)
             .config(
                 egui::menu::MenuConfig::new()

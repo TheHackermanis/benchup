@@ -1,6 +1,6 @@
 //! Pivot/reference/angle rotation using the same targets and grid as Move.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 pub(super) struct Rotation {
     pub normal: DVec3,
@@ -86,34 +86,49 @@ impl BenchUpApp {
         // Resolve its geometry target first, then project into the locked plane;
         // never let the target change the rotation axis or enable disabled snaps.
         let projected = if in_plane.is_none() && self.doc.snap_to_geometry {
-            edit.move_snap.as_mut().unwrap().infer_with_constraint(
-                &self.doc.camera,
-                size,
-                cursor,
-                edit.anchor,
-                None,
-                true,
-                false,
-                benchup_core::inference::SnapTargets {
-                    measurements: self.snap_to_measurements,
-                    edges: self.snap_to_edge,
-                    faces: self.snap_to_face,
-                    face_centers: self.snap_to_face_center,
-                    only_visible: self.snap_only_visible,
-                },
-            ).filter(|inference| matches!(inference.snap.kind,
-                Inference::Endpoint | Inference::Midpoint | Inference::FaceCenter
-                    | Inference::Origin | Inference::OnEdge | Inference::OnFace | Inference::GuidePoint | Inference::OnGuide))
-            .and_then(|mut inference| {
-                let offset = (inference.snap.point - edit.anchor).dot(normal);
-                inference.snap.point -= normal * offset;
-                ((inference.snap.point - edit.anchor).length_squared() > 1e-12)
-                    .then_some(inference)
-            })
+            edit.move_snap
+                .as_mut()
+                .unwrap()
+                .infer_with_constraint(
+                    &self.doc.camera,
+                    size,
+                    cursor,
+                    edit.anchor,
+                    None,
+                    true,
+                    false,
+                    benchup_core::inference::SnapTargets {
+                        measurements: self.snap_to_measurements,
+                        edges: self.snap_to_edge,
+                        faces: self.snap_to_face,
+                        face_centers: self.snap_to_face_center,
+                        only_visible: self.snap_only_visible,
+                    },
+                )
+                .filter(|inference| {
+                    matches!(
+                        inference.snap.kind,
+                        Inference::Endpoint
+                            | Inference::Midpoint
+                            | Inference::FaceCenter
+                            | Inference::Origin
+                            | Inference::OnEdge
+                            | Inference::OnFace
+                            | Inference::GuidePoint
+                            | Inference::OnGuide
+                    )
+                })
+                .and_then(|mut inference| {
+                    let offset = (inference.snap.point - edit.anchor).dot(normal);
+                    inference.snap.point -= normal * offset;
+                    ((inference.snap.point - edit.anchor).length_squared() > 1e-12)
+                        .then_some(inference)
+                })
         } else {
             None
         };
-        let snap = in_plane.or(projected)
+        let snap = in_plane
+            .or(projected)
             .map(|inference| {
                 edit.guides = inference.guides;
                 inference.snap
@@ -160,9 +175,9 @@ impl BenchUpApp {
         let reference = reference - normal * reference.dot(normal);
         let target = edit.direction;
         if reference.length_squared() < 1e-12 {
-            edit.error = Some(
-                tr!("rotate_tool.the_reference_lies_on_the_rotation_axis_clear"),
-            );
+            edit.error = Some(tr!(
+                "rotate_tool.the_reference_lies_on_the_rotation_axis_clear"
+            ));
             return;
         }
         if target.length_squared() > 1e-12 {
@@ -193,7 +208,10 @@ impl BenchUpApp {
             return false;
         }
         if edit.direction.length_squared() < 1e-12 {
-            self.say(ctx, tr!("rotate_tool.click_a_reference_point_away_from_the_pivot_2"));
+            self.say(
+                ctx,
+                tr!("rotate_tool.click_a_reference_point_away_from_the_pivot_2"),
+            );
             return true;
         }
         rotation.reference = Some(edit.direction);

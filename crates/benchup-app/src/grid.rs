@@ -403,8 +403,12 @@ pub(super) fn snap_with_geometry(
 impl BenchUpApp {
     pub(super) fn apply_grid_snap(&mut self) {
         if self.snap_to_grid {
-            let model = if self.tool == Tool::GrainDirection && self.grain_uses_evaluated_geometry() {
-                self.joinery_geometry.result.as_ref().map_or(&self.doc.model, |result| &result.model)
+            let model = if self.tool == Tool::GrainDirection && self.grain_uses_evaluated_geometry()
+            {
+                self.joinery_geometry
+                    .result
+                    .as_ref()
+                    .map_or(&self.doc.model, |result| &result.model)
             } else {
                 &self.doc.model
             };

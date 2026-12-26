@@ -331,7 +331,10 @@ mod tests {
         settings.varnish.enabled = true;
         let estimate = settings.estimate(2.);
         let mut legacy = serde_json::to_value(&settings).unwrap();
-        legacy["varnish"].as_object_mut().unwrap().remove("appearance");
+        legacy["varnish"]
+            .as_object_mut()
+            .unwrap()
+            .remove("appearance");
         let old: Settings = serde_json::from_value(legacy).unwrap();
         assert_eq!(old.varnish.appearance, Appearance::default());
         settings.varnish.appearance = Appearance {

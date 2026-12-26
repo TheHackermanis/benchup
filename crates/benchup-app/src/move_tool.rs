@@ -1,6 +1,6 @@
 //! Move-copy previews and editable linear arrays share the original model snapshot.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct CopyArray {
@@ -96,11 +96,9 @@ impl BenchUpApp {
         if value.abs() < 1e-7 {
             Ok(DVec3::ZERO)
         } else {
-            Ok(edit
-                .direction
-                .try_normalize()
-                .ok_or(tr!("move_tool.move_the_pointer_to_choose_a_direction_first"))?
-                * value)
+            Ok(edit.direction.try_normalize().ok_or(tr!(
+                "move_tool.move_the_pointer_to_choose_a_direction_first"
+            ))? * value)
         }
     }
 
@@ -120,9 +118,9 @@ impl BenchUpApp {
             };
             selected = model.paste_entities(source, delta * factor);
             if selected.is_empty() {
-                return Err(
-                    tr!("move_tool.cannot_copy_this_geometry_here_check_the_distance"),
-                );
+                return Err(tr!(
+                    "move_tool.cannot_copy_this_geometry_here_check_the_distance"
+                ));
             }
         }
         Ok((model, selected))

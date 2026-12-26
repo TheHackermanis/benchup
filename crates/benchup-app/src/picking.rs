@@ -2,11 +2,11 @@
 //! reconstructs face planes or searches every group's membership for each edge.
 use crate::renderer::{EntityCache, FaceCache};
 use benchup_core::{Camera, DVec2, DVec3, Model, Ray, selection};
-#[path = "snapping_index.rs"]
-mod snapping_index;
 #[cfg(any(test, target_arch = "wasm32"))]
 #[path = "box_selection_regression.rs"]
 mod box_selection_regression;
+#[path = "snapping_index.rs"]
+mod snapping_index;
 
 #[derive(Clone, Copy, PartialEq)]
 struct Bounds {
@@ -145,7 +145,8 @@ impl benchup_core::inference::FaceQuery for SnapQuery<'_> {
         cursor: DVec2,
         targets: benchup_core::inference::SnapTargets,
     ) -> Option<benchup_core::inference::SnapGeometry> {
-        if self.excluded.is_some() || self.perpendicular_to.is_some()
+        if self.excluded.is_some()
+            || self.perpendicular_to.is_some()
             || !self
                 .picking
                 .snapping
@@ -165,7 +166,8 @@ impl benchup_core::inference::FaceQuery for SnapQuery<'_> {
         size: DVec2,
         cursor: DVec2,
     ) -> Option<[Vec<DVec3>; 3]> {
-        if self.excluded.is_some() || self.perpendicular_to.is_some()
+        if self.excluded.is_some()
+            || self.perpendicular_to.is_some()
             || !self
                 .picking
                 .snapping
@@ -202,7 +204,12 @@ impl benchup_core::inference::FaceQuery for SnapQuery<'_> {
             if state.hidden || (scoped && state.context.is_none()) {
                 return None;
             }
-            self.faces.get(id).hit(Ray { origin: ray.origin - delta, ..ray })
+            self.faces
+                .get(id)
+                .hit(Ray {
+                    origin: ray.origin - delta,
+                    ..ray
+                })
                 .map(|(t, _)| t)
         });
         target.into_iter().chain(cap).min_by(f64::total_cmp)
@@ -211,7 +218,8 @@ impl benchup_core::inference::FaceQuery for SnapQuery<'_> {
     fn is_hidden(&self, model: &Model, id: u64) -> bool {
         (!self.picking.display.dimensions && model.dimensions.contains_key(&id))
             || (!self.picking.display.guides && model.guides.contains_key(&id))
-            || self.entities.get(id).hidden || self.excluded.is_some_and(|ids| ids.contains(&id))
+            || self.entities.get(id).hidden
+            || self.excluded.is_some_and(|ids| ids.contains(&id))
             || (model.faces.contains_key(&id) && !self.allows_face(id))
     }
 }
@@ -282,39 +290,60 @@ impl PickingCache {
 
     /// Attachment eligibility needs neither barycentric weights nor another
     /// triangulation. Query the existing edge and face indices at the snap.
-    pub fn contains_geometry_point(&mut self, model: &Model, faces: &FaceCache,
-        entities: &EntityCache, camera: &Camera, size: DVec2, point: DVec3) -> bool
-    {
+    pub fn contains_geometry_point(
+        &mut self,
+        model: &Model,
+        faces: &FaceCache,
+        entities: &EntityCache,
+        camera: &Camera,
+        size: DVec2,
+        point: DVec3,
+    ) -> bool {
         let epsilon = benchup_core::document::EPS;
-        self.edges.update_for_revision(model, camera, size,faces.source_revision());
+        self.edges
+            .update_for_revision(model, camera, size, faces.source_revision());
         if let Some(pixel) = camera.view(size).project(point) {
             for (id, _) in self.edges.candidates(pixel, 0.01, entities) {
                 let (a, b) = model.points(&model.edges[&id]);
                 let delta = b - a;
                 let t = ((point - a).dot(delta) / delta.length_squared()).clamp(0., 1.);
-                if (point - (a + delta * t)).length() < epsilon { return true; }
+                if (point - (a + delta * t)).length() < epsilon {
+                    return true;
+                }
             }
         }
-        if self.nodes.is_empty() { return false; }
-        let contains = |bounds: Bounds| (point.cmpge(bounds.lo - DVec3::splat(epsilon))
-            & point.cmple(bounds.hi + DVec3::splat(epsilon))).all();
+        if self.nodes.is_empty() {
+            return false;
+        }
+        let contains = |bounds: Bounds| {
+            (point.cmpge(bounds.lo - DVec3::splat(epsilon))
+                & point.cmple(bounds.hi + DVec3::splat(epsilon)))
+            .all()
+        };
         let mut pending = [0; usize::BITS as usize + 1];
         let mut len = 1;
         while len != 0 {
             len -= 1;
             let node = &self.nodes[pending[len]];
-            if !contains(node.bounds) { continue; }
+            if !contains(node.bounds) {
+                continue;
+            }
             if let Some((a, b)) = node.children {
-                pending[len..len + 2].copy_from_slice(&[a, b]); len += 2;
+                pending[len..len + 2].copy_from_slice(&[a, b]);
+                len += 2;
             } else {
                 for item in &self.items[node.start..node.end] {
                     if self.removed.contains(&item.id) {
                         continue;
                     }
                     let state = entities.get(item.id);
-                    if !state.hidden && (model.edit_context.is_none() || state.context.is_some())
-                        && contains(item.bounds) && faces.get(item.id).contains_point(point)
-                    { return true; }
+                    if !state.hidden
+                        && (model.edit_context.is_none() || state.context.is_some())
+                        && contains(item.bounds)
+                        && faces.get(item.id).contains_point(point)
+                    {
+                        return true;
+                    }
                 }
             }
         }
@@ -445,7 +474,12 @@ impl PickingCache {
     }
     /// Navigation can place a camera on geometry outside the current group's
     /// editing context, without changing or closing that context.
-    pub fn nearest_unscoped(&self, faces: &FaceCache, entities: &EntityCache, ray: Ray) -> Option<(u64, f64, DVec3)> {
+    pub fn nearest_unscoped(
+        &self,
+        faces: &FaceCache,
+        entities: &EntityCache,
+        ray: Ray,
+    ) -> Option<(u64, f64, DVec3)> {
         self.nearest_in_scope(faces, entities, ray, false, false, &mut 0)
     }
     /// Test a world marker against cached surfaces in the active editing level.
@@ -498,12 +532,17 @@ impl PickingCache {
         owners: &std::collections::BTreeSet<u64>,
     ) -> bool {
         let view = camera.view(size);
-        let Some(pixel) = view.project(point) else { return false; };
-        if !self.display.section_contains(point) { return false; }
+        let Some(pixel) = view.project(point) else {
+            return false;
+        };
+        if !self.display.section_contains(point) {
+            return false;
+        }
         let ray = view.ray(pixel);
-        self.nearest_matching(faces, entities, ray, false, false, &mut 0,
-            |id| !owners.contains(&id))
-            .is_none_or(|(_, t, _)| t + 1e-5 >= point.distance(ray.origin))
+        self.nearest_matching(faces, entities, ray, false, false, &mut 0, |id| {
+            !owners.contains(&id)
+        })
+        .is_none_or(|(_, t, _)| t + 1e-5 >= point.distance(ray.origin))
     }
 
     fn nearest_matching(
@@ -625,12 +664,19 @@ impl PickingCache {
             if let Some(id) = selection::pick_text(model, camera, size, pixel, radius) {
                 return Some(id);
             }
-            if let Some(id) = selection::pick_dimension_with_visibility(model, camera, size, pixel, radius,
-                |position| self.visible(faces, entities, camera, size, position)) {
+            if let Some(id) = selection::pick_dimension_with_visibility(
+                model,
+                camera,
+                size,
+                pixel,
+                radius,
+                |position| self.visible(faces, entities, camera, size, position),
+            ) {
                 return Some(id);
             }
         }
-        if let Some((edge, _)) = self.pick_edge(model, faces, entities, camera, size, pixel, radius) {
+        if let Some((edge, _)) = self.pick_edge(model, faces, entities, camera, size, pixel, radius)
+        {
             return entities.get(edge).context;
         }
         if include_faces {
@@ -653,7 +699,8 @@ impl PickingCache {
     ) -> Option<(u64, DVec3)> {
         let view = camera.view(size);
         let ray = view.ray(pixel);
-        self.edges.update_for_revision(model, camera, size,faces.source_revision());
+        self.edges
+            .update_for_revision(model, camera, size, faces.source_revision());
         let candidates = self.edges.candidates(pixel, radius, entities);
         for (id, _) in candidates {
             let edge = &model.edges[&id];
@@ -719,7 +766,7 @@ impl PickingCache {
 #[derive(Default)]
 struct EdgePickingCache {
     view: Option<(Camera, DVec2)>,
-    known_revision:Option<u64>,
+    known_revision: Option<u64>,
     source_edges: Vec<benchup_core::Edge>,
     source_vertices: Vec<(u64, DVec3)>,
     extra: Vec<ScreenEdge>,
@@ -771,7 +818,7 @@ impl EdgePickingCache {
         self.known_revision = revision;
     }
     fn update(&mut self, model: &Model, camera: &Camera, size: DVec2) {
-        self.known_revision=None;
+        self.known_revision = None;
         // Public model collections permit direct edits, so validate the source
         // with linear iterators. An unchanged hover does no edge projection,
         // map lookup per endpoint, or spatial-index construction.

@@ -1,11 +1,11 @@
-use benchup_core::tr;
+use crate::natural_text::TextUi as _;
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
-use crate::natural_text::TextUi as _;
 use crate::{
     modal::{Modal, primary_button},
     theme::Palette,
 };
+use benchup_core::tr;
 use eframe::egui::{self, RichText};
 
 #[derive(serde::Deserialize)]
@@ -85,7 +85,10 @@ impl ReleaseNotes {
                 ui.add_space(8.);
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .add_enabled(self.selected > 0, egui::Button::new(tr!("release_notes.newer")))
+                        .add_enabled(
+                            self.selected > 0,
+                            egui::Button::new(tr!("release_notes.newer")),
+                        )
                         .clicked()
                     {
                         self.selected -= 1;
@@ -126,10 +129,19 @@ impl ReleaseNotes {
             modal.body_with_scroll(scroll, |ui| {
                 let colors = Palette::for_ui(ui);
                 ui.text_heading(&release.title);
-                let latest = if self.selected == 0 { tr!("release_notes.latest") } else { "" };
+                let latest = if self.selected == 0 {
+                    tr!("release_notes.latest")
+                } else {
+                    ""
+                };
                 ui.text_label(
-                    RichText::new(tr!("release_notes.v", release.version, release.date, latest = latest))
-                        .color(colors.muted),
+                    RichText::new(tr!(
+                        "release_notes.v",
+                        release.version,
+                        release.date,
+                        latest = latest
+                    ))
+                    .color(colors.muted),
                 );
                 for section in &release.sections {
                     ui.add_space(14.);

@@ -1,7 +1,7 @@
-use benchup_core::tr;
 use super::*;
 use crate::cutting_layout::Strategy;
 use crate::project_files::{self, Outcome};
+use benchup_core::tr;
 use std::{path::PathBuf, sync::mpsc::TryRecvError};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -118,21 +118,43 @@ pub(super) struct RecentProject {
 
 impl RecentProject {
     fn same_identity(&self, other: &Self) -> bool {
-        if let Some(path) = &self.path { return other.path.as_ref() == Some(path); }
+        if let Some(path) = &self.path {
+            return other.path.as_ref() == Some(path);
+        }
         if let Some(file) = &self.browser_file {
-            return other.path.is_none() && other.browser_file.as_ref() == Some(file) && self.browser_identity == other.browser_identity && self.server == other.server;
+            return other.path.is_none()
+                && other.browser_file.as_ref() == Some(file)
+                && self.browser_identity == other.browser_identity
+                && self.server == other.server;
         }
         other.path.is_none() && other.browser_file.is_none() && self.server == other.server
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn description(&self) -> String {
-        let location = if let Some(path) = &self.path { path.display().to_string() }
-        else if let Some(file) = &self.browser_file { tr!("projects.browser_file_browser_hides_the_full_path_reselect", file = file) }
-        else { String::new() };
+        let location = if let Some(path) = &self.path {
+            path.display().to_string()
+        } else if let Some(file) = &self.browser_file {
+            tr!(
+                "projects.browser_file_browser_hides_the_full_path_reselect",
+                file = file
+            )
+        } else {
+            String::new()
+        };
         if let Some((server, id)) = &self.server {
             let url = format!("{}/share/{id}", server.trim_end_matches('/'));
-            if location.is_empty() { url } else { tr!("projects.location_and_share_link", location = location, url = url) }
-        } else { location }
+            if location.is_empty() {
+                url
+            } else {
+                tr!(
+                    "projects.location_and_share_link",
+                    location = location,
+                    url = url
+                )
+            }
+        } else {
+            location
+        }
     }
 }
 
@@ -150,15 +172,34 @@ impl BenchUpApp {
     pub(super) fn remember_recent_project(&mut self, browser_file: Option<(String, String)>) {
         let path = self.project.path.clone().map(|path| {
             #[cfg(not(target_arch = "wasm32"))]
-            { std::fs::canonicalize(&path).unwrap_or(path) }
+            {
+                std::fs::canonicalize(&path).unwrap_or(path)
+            }
             #[cfg(target_arch = "wasm32")]
-            { path }
+            {
+                path
+            }
         });
-        let server = self.doc.shared_project.as_ref().map(|link|
-            (link.server.trim_end_matches('/').to_owned(), link.id.clone()));
-        if path.is_none() && server.is_none() && browser_file.is_none() { return; }
-        let (browser_file, browser_identity) = browser_file.map_or((None, None), |(name, identity)| (Some(name), Some(identity)));
-        let entry = RecentProject { name: self.doc.name.clone(), path, server, browser_file, browser_identity };
+        let server = self.doc.shared_project.as_ref().map(|link| {
+            (
+                link.server.trim_end_matches('/').to_owned(),
+                link.id.clone(),
+            )
+        });
+        if path.is_none() && server.is_none() && browser_file.is_none() {
+            return;
+        }
+        let (browser_file, browser_identity) = browser_file
+            .map_or((None, None), |(name, identity)| {
+                (Some(name), Some(identity))
+            });
+        let entry = RecentProject {
+            name: self.doc.name.clone(),
+            path,
+            server,
+            browser_file,
+            browser_identity,
+        };
         self.project.recent.retain(|old| !entry.same_identity(old));
         self.project.recent.insert(0, entry);
         self.project.recent.truncate(10);
@@ -167,32 +208,47 @@ impl BenchUpApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn recent_projects_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         Self::menu_submenu(ui, tr!("projects.recent_projects"), None, |ui| {
-            if self.project.recent.is_empty() { ui.label(tr!("projects.no_recent_projects")); }
+            if self.project.recent.is_empty() {
+                ui.label(tr!("projects.no_recent_projects"));
+            }
             let mut chosen = None;
             let mut remove = None;
             for (index, entry) in self.project.recent.iter().enumerate() {
                 let detail = entry.description();
                 let mut label = egui::text::LayoutJob::default();
-                label.append(&entry.name, 0., egui::TextFormat {
-                    font_id: egui::TextStyle::Button.resolve(ui.style()),
-                    color: ui.visuals().text_color(),
-                    ..Default::default()
-                });
-                label.append(&tr!("projects.recent_project_detail", detail = detail), 0., egui::TextFormat {
-                    font_id: egui::TextStyle::Small.resolve(ui.style()),
-                    color: ui.visuals().weak_text_color(),
-                    ..Default::default()
-                });
+                label.append(
+                    &entry.name,
+                    0.,
+                    egui::TextFormat {
+                        font_id: egui::TextStyle::Button.resolve(ui.style()),
+                        color: ui.visuals().text_color(),
+                        ..Default::default()
+                    },
+                );
+                label.append(
+                    &tr!("projects.recent_project_detail", detail = detail),
+                    0.,
+                    egui::TextFormat {
+                        font_id: egui::TextStyle::Small.resolve(ui.style()),
+                        color: ui.visuals().weak_text_color(),
+                        ..Default::default()
+                    },
+                );
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button(tr!("common.remove"))
+                        if ui
+                            .small_button(tr!("common.remove"))
                             .on_hover_text(tr!("projects.remove_from_recent_projects"))
                             .clicked()
                         {
                             remove = Some(index);
                         }
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            if ui.add(Self::menu_item_button(ui, label, None).wrap()).on_hover_text(detail).clicked() {
+                            if ui
+                                .add(Self::menu_item_button(ui, label, None).wrap())
+                                .on_hover_text(detail)
+                                .clicked()
+                            {
                                 chosen = Some(index);
                             }
                         });
@@ -217,8 +273,8 @@ impl BenchUpApp {
     ) {
         self.reset_image_project();
         self.router_editor = Default::default();
-        self.fasteners.open=false;
-        self.fastener_dialog=Default::default();
+        self.fasteners.open = false;
+        self.fastener_dialog = Default::default();
         self.release_shared_selection(ctx);
         self.sync_stock_materials(ctx);
         if doc.shared_project.is_none() {
@@ -231,8 +287,7 @@ impl BenchUpApp {
         doc.display.router_preview = self.doc.display.router_preview;
         // Snapping targets are app preferences, including when an older project
         // carries the former geometry master switch in its document.
-        doc.snap_to_geometry =
-            self.snap_to_edge || self.snap_to_face || self.snap_to_face_center;
+        doc.snap_to_geometry = self.snap_to_edge || self.snap_to_face || self.snap_to_face_center;
         self.set_tool(Tool::Select);
         egui::DragAndDrop::clear_payload(ctx);
         storage::invalidate_selection_source();
@@ -300,7 +355,9 @@ impl BenchUpApp {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Action::Recent(index) => {
-                let Some(entry) = self.project.recent.get(index).cloned() else { return; };
+                let Some(entry) = self.project.recent.get(index).cloned() else {
+                    return;
+                };
                 if let Some(path) = entry.path {
                     #[cfg(not(target_arch = "wasm32"))]
                     {
@@ -312,11 +369,17 @@ impl BenchUpApp {
                     let _ = path;
                 }
                 if entry.browser_file.is_some() {
-                    self.say(ctx, &tr!("projects.reselect_to_reopen_this_browser_file", entry.name));
+                    self.say(
+                        ctx,
+                        &tr!("projects.reselect_to_reopen_this_browser_file", entry.name),
+                    );
                     self.perform_project(Action::Open, ctx);
                 } else if let Some((server, id)) = entry.server {
                     if server.trim_end_matches('/') != self.account.server.trim_end_matches('/') {
-                        self.project.error = Some(tr!("projects.this_project_belongs_to_connect_to_that_server", server = server));
+                        self.project.error = Some(tr!(
+                            "projects.this_project_belongs_to_connect_to_that_server",
+                            server = server
+                        ));
                     } else {
                         self.sharing.preferences.invitation = id;
                         self.sharing.preferences.open = true;
@@ -355,15 +418,19 @@ impl BenchUpApp {
         if self.project.blocked() {
             return;
         }
-        let geometry=self.doc.model.evaluate_joinery();
+        let geometry = self.doc.model.evaluate_joinery();
         if !geometry.errors.is_empty() {
-            let errors = geometry.errors.into_iter().map(|(id, error)| {
-                if self.doc.model.routes.contains_key(&id) {
-                    tr!("router.suspended", id = id, error = error)
-                } else {
-                    tr!("projects.wood_joint", id = id, error = error)
-                }
-            }).collect::<Vec<_>>();
+            let errors = geometry
+                .errors
+                .into_iter()
+                .map(|(id, error)| {
+                    if self.doc.model.routes.contains_key(&id) {
+                        tr!("router.suspended", id = id, error = error)
+                    } else {
+                        tr!("projects.wood_joint", id = id, error = error)
+                    }
+                })
+                .collect::<Vec<_>>();
             self.project.error = Some(errors.join(tr!("projects.joint_error_separator")));
             return;
         }
@@ -392,7 +459,10 @@ impl BenchUpApp {
     pub(super) fn prepare_cut_report(&mut self, report: CutReport) {
         if !self.project.blocked() {
             let selection = !self.selected.is_empty()
-                && self.project.cutting_plan_selection_preference.unwrap_or(true);
+                && self
+                    .project
+                    .cutting_plan_selection_preference
+                    .unwrap_or(true);
             self.project.cut_report = Some((report, selection));
         }
     }
@@ -402,33 +472,53 @@ impl BenchUpApp {
     }
 
     pub(super) fn queue_pdf_export(&mut self, ctx: &egui::Context, kind: pdf_export::Kind) {
-        if self.project.blocked() { return; }
+        if self.project.blocked() {
+            return;
+        }
         // Reserve before any asynchronous work so browser popup permission is
         // still available. The viewer itself also displays a preparing message.
         let viewer = match project_files::PdfViewer::reserve() {
             Ok(viewer) => viewer,
-            Err(error) => { self.project.error = Some(error); return; }
+            Err(error) => {
+                self.project.error = Some(error);
+                return;
+            }
         };
         self.project.operation = match kind {
             pdf_export::Kind::Estimates => Operation::EstimatePdf,
             pdf_export::Kind::CutReport(report, _) => Operation::CutReport(report),
         };
         let request = match kind {
-            pdf_export::Kind::Estimates => pdf_export::Request::Estimates(self.estimate_pdf_input(ctx)),
+            pdf_export::Kind::Estimates => {
+                pdf_export::Request::Estimates(self.estimate_pdf_input(ctx))
+            }
             pdf_export::Kind::CutReport(report, selection) => {
-                let selected = if selection { self.selected.clone() } else { BTreeSet::new() };
+                let selected = if selection {
+                    self.selected.clone()
+                } else {
+                    BTreeSet::new()
+                };
                 if selection && selected.is_empty() {
-                    self.project.error = Some(tr!("projects.select_at_least_one_part_or_choose_the").into());
+                    self.project.error =
+                        Some(tr!("projects.select_at_least_one_part_or_choose_the").into());
                     return;
                 }
                 self.document_revision(ctx);
                 pdf_export::Request::CutReport {
-                    report, name: self.doc.name.clone(), model: self.document_model.shared(),
-                    selected, layout: self.project.cutting_plan_layout,
+                    report,
+                    name: self.doc.name.clone(),
+                    model: self.document_model.shared(),
+                    selected,
+                    layout: self.project.cutting_plan_layout,
                 }
             }
         };
-        self.project.pending = Some(pdf_export::start(ctx, self.doc.name.clone(), request, viewer));
+        self.project.pending = Some(pdf_export::start(
+            ctx,
+            self.doc.name.clone(),
+            request,
+            viewer,
+        ));
         ctx.request_repaint();
     }
 
@@ -471,32 +561,65 @@ impl BenchUpApp {
             };
             let retained = (self.render_model.revision() != 0
                 && self.doc.model.connections.is_empty()
-                && self.history_preview.is_none() && self.modeling.is_none()
+                && self.history_preview.is_none()
+                && self.modeling.is_none()
                 && self.joint_highlight_preview_key().is_none())
-                .then(|| self.viewports.capture_resident(
-                    &super::screenshot_dialog::capture_display(&self.doc, ctx.global_style().visuals.dark_mode),
-                    self.render_model.shared(), self.render_model.revision(),
-                )).flatten().map(|scene| (scene, crate::screenshots::visible_points_with_entities(&self.doc.model, &self.entity_cache)));
+            .then(|| {
+                self.viewports.capture_resident(
+                    &super::screenshot_dialog::capture_display(
+                        &self.doc,
+                        ctx.global_style().visuals.dark_mode,
+                    ),
+                    self.render_model.shared(),
+                    self.render_model.revision(),
+                )
+            })
+            .flatten()
+            .map(|scene| {
+                (
+                    scene,
+                    crate::screenshots::visible_points_with_entities(
+                        &self.doc.model,
+                        &self.entity_cache,
+                    ),
+                )
+            });
             match super::screenshot_dialog::Capture::with_scene(
                 device, queue, ctx, &self.doc, &settings, false, retained,
             ) {
                 Ok(capture) => {
                     #[cfg(target_arch = "wasm32")]
-                    { self.project.pending = Some(project_files::save_preview(ctx, path, self.doc.name.clone(), contents, capture)); }
+                    {
+                        self.project.pending = Some(project_files::save_preview(
+                            ctx,
+                            path,
+                            self.doc.name.clone(),
+                            contents,
+                            capture,
+                        ));
+                    }
                     #[cfg(not(target_arch = "wasm32"))]
-                    { self.project.preview_save = Some((capture, path, contents)); }
+                    {
+                        self.project.preview_save = Some((capture, path, contents));
+                    }
                     ctx.request_repaint();
                     return;
                 }
                 Err(error) => {
-                    self.project.error = Some(tr!("projects.could_not_capture_preview", error = error));
+                    self.project.error =
+                        Some(tr!("projects.could_not_capture_preview", error = error));
                     self.project.after_save = None;
                     self.project.snapshot = None;
                     return;
                 }
             }
         }
-        self.project.pending = Some(project_files::save(ctx, path, self.doc.name.clone(), contents));
+        self.project.pending = Some(project_files::save(
+            ctx,
+            path,
+            self.doc.name.clone(),
+            contents,
+        ));
     }
 
     fn remember_project_file(&mut self) {
@@ -524,7 +647,11 @@ impl BenchUpApp {
             return;
         };
         ctx.request_repaint_after(EXTERNAL_CHECK_INTERVAL);
-        if self.project.external_checked.is_some_and(|checked| checked.elapsed() < EXTERNAL_CHECK_INTERVAL) {
+        if self
+            .project
+            .external_checked
+            .is_some_and(|checked| checked.elapsed() < EXTERNAL_CHECK_INTERVAL)
+        {
             return;
         }
         self.project.external_checked = Some(std::time::Instant::now());
@@ -566,19 +693,26 @@ impl BenchUpApp {
                 }
                 result => {
                     let contents = match result.and_then(|pages| {
-                        let page = pages.and_then(|pages| pages.into_iter().next())
+                        let page = pages
+                            .and_then(|pages| pages.into_iter().next())
                             .ok_or(tr!("project_files.empty_preview"))?;
                         project_files::with_preview(&contents, page)
                     }) {
                         Ok(contents) => contents,
                         Err(error) => {
-                            self.project.error = Some(tr!("projects.could_not_capture_preview", error = error));
+                            self.project.error =
+                                Some(tr!("projects.could_not_capture_preview", error = error));
                             self.project.after_save = None;
                             self.project.snapshot = None;
                             return;
                         }
                     };
-                    self.project.pending = Some(project_files::save(ctx, path, self.doc.name.clone(), contents));
+                    self.project.pending = Some(project_files::save(
+                        ctx,
+                        path,
+                        self.doc.name.clone(),
+                        contents,
+                    ));
                 }
             }
         }
@@ -588,7 +722,9 @@ impl BenchUpApp {
         let result = match pending.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err(tr!("projects.the_file_operation_did_not_complete").into()),
+            Err(TryRecvError::Disconnected) => {
+                Err(tr!("projects.the_file_operation_did_not_complete").into())
+            }
         };
         self.project.pending = None;
         let operation = self.project.operation;
@@ -596,7 +732,9 @@ impl BenchUpApp {
         let snapshot = self.project.snapshot.take();
         let (result, browser_file) = match result {
             #[cfg(target_arch = "wasm32")]
-            Ok(Outcome::BrowserOpened(doc, name, identity)) => (Ok(Outcome::Opened(doc, None)), Some((name, identity))),
+            Ok(Outcome::BrowserOpened(doc, name, identity)) => {
+                (Ok(Outcome::Opened(doc, None)), Some((name, identity)))
+            }
             other => (other, None),
         };
         match result {
@@ -649,7 +787,11 @@ impl BenchUpApp {
                     }
                 }
             }
-            Ok(Outcome::Imported { model, selected, recovered }) => {
+            Ok(Outcome::Imported {
+                model,
+                selected,
+                recovered,
+            }) => {
                 let before = std::mem::replace(&mut self.doc.model, *model);
                 self.set_tool(Tool::Select);
                 self.selected = selected;
@@ -663,11 +805,14 @@ impl BenchUpApp {
                     ctx,
                 );
                 self.fit(ctx);
-                self.say(ctx, if recovered {
-                    tr!("projects.geometry_recovered_from_a_damaged_sketchup_archive")
-                } else {
-                    tr!("projects.geometry_imported_as_editable_groups")
-                });
+                self.say(
+                    ctx,
+                    if recovered {
+                        tr!("projects.geometry_recovered_from_a_damaged_sketchup_archive")
+                    } else {
+                        tr!("projects.geometry_imported_as_editable_groups")
+                    },
+                );
             }
             Ok(Outcome::Exported) => self.say(
                 ctx,
@@ -701,7 +846,10 @@ impl BenchUpApp {
             Err(_) if matches!(operation, Operation::Reload) => {}
             Err(error) => {
                 self.project.after_save = None;
-                self.project.error = Some(tr!("projects.could_not_complete_file_operation", error = error));
+                self.project.error = Some(tr!(
+                    "projects.could_not_complete_file_operation",
+                    error = error
+                ));
             }
         }
     }
@@ -880,7 +1028,11 @@ impl BenchUpApp {
                     tr!("projects.create_one_label_per_piece_with_its_cutting"),
                 ),
             };
-            let width = if report == CutReport::CuttingPlan { 1440. } else { 480. };
+            let width = if report == CutReport::CuttingPlan {
+                1440.
+            } else {
+                480.
+            };
             let cut_inputs = (report == CutReport::CuttingPlan)
                 .then(|| (self.document_revision(ctx), self.document_model.shared()));
             let response = Modal::new(id, width)
@@ -898,9 +1050,13 @@ impl BenchUpApp {
                         modal.body(|ui| self.cut_report_controls(ui, report, &mut selection));
                     }
                     modal.footer(|ui| {
-                        if ui.button(tr!("common.cancel")).clicked() { Some(false) }
-                        else if primary_button(ui, tr!("projects.generate_pdf"), true).clicked() { Some(true) }
-                        else { None }
+                        if ui.button(tr!("common.cancel")).clicked() {
+                            Some(false)
+                        } else if primary_button(ui, tr!("projects.generate_pdf"), true).clicked() {
+                            Some(true)
+                        } else {
+                            None
+                        }
                     })
                 });
             if selection != selection_before {
@@ -934,8 +1090,12 @@ impl BenchUpApp {
                                 Operation::Save => tr!("projects.saving_project"),
                                 Operation::Import => tr!("projects.importing_geometry"),
                                 Operation::Export => tr!("projects.exporting_geometry"),
-                                Operation::CutReport(CutReport::CuttingPlan) => tr!("projects.preparing_cutting_plan_pdf"),
-                                Operation::CutReport(CutReport::WorkshopLabels) => tr!("projects.preparing_workshop_labels_pdf"),
+                                Operation::CutReport(CutReport::CuttingPlan) => {
+                                    tr!("projects.preparing_cutting_plan_pdf")
+                                }
+                                Operation::CutReport(CutReport::WorkshopLabels) => {
+                                    tr!("projects.preparing_workshop_labels_pdf")
+                                }
                                 Operation::Screenshot => tr!("projects.exporting_screenshot"),
                                 Operation::EstimatePdf => tr!("projects.preparing_estimates_pdf"),
                             });
@@ -997,7 +1157,10 @@ impl BenchUpApp {
                     ui.text_heading(tr!("projects.project_changed_on_disk_title"));
                 });
                 modal.body(|ui| {
-                    ui.text_label(tr!("projects.project_changed_on_disk", name = self.doc.name));
+                    ui.text_label(tr!(
+                        "projects.project_changed_on_disk",
+                        name = self.doc.name
+                    ));
                 });
                 modal.footer(|ui| {
                     if primary_button(ui, tr!("projects.keep_my_changes"), true).clicked() {
@@ -1050,8 +1213,17 @@ mod recent_tests {
         app.project.path = Some("project-5.bup".into());
         app.remember_recent_project(None);
         assert_eq!(app.project.recent.len(), 10);
-        assert!(app.project.recent[0].path.as_ref().unwrap().ends_with("project-5.bup"));
-        assert_ne!(app.project.recent[0].description(), app.project.recent[1].description());
+        assert!(
+            app.project.recent[0]
+                .path
+                .as_ref()
+                .unwrap()
+                .ends_with("project-5.bup")
+        );
+        assert_ne!(
+            app.project.recent[0].description(),
+            app.project.recent[1].description()
+        );
     }
 
     #[test]
@@ -1061,8 +1233,11 @@ mod recent_tests {
         app.remember_recent_project(Some(("model.bup".into(), "model.bup:100:1".into())));
         assert_eq!(app.project.recent.len(), 1);
         app.doc.shared_project = Some(benchup_core::SharedProject {
-            server: "https://example.test".into(), id: "project".into(),
-            revision: 1, server_updated_at: 0, file_updated_at: 0,
+            server: "https://example.test".into(),
+            id: "project".into(),
+            revision: 1,
+            server_updated_at: 0,
+            file_updated_at: 0,
         });
         app.remember_recent_project(None);
         assert_eq!(app.project.recent.len(), 2);

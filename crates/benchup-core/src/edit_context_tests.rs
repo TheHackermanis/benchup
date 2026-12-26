@@ -39,34 +39,83 @@ fn grain_round_trips_and_is_shared_by_transformed_component_instances() {
     let original = object(&mut doc.model, true, "Panel");
     let stale_clipboard = doc.model.copy_entities(&BTreeSet::from([original]));
     let old = serde_json::to_value(&doc).unwrap();
-    assert!(old["model"]["objects"][original.to_string()].get("grain_axis").is_none());
+    assert!(
+        old["model"]["objects"][original.to_string()]
+            .get("grain_axis")
+            .is_none()
+    );
     let mut doc = Document::from_json(&old.to_string()).unwrap();
     assert_eq!(doc.model.objects[&original].grain_axis(), None);
 
-    let peer = *doc.model.paste_entities(&stale_clipboard, DVec3::X * 10.).first().unwrap();
-    doc.model.rotate_selection(&BTreeSet::from([peer]), DVec3::ZERO, DVec3::Z, 90.).unwrap();
+    let peer = *doc
+        .model
+        .paste_entities(&stale_clipboard, DVec3::X * 10.)
+        .first()
+        .unwrap();
+    doc.model
+        .rotate_selection(&BTreeSet::from([peer]), DVec3::ZERO, DVec3::Z, 90.)
+        .unwrap();
     let before = doc.model.clone();
-    doc.model.set_grain_direction(peer, Some(-DVec3::Y)).unwrap();
-    assert!(doc.model.objects[&original].world_grain_axis().unwrap().abs_diff_eq(DVec3::X, 1e-9));
-    assert!(doc.model.objects[&peer].world_grain_axis().unwrap().abs_diff_eq(DVec3::Y, 1e-9));
+    doc.model
+        .set_grain_direction(peer, Some(-DVec3::Y))
+        .unwrap();
+    assert!(
+        doc.model.objects[&original]
+            .world_grain_axis()
+            .unwrap()
+            .abs_diff_eq(DVec3::X, 1e-9)
+    );
+    assert!(
+        doc.model.objects[&peer]
+            .world_grain_axis()
+            .unwrap()
+            .abs_diff_eq(DVec3::Y, 1e-9)
+    );
     let assigned = doc.model.clone();
     doc.model.set_grain_direction(peer, Some(DVec3::Y)).unwrap();
     assert_eq!(doc.model, assigned);
-    doc.history.record("Assign Grain Direction", before, &doc.model);
+    doc.history
+        .record("Assign Grain Direction", before, &doc.model);
 
     let mut restored = Document::from_json(&serde_json::to_string(&doc).unwrap()).unwrap();
-    assert_eq!(restored.model.objects[&original].grain_axis(), doc.model.objects[&original].grain_axis());
+    assert_eq!(
+        restored.model.objects[&original].grain_axis(),
+        doc.model.objects[&original].grain_axis()
+    );
     assert!(restored.history.undo(&mut restored.model));
-    assert!(restored.model.objects.values().all(|part| part.grain_axis().is_none()));
+    assert!(
+        restored
+            .model
+            .objects
+            .values()
+            .all(|part| part.grain_axis().is_none())
+    );
     assert!(restored.history.redo(&mut restored.model));
     let before_paste = restored.model.clone();
-    let pasted = *restored.model.paste_entities(&stale_clipboard, DVec3::Z).first().unwrap();
-    assert_eq!(restored.model.objects[&pasted].grain_axis(), restored.model.objects[&original].grain_axis());
-    restored.history.record("Paste", before_paste, &restored.model);
+    let pasted = *restored
+        .model
+        .paste_entities(&stale_clipboard, DVec3::Z)
+        .first()
+        .unwrap();
+    assert_eq!(
+        restored.model.objects[&pasted].grain_axis(),
+        restored.model.objects[&original].grain_axis()
+    );
+    restored
+        .history
+        .record("Paste", before_paste, &restored.model);
     let before = restored.model.clone();
     restored.model.set_grain_direction(peer, None).unwrap();
-    assert!(restored.model.objects.values().all(|part| part.grain_axis().is_none()));
-    restored.history.record("Clear Grain Direction", before.clone(), &restored.model);
+    assert!(
+        restored
+            .model
+            .objects
+            .values()
+            .all(|part| part.grain_axis().is_none())
+    );
+    restored
+        .history
+        .record("Clear Grain Direction", before.clone(), &restored.model);
     assert!(restored.history.undo(&mut restored.model));
     assert_eq!(restored.model, before);
 }
@@ -409,8 +458,10 @@ fn assert_matching_component_frames(model: &Model, source: u64, peer: u64) {
         if let Some(edge) = model.edges.get(id) {
             let other = &model.edges[&b.definition_entities[key]];
             for (left, right) in [(edge.a, other.a), (edge.b, other.b)] {
-                let left = from.linear().inverse() * (model.vertices[&left].position - from.translation);
-                let right = to.linear().inverse() * (model.vertices[&right].position - to.translation);
+                let left =
+                    from.linear().inverse() * (model.vertices[&left].position - from.translation);
+                let right =
+                    to.linear().inverse() * (model.vertices[&right].position - to.translation);
                 assert!(left.distance(right) < 1e-6, "{left:?} != {right:?}");
             }
         }
@@ -428,11 +479,20 @@ fn rotated_component_frames_survive_nested_edits_scaling_reflection_copy_and_rel
         let peer = *model.paste_entities(&copy, DVec3::X * 6.).first().unwrap();
         let selected = BTreeSet::from([peer]);
         let pivot = DVec3::new(5., -1., 2.);
-        model.rotate_selection(&selected, pivot, DVec3::new(1., 2., 3.), 63.).unwrap();
-        model.scale_selection_constrained(
-            &selected, pivot, 1.5, Some(inference::AxisConstraint::Axis(Axis::Y)),
-        ).unwrap();
-        if reflected { model.flip_selection(&selected, Axis::X).unwrap(); }
+        model
+            .rotate_selection(&selected, pivot, DVec3::new(1., 2., 3.), 63.)
+            .unwrap();
+        model
+            .scale_selection_constrained(
+                &selected,
+                pivot,
+                1.5,
+                Some(inference::AxisConstraint::Axis(Axis::Y)),
+            )
+            .unwrap();
+        if reflected {
+            model.flip_selection(&selected, Axis::X).unwrap();
+        }
         model = serde_json::from_str(&serde_json::to_string(&model).unwrap()).unwrap();
         assert_matching_component_frames(&model, original, peer);
         assert!(model.enter_object(original));
@@ -444,7 +504,9 @@ fn rotated_component_frames_survive_nested_edits_scaling_reflection_copy_and_rel
         model.edit_context = Some(peer);
         let group = child_object(&model, peer);
         assert!(model.enter_object(group));
-        model.move_selection(&model.selectable_entities(), DVec3::Z * 0.3).unwrap();
+        model
+            .move_selection(&model.selectable_entities(), DVec3::Z * 0.3)
+            .unwrap();
         assert_matching_component_frames(&model, original, peer);
         model.edit_context = None;
         let copy = model.copy_entities(&selected);
@@ -456,9 +518,8 @@ fn rotated_component_frames_survive_nested_edits_scaling_reflection_copy_and_rel
 
 #[test]
 fn old_instance_frames_default_to_an_identity_rotation() {
-    let old: InstanceTransform = serde_json::from_str(
-        r#"{"translation":[1,2,3],"scale":2,"axes":[-1,2,1]}"#,
-    ).unwrap();
+    let old: InstanceTransform =
+        serde_json::from_str(r#"{"translation":[1,2,3],"scale":2,"axes":[-1,2,1]}"#).unwrap();
     assert_eq!(old.basis, glam::DMat3::IDENTITY);
     assert_eq!(old.linear() * DVec3::ONE, DVec3::new(-2., 4., 2.));
     assert!(old.valid());
@@ -608,17 +669,31 @@ fn scoped_angular_dimensions_remap_the_vertex_and_rays_in_scaled_component_peers
     let component = object(&mut model, true, "Angles");
     let copy = model.copy_entities(&BTreeSet::from([component]));
     let peer = *model.paste_entities(&copy, DVec3::X * 5.).first().unwrap();
-    model.scale_selection(&BTreeSet::from([peer]), DVec3::X * 5., 2.).unwrap();
+    model
+        .scale_selection(&BTreeSet::from([peer]), DVec3::X * 5., 2.)
+        .unwrap();
     assert!(model.enter_object(component));
-    let id = model.add_angular_dimension(DVec3::ZERO, DVec3::X * 2., DVec3::Y * 2.).unwrap();
+    let id = model
+        .add_angular_dimension(DVec3::ZERO, DVec3::X * 2., DVec3::Y * 2.)
+        .unwrap();
     assert_eq!(model.parent(id), Some(component));
     let contents = model.object_contents(peer).unwrap();
     let angle = contents.dimensions.values().next().unwrap();
     assert_eq!(angle.angle(&contents), Some(90.));
-    assert!(angle.vertex.as_ref().unwrap().position(&contents).distance(DVec3::X * 5.) < 1e-8);
+    assert!(
+        angle
+            .vertex
+            .as_ref()
+            .unwrap()
+            .position(&contents)
+            .distance(DVec3::X * 5.)
+            < 1e-8
+    );
     assert!(angle.anchors().all(|anchor| !anchor.weights.is_empty()));
     assert!((angle.offset.length() - 1.2).abs() < 1e-8);
-    model.update_angular_dimension(id, DVec3::ZERO, DVec3::X * 2., DVec3::new(2., 2., 0.)).unwrap();
+    model
+        .update_angular_dimension(id, DVec3::ZERO, DVec3::X * 2., DVec3::new(2., 2., 0.))
+        .unwrap();
     let contents = model.object_contents(peer).unwrap();
     assert_eq!(contents.dimensions.len(), 1);
     let angle = contents.dimensions.values().next().unwrap();

@@ -38,7 +38,9 @@ impl Model {
             return self.edit_in_context(|model| model.add_text(point, offset, text));
         }
         if !valid_point(point) || !valid_point(offset) || !valid_point(point + offset) {
-            return Err(tr!("core.annotations.text_coordinates_must_be_finite_and_within_the"));
+            return Err(tr!(
+                "core.annotations.text_coordinates_must_be_finite_and_within_the"
+            ));
         }
         let text = checked_text(text)?;
         let anchor = self.dimension_anchor(point);
@@ -62,7 +64,10 @@ impl Model {
             return Err(tr!("core.annotations.unlock_the_text_before_editing_it"));
         }
         let text = checked_text(text)?;
-        self.texts.get_mut(&id).ok_or(tr!("core.annotations.text_no_longer_exists"))?.text = text;
+        self.texts
+            .get_mut(&id)
+            .ok_or(tr!("core.annotations.text_no_longer_exists"))?
+            .text = text;
         Ok(())
     }
     pub(crate) fn sync_texts(&mut self) {

@@ -136,7 +136,10 @@ impl Stock {
             width,
             placements: Vec::new(),
             usable,
-            free: vec![Free { rect: usable, strip: false }],
+            free: vec![Free {
+                rect: usable,
+                strip: false,
+            }],
         }
     }
 }
@@ -206,7 +209,10 @@ fn pack(pieces: &[Piece], settings: Settings, order: Order, split: Split) -> Lay
     let width = tenths(settings.sheet_width_mm);
     let trim = tenths(settings.edge_trim_mm);
     let kerf = tenths(settings.kerf_mm);
-    let usable = (length.saturating_sub(2 * trim), width.saturating_sub(2 * trim));
+    let usable = (
+        length.saturating_sub(2 * trim),
+        width.saturating_sub(2 * trim),
+    );
     let mut pieces = pieces.to_vec();
     pieces.sort_by_key(|p| match order {
         Order::Area => (
@@ -278,7 +284,12 @@ fn pack(pieces: &[Piece], settings: Settings, order: Order, split: Split) -> Lay
 
 /// Free rectangles left after cutting an l x w piece from the corner of `free`.
 fn leftovers(free: Free, l: u64, w: u64, kerf: u64, split: Split) -> Vec<Free> {
-    let Rect { x, y, length, width } = free.rect;
+    let Rect {
+        x,
+        y,
+        length,
+        width,
+    } = free.rect;
     let right_fits = length > l + kerf;
     let top_fits = width > w + kerf;
     let right = |band: u64, strip: bool| Free {
@@ -348,14 +359,24 @@ fn orientations(piece: &Piece, settings: Settings) -> Vec<(u64, u64, bool)> {
 /// The largest empty rectangle on a sheet, with each cut's kerf counted as lost.
 /// Exhaustive over the placement grid, O(rows^2 * cols) per sheet. Fine for shop-sized layouts; a maximal-rectangle sweep would be needed if sheets get huge.
 fn largest_offcut(stock: &Stock, kerf: u64) -> u64 {
-    let Rect { x: x0, y: y0, length, width } = stock.usable;
+    let Rect {
+        x: x0,
+        y: y0,
+        length,
+        width,
+    } = stock.usable;
     let (x1, y1) = (x0 + length, y0 + width);
     let blocks: Vec<[u64; 4]> = stock
         .placements
         .iter()
         .map(|p| {
             let r = p.rect;
-            [r.x, r.y, (r.x + r.length + kerf).min(x1), (r.y + r.width + kerf).min(y1)]
+            [
+                r.x,
+                r.y,
+                (r.x + r.length + kerf).min(x1),
+                (r.y + r.width + kerf).min(y1),
+            ]
         })
         .collect();
     let mut xs = vec![x0, x1];

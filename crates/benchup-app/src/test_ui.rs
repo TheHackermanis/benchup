@@ -2,11 +2,8 @@
 use eframe::egui;
 
 pub(crate) trait ContextExt {
-    fn run_test_ui(
-        &self,
-        input: egui::RawInput,
-        ui: impl FnMut(&mut egui::Ui),
-    ) -> egui::FullOutput;
+    fn run_test_ui(&self, input: egui::RawInput, ui: impl FnMut(&mut egui::Ui))
+    -> egui::FullOutput;
 }
 
 impl ContextExt for egui::Context {

@@ -1,8 +1,8 @@
-use benchup_core::tr;
 use crate::{
     modal::{Modal, primary_button},
     natural_text::TextUi as _,
 };
+use benchup_core::tr;
 use eframe::egui::{self, TextureHandle};
 use std::sync::mpsc::{self, Receiver};
 
@@ -80,11 +80,17 @@ fn server_config_message(error: crate::server_config::ConfigError) -> String {
         ConfigError::InvalidValue => tr!("account.config_invalid_value", key = KEY),
         ConfigError::Unconfigured => tr!("account.config_missing", key = KEY),
         #[cfg(any(not(target_arch = "wasm32"), test))]
-        ConfigError::MissingEquals(line) => tr!("account.config_missing_equals", key = KEY, line = line),
+        ConfigError::MissingEquals(line) => {
+            tr!("account.config_missing_equals", key = KEY, line = line)
+        }
         #[cfg(any(not(target_arch = "wasm32"), test))]
-        ConfigError::UnclosedQuote(line) => tr!("account.config_unclosed_quote", key = KEY, line = line),
+        ConfigError::UnclosedQuote(line) => {
+            tr!("account.config_unclosed_quote", key = KEY, line = line)
+        }
         #[cfg(any(not(target_arch = "wasm32"), test))]
-        ConfigError::TrailingText(line) => tr!("account.config_trailing_text", key = KEY, line = line),
+        ConfigError::TrailingText(line) => {
+            tr!("account.config_trailing_text", key = KEY, line = line)
+        }
         #[cfg(not(target_arch = "wasm32"))]
         ConfigError::MissingArgument => tr!("account.config_missing_argument").into(),
         #[cfg(not(target_arch = "wasm32"))]
@@ -97,7 +103,11 @@ fn server_config_message(error: crate::server_config::ConfigError) -> String {
         ),
         #[cfg(not(target_arch = "wasm32"))]
         ConfigError::ReadFile(path, error) => {
-            tr!("account.config_cannot_read_file", path = path.display(), error = error)
+            tr!(
+                "account.config_cannot_read_file",
+                path = path.display(),
+                error = error
+            )
         }
     }
 }
@@ -141,9 +151,8 @@ impl Account {
             return;
         }
         if !valid_server(&self.server) {
-            self.error = Some(
-                tr!("account.invalid_account_server_configuration_use_https_or_http").into(),
-            );
+            self.error =
+                Some(tr!("account.invalid_account_server_configuration_use_https_or_http").into());
             return;
         }
         self.request(
@@ -220,9 +229,10 @@ impl Account {
                             Ok(()) => {}
                             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                             Err(_) => {
-                                return Err(
-                                    tr!("account.signed_out_but_could_not_remove_the_saved").into(),
-                                );
+                                return Err(tr!(
+                                    "account.signed_out_but_could_not_remove_the_saved"
+                                )
+                                .into());
                             }
                         }
                     }
@@ -268,8 +278,11 @@ impl Account {
             self.waiting = false;
             self.error = Some(tr!("account.login_timed_out_continue_with_google_to_try").into());
         }
-        if (self.waiting || !self.server_reachable) && self.has_server()
-            && self.pending.is_none() && ctx.input(|i| i.time) >= self.next_poll {
+        if (self.waiting || !self.server_reachable)
+            && self.has_server()
+            && self.pending.is_none()
+            && ctx.input(|i| i.time) >= self.next_poll
+        {
             self.next_poll = ctx.input(|i| i.time) + 10.;
             self.refresh(ctx);
         }
@@ -601,7 +614,9 @@ fn request(
                     }
                     request.call()
                 }
-                .map_err(|_| tr!("account.cannot_connect_to_the_configured_server_please_retry").to_owned())?;
+                .map_err(|_| {
+                    tr!("account.cannot_connect_to_the_configured_server_please_retry").to_owned()
+                })?;
                 response
                     .body_mut()
                     .with_config()
@@ -634,7 +649,9 @@ fn request(
                 Ok(value) => wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&value))
                     .await
                     .map(|value| js_sys::Uint8Array::new(&value).to_vec())
-                    .map_err(|_| tr!("account.cannot_connect_to_the_configured_server_please_retry").into()),
+                    .map_err(|_| {
+                        tr!("account.cannot_connect_to_the_configured_server_please_retry").into()
+                    }),
                 Err(_) => Err(tr!("account.cannot_connect_to_server").into()),
             };
             let _ = sender.send(result);
@@ -765,7 +782,9 @@ fn project_request(
 ) -> Receiver<Result<ApiReply, String>> {
     let (sender, receiver) = mpsc::channel();
     if !valid_server(&url) {
-        let _ = sender.send(Err(tr!("account.invalid_project_server_configuration").into()));
+        let _ = sender.send(Err(
+            tr!("account.invalid_project_server_configuration").into()
+        ));
         return receiver;
     }
     let ctx = ctx.clone();
@@ -848,15 +867,22 @@ fn project_request(
         let _ = token;
         wasm_bindgen_futures::spawn_local(async move {
             let result = async {
-                let value = promise.map_err(|_| tr!("account.cannot_contact_project_server").to_owned())?;
+                let value =
+                    promise.map_err(|_| tr!("account.cannot_contact_project_server").to_owned())?;
                 let value = wasm_bindgen_futures::JsFuture::from(js_sys::Promise::resolve(&value))
                     .await
                     .map_err(|_| tr!("account.cannot_contact_project_server").to_owned())?;
-                let reply: serde_json::Value =
-                    serde_json::from_str(&value.as_string().ok_or(tr!("account.invalid_project_response"))?)
-                        .map_err(|e| e.to_string())?;
+                let reply: serde_json::Value = serde_json::from_str(
+                    &value
+                        .as_string()
+                        .ok_or(tr!("account.invalid_project_response"))?,
+                )
+                .map_err(|e| e.to_string())?;
                 Ok(ApiReply {
-                    status: reply["status"].as_u64().ok_or(tr!("account.missing_http_status"))? as u16,
+                    status: reply["status"]
+                        .as_u64()
+                        .ok_or(tr!("account.missing_http_status"))?
+                        as u16,
                     body: reply["body"].clone(),
                 })
             }
@@ -878,7 +904,9 @@ mod availability_tests {
         let mut account = Account::default();
         account.server = "https://sharing.example".into();
         account.user = Some(User {
-            id: "test".into(), name: "Test User".into(), email: String::new(),
+            id: "test".into(),
+            name: "Test User".into(),
+            email: String::new(),
         });
         account.open = true;
         account.menu_open = true;
@@ -898,7 +926,9 @@ mod availability_tests {
         account.server = "https://sharing.example".into();
         assert!(!account.sharing_available());
         let (sender, receiver) = mpsc::channel();
-        sender.send(Ok(br#"{"authenticated":false,"user":null}"#.to_vec())).unwrap();
+        sender
+            .send(Ok(br#"{"authenticated":false,"user":null}"#.to_vec()))
+            .unwrap();
         account.pending = Some((Request::Session, receiver));
         account.poll(&ctx);
         assert!(account.sharing_available());

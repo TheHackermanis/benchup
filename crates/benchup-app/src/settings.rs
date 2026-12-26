@@ -1,10 +1,10 @@
-use benchup_core::tr;
 use super::shortcut_input::{shortcut_input, valid_tool_key};
 use super::*;
 use crate::inspector_table::{Column, InspectorTable, inspector_field};
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
 use benchup_core::LengthUnit;
+use benchup_core::tr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Section {
@@ -172,7 +172,9 @@ fn languages() -> [(&'static str, &'static str); 6] {
     ]
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub(super) enum NavigationType {
     #[default]
     MouseTrackpad,
@@ -312,7 +314,10 @@ impl GeneralSettings {
             "it" => self.language = "it_IT".into(),
             _ => {}
         }
-        if !languages().iter().any(|&(code, _)| code == self.language.as_str()) {
+        if !languages()
+            .iter()
+            .any(|&(code, _)| code == self.language.as_str())
+        {
             self.language = DEFAULT_LANGUAGE.into();
         }
         for speed in [
@@ -331,7 +336,10 @@ impl GeneralSettings {
             while self.tool_keys.len() < TOOLS.len() {
                 let preferred = TOOLS[self.tool_keys.len()].1;
                 let key = std::iter::once(preferred)
-                    .chain(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"])
+                    .chain([
+                        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+                        "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+                    ])
                     .find(|key| !self.tool_keys.iter().any(|saved| saved.as_str() == *key))
                     .unwrap();
                 self.tool_keys.push(key.into());
@@ -390,18 +398,25 @@ impl BenchUpApp {
 
     fn navigation_settings_contents(&mut self, ui: &mut egui::Ui) {
         let navigation_type = &mut self.general_settings.navigation_type;
-        inspector_field(ui, "settings/navigation/type", tr!("settings.navigation_type"), |ui| {
-            egui::ComboBox::from_id_salt("settings_navigation_type")
-                .width(ui.available_width())
-                .selected_text(navigation_type.label())
-                .show_ui(ui, |ui| {
-                    for kind in [NavigationType::MouseTrackpad, NavigationType::SpaceMouse] {
-                        ui.selectable_value(navigation_type, kind, kind.label());
-                    }
-                })
-                .response
-        });
-        ui.text_weak(tr!("settings.adjust_navigation_sensitivity_for_the_selected_device"));
+        inspector_field(
+            ui,
+            "settings/navigation/type",
+            tr!("settings.navigation_type"),
+            |ui| {
+                egui::ComboBox::from_id_salt("settings_navigation_type")
+                    .width(ui.available_width())
+                    .selected_text(navigation_type.label())
+                    .show_ui(ui, |ui| {
+                        for kind in [NavigationType::MouseTrackpad, NavigationType::SpaceMouse] {
+                            ui.selectable_value(navigation_type, kind, kind.label());
+                        }
+                    })
+                    .response
+            },
+        );
+        ui.text_weak(tr!(
+            "settings.adjust_navigation_sensitivity_for_the_selected_device"
+        ));
         let navigation_type = self.general_settings.navigation_type;
         if navigation_type == NavigationType::MouseTrackpad {
             inspector_field(
@@ -431,7 +446,10 @@ impl BenchUpApp {
                         .response
                 },
             );
-            ui.checkbox(&mut self.general_settings.hold_v_to_orbit, tr!("settings.hold_v_to_orbit"));
+            ui.checkbox(
+                &mut self.general_settings.hold_v_to_orbit,
+                tr!("settings.hold_v_to_orbit"),
+            );
             ui.text_weak(tr!("settings.hold_v_to_orbit_hint"));
         }
         if navigation_type == NavigationType::SpaceMouse {
@@ -471,9 +489,13 @@ impl BenchUpApp {
             || self.general_settings.space_mouse.enabled;
         ui.add_enabled_ui(enabled, |ui| {
             ui.push_id(("settings/navigation/inversions", navigation_type), |ui| {
-                for (label, value) in [tr!("settings.invert_tilt_and_twist"), tr!("settings.invert_pan"), tr!("settings.invert_zoom")]
-                    .into_iter()
-                    .zip(self.general_settings.navigation_inversions_mut())
+                for (label, value) in [
+                    tr!("settings.invert_tilt_and_twist"),
+                    tr!("settings.invert_pan"),
+                    tr!("settings.invert_zoom"),
+                ]
+                .into_iter()
+                .zip(self.general_settings.navigation_inversions_mut())
                 {
                     ui.checkbox(value, label);
                 }
@@ -531,7 +553,9 @@ impl BenchUpApp {
                             picker.response.labelled_by(label.id);
                         });
                     });
-                    ui.text_weak(tr!("settings.changes_are_saved_automatically_on_this_device"));
+                    ui.text_weak(tr!(
+                        "settings.changes_are_saved_automatically_on_this_device"
+                    ));
                 });
                 modal.body_unpadded(650., |ui| {
                     let size = ui.available_size();
@@ -653,7 +677,9 @@ impl BenchUpApp {
                     &mut self.general_settings.reset_axis_locks_on_action,
                     tr!("settings.reset_axis_locks_on_each_action"),
                 )
-                .on_hover_text(tr!("settings.clear_both_axis_locks_after_completing_an_edit"));
+                .on_hover_text(tr!(
+                    "settings.clear_both_axis_locks_after_completing_an_edit"
+                ));
                 ui.checkbox(
                     &mut self.general_settings.auto_group_new_shapes,
                     tr!("settings.automatically_group_new_shapes"),
@@ -662,13 +688,25 @@ impl BenchUpApp {
                 self.reference_volume_settings(ui);
             }
             Section::Rendering => {
-                ui.checkbox(&mut self.doc.display.shadow_antialiasing, tr!("settings.shadow_antialiasing"))
-                    .on_hover_text(tr!("settings.smooth_shadow_boundaries_with_4_multisampling_only_shadows"));
-                ui.checkbox(&mut self.general_settings.show_fps, tr!("settings.show_frames_per_second"))
-                    .on_hover_text(tr!("settings.display_the_rendering_frame_rate_in_the_lower"));
+                ui.checkbox(
+                    &mut self.doc.display.shadow_antialiasing,
+                    tr!("settings.shadow_antialiasing"),
+                )
+                .on_hover_text(tr!(
+                    "settings.smooth_shadow_boundaries_with_4_multisampling_only_shadows"
+                ));
+                ui.checkbox(
+                    &mut self.general_settings.show_fps,
+                    tr!("settings.show_frames_per_second"),
+                )
+                .on_hover_text(tr!(
+                    "settings.display_the_rendering_frame_rate_in_the_lower"
+                ));
             }
             Section::SurfaceTreatment => {
-                ui.text_weak(tr!("settings.defaults_for_objects_in_all_projects_objects_use"));
+                ui.text_weak(tr!(
+                    "settings.defaults_for_objects_in_all_projects_objects_use"
+                ));
                 time_estimates::treatment_controls(
                     ui,
                     &mut self.time_estimates,
@@ -693,7 +731,9 @@ impl BenchUpApp {
                 color_row(ui, tr!("settings.z_axis"), &mut d.axis_colors[2]);
                 color_row(ui, tr!("settings.inference_points"), &mut d.inference_color);
                 color_row(ui, tr!("settings.midpoints"), &mut d.midpoint_color);
-                ui.text_weak(tr!("settings.axis_inferences_use_the_corresponding_axis_color"));
+                ui.text_weak(tr!(
+                    "settings.axis_inferences_use_the_corresponding_axis_color"
+                ));
                 if ui.button(tr!("settings.restore_default_colors")).clicked() {
                     let defaults = benchup_core::DisplaySettings::default();
                     d.axis_colors = defaults.axis_colors;
@@ -706,32 +746,61 @@ impl BenchUpApp {
                 ui.separator();
                 ui.text_label(RichText::new(tr!("settings.walking_person")).strong());
                 inspector_field(ui, "walk_speed", tr!("settings.walking_speed"), |ui| {
-                    ui.add(egui::DragValue::new(&mut self.general_settings.walk.speed_kmh)
-                        .speed(0.1).range(0.5..=12.).suffix(" km/h"))
+                    ui.add(
+                        egui::DragValue::new(&mut self.general_settings.walk.speed_kmh)
+                            .speed(0.1)
+                            .range(0.5..=12.)
+                            .suffix(" km/h"),
+                    )
                 });
-                inspector_field(ui, "walk_look_sensitivity", tr!("settings.look_sensitivity"), |ui| {
-                    let mut percent = self.general_settings.walk.look_sensitivity * 100.;
-                    let response = ui.add(egui::DragValue::new(&mut percent)
+                inspector_field(
+                    ui,
+                    "walk_look_sensitivity",
+                    tr!("settings.look_sensitivity"),
+                    |ui| {
+                        let mut percent = self.general_settings.walk.look_sensitivity * 100.;
+                        let response = ui.add(egui::DragValue::new(&mut percent)
                         .speed(1.).range(10. ..=200.).suffix(" %"))
                         .on_hover_text(tr!("settings.scales_mouse_look_while_walking_100_matches_orbit_sensitivity"));
-                    if response.changed() {
-                        self.general_settings.walk.look_sensitivity = percent / 100.;
-                    }
-                    response
-                });
+                        if response.changed() {
+                            self.general_settings.walk.look_sensitivity = percent / 100.;
+                        }
+                        response
+                    },
+                );
                 ui.text_weak(tr!("settings.eye_height_is_measured_above_the_floor_body_width_and_depth_determine_obstacle_clearance_allow_12_cm_above_the_eyes_for_the_head"));
                 let unit = self.doc.display.units.length;
                 for (key, label, value, min, max) in [
-                    ("walk_eye_height", tr!("settings.eye_height"), &mut self.general_settings.walk.eye_height, 0.5, 2.3),
-                    ("walk_width", tr!("settings.body_width"), &mut self.general_settings.walk.width, 0.2, 1.2),
-                    ("walk_depth", tr!("settings.body_depth_length"), &mut self.general_settings.walk.depth, 0.15, 1.2),
+                    (
+                        "walk_eye_height",
+                        tr!("settings.eye_height"),
+                        &mut self.general_settings.walk.eye_height,
+                        0.5,
+                        2.3,
+                    ),
+                    (
+                        "walk_width",
+                        tr!("settings.body_width"),
+                        &mut self.general_settings.walk.width,
+                        0.2,
+                        1.2,
+                    ),
+                    (
+                        "walk_depth",
+                        tr!("settings.body_depth_length"),
+                        &mut self.general_settings.walk.depth,
+                        0.15,
+                        1.2,
+                    ),
                 ] {
                     inspector_field(ui, key, label, |ui| {
                         let mut displayed = *value / unit.factor();
-                        let response = ui.add(egui::DragValue::new(&mut displayed)
-                            .speed(0.01 / unit.factor())
-                            .range(min / unit.factor()..=max / unit.factor())
-                            .suffix(format!(" {}", unit.symbol())));
+                        let response = ui.add(
+                            egui::DragValue::new(&mut displayed)
+                                .speed(0.01 / unit.factor())
+                                .range(min / unit.factor()..=max / unit.factor())
+                                .suffix(format!(" {}", unit.symbol())),
+                        );
                         if response.changed() {
                             *value = displayed * unit.factor();
                         }
@@ -778,32 +847,46 @@ impl BenchUpApp {
                 if reference_label.to_lowercase().contains(&query) {
                     matches += 1;
                     table.row(ui, "settings_volume_hotkey", |column, ui| {
-                        if column == 0 { ui.text_label(reference_label); }
-                        else { self.reference_volume_shortcut(ui); }
+                        if column == 0 {
+                            ui.text_label(reference_label);
+                        } else {
+                            self.reference_volume_shortcut(ui);
+                        }
                     });
                 }
                 if matches == 0 {
                     ui.text_weak(tr!("settings.no_tools_match_your_search"));
                 }
-                if ui.button(tr!("settings.restore_default_shortcuts")).clicked() {
+                if ui
+                    .button(tr!("settings.restore_default_shortcuts"))
+                    .clicked()
+                {
                     self.general_settings.tool_keys = GeneralSettings::default().tool_keys;
                     self.general_settings.volume.hotkey = None;
                 }
             }
             Section::Units => {
-                ui.text_weak(tr!("settings.used_for_new_projects_change_the_current_project"));
+                ui.text_weak(tr!(
+                    "settings.used_for_new_projects_change_the_current_project"
+                ));
                 Self::unit_settings_contents(ui, &mut self.general_settings.default_units);
             }
             Section::Grid => {
                 inspector_field(ui, "settings/grid/show", tr!("settings.show_grid"), |ui| {
                     ui.checkbox(&mut self.doc.display.grid, "")
                 });
-                inspector_field(ui, "settings/grid/snap", tr!("settings.snap_to_grid"), |ui| {
-                    ui.checkbox(&mut self.snap_to_grid, "")
-                });
-                inspector_field(ui, "settings/grid/infinite", tr!("settings.infinite_grid"), |ui| {
-                    ui.checkbox(&mut self.doc.display.grid_infinite, "")
-                });
+                inspector_field(
+                    ui,
+                    "settings/grid/snap",
+                    tr!("settings.snap_to_grid"),
+                    |ui| ui.checkbox(&mut self.snap_to_grid, ""),
+                );
+                inspector_field(
+                    ui,
+                    "settings/grid/infinite",
+                    tr!("settings.infinite_grid"),
+                    |ui| ui.checkbox(&mut self.doc.display.grid_infinite, ""),
+                );
                 let unit = self.doc.display.units.length;
                 if !self.doc.display.grid_infinite {
                     grid_length_control(
@@ -830,7 +913,9 @@ impl BenchUpApp {
                         unit,
                     );
                 });
-                ui.text_weak(tr!("settings.spacing_controls_both_grid_lines_and_grid_snapping"));
+                ui.text_weak(tr!(
+                    "settings.spacing_controls_both_grid_lines_and_grid_snapping"
+                ));
             }
         }
     }
@@ -888,6 +973,65 @@ mod tests {
         assert!(restored.volume.visible);
         assert_eq!(restored.volume.entries[0].size_m, [0.3, 0.25, 0.4]);
         assert_eq!(restored.volume.hotkey.as_deref(), Some("V"));
+    }
+
+    #[test]
+    fn printer_volumes_survive_the_storage_format_used_by_the_app() {
+        // Preferences are stored as RON, which, unlike JSON, distinguishes a
+        // plain list from an optional one.
+        #[derive(Default)]
+        struct Storage(std::collections::BTreeMap<String, String>);
+        impl eframe::Storage for Storage {
+            fn get_string(&self, key: &str) -> Option<String> {
+                self.0.get(key).cloned()
+            }
+            fn set_string(&mut self, key: &str, value: String) {
+                self.0.insert(key.into(), value);
+            }
+            fn remove_string(&mut self, key: &str) {
+                self.0.remove(key);
+            }
+            fn flush(&mut self) {}
+        }
+        let mut storage = Storage::default();
+        let mut settings = GeneralSettings::default();
+        for entries in [
+            settings.volume.entries.clone(),
+            vec![
+                printer_volume::Entry {
+                    id: 1,
+                    name: "Printer".into(),
+                    size_m: [0.3, 0.25, 0.4],
+                },
+                printer_volume::Entry {
+                    id: 2,
+                    name: "Router".into(),
+                    size_m: [1.2, 0.8, 0.1],
+                },
+            ],
+            vec![],
+        ] {
+            settings.volume.entries = entries;
+            settings.volume.selected = settings.volume.entries.first().map(|entry| entry.id);
+            settings.normalize();
+            eframe::set_value(&mut storage, "general", &settings);
+            assert_eq!(
+                eframe::get_value(&storage, "general").as_ref(),
+                Some(&settings)
+            );
+        }
+
+        // Version 0.7.3 saved one unnamed volume.
+        eframe::Storage::set_string(
+            &mut storage,
+            "volume",
+            "(visible:true,size_m:(0.3,0.25,0.4),hotkey:Some(\"V\"))".into(),
+        );
+        let older: printer_volume::Settings = eframe::get_value(&storage, "volume").unwrap();
+        assert!(older.visible);
+        assert_eq!(older.entries.len(), 1);
+        assert_eq!(older.entries[0].size_m, [0.3, 0.25, 0.4]);
+        assert_eq!(older.hotkey.as_deref(), Some("V"));
     }
 
     #[test]
@@ -1072,17 +1216,24 @@ mod tests {
 
     #[test]
     fn rendering_includes_frame_rate_and_loads_the_former_diagnostics_page() {
-        let legacy: GeneralSettings = serde_json::from_str(r#"{"section":"Diagnostics","show_fps":true}"#).unwrap();
+        let legacy: GeneralSettings =
+            serde_json::from_str(r#"{"section":"Diagnostics","show_fps":true}"#).unwrap();
         assert_eq!(legacy.section, Section::Rendering);
         assert!(legacy.show_fps);
-        assert_eq!(serde_json::to_value(&legacy).unwrap()["section"], "Rendering");
+        assert_eq!(
+            serde_json::to_value(&legacy).unwrap()["section"],
+            "Rendering"
+        );
 
         let ctx = egui::Context::default();
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.general_settings = legacy;
         let output = ctx.run_test_ui(egui::RawInput::default(), |ui| app.settings_contents(ui));
         let text = rendered_text(&output.shapes);
-        for label in [tr!("settings.shadow_antialiasing"), tr!("settings.show_frames_per_second")] {
+        for label in [
+            tr!("settings.shadow_antialiasing"),
+            tr!("settings.show_frames_per_second"),
+        ] {
             assert!(text.iter().any(|value| value == label));
         }
     }
@@ -1098,10 +1249,16 @@ mod tests {
             settings.normalize();
             assert_eq!(&settings.tool_keys[..old.len()], old.as_slice());
             assert_eq!(settings.tool_keys.len(), TOOLS.len());
-            assert_eq!(settings.tool_for_key(Key::from_name(custom).unwrap()), Some(Tool::Line));
+            assert_eq!(
+                settings.tool_for_key(Key::from_name(custom).unwrap()),
+                Some(Tool::Line)
+            );
             let rotation = settings.tool_shortcut(Tool::Rotate);
             assert_ne!(rotation, custom);
-            assert_eq!(settings.tool_for_key(Key::from_name(rotation).unwrap()), Some(Tool::Rotate));
+            assert_eq!(
+                settings.tool_for_key(Key::from_name(rotation).unwrap()),
+                Some(Tool::Rotate)
+            );
         }
     }
 
@@ -1305,7 +1462,12 @@ mod tests {
 
     #[test]
     fn saved_bare_language_codes_migrate_to_regional_codes() {
-        for (saved, expected) in [("en", "en_US"), ("vi", "vi_VN"), ("es", "es_419"), ("unsupported", "en_US")] {
+        for (saved, expected) in [
+            ("en", "en_US"),
+            ("vi", "vi_VN"),
+            ("es", "es_419"),
+            ("unsupported", "en_US"),
+        ] {
             let mut settings = GeneralSettings::default();
             settings.language = saved.into();
             settings.normalize();
@@ -1318,7 +1480,9 @@ mod tests {
     fn language_picker_shows_native_names_in_translated_catalogs() {
         struct Reset;
         impl Drop for Reset {
-            fn drop(&mut self) { benchup_core::i18n::set_language("en"); }
+            fn drop(&mut self) {
+                benchup_core::i18n::set_language("en");
+            }
         }
         let _reset = Reset;
         let native = [
@@ -1339,7 +1503,9 @@ mod tests {
     fn settings_labels_switch_languages_in_the_same_window() {
         struct Reset;
         impl Drop for Reset {
-            fn drop(&mut self) { benchup_core::i18n::set_language("en"); }
+            fn drop(&mut self) {
+                benchup_core::i18n::set_language("en");
+            }
         }
         let _reset = Reset;
         let ctx = egui::Context::default();
@@ -1348,9 +1514,19 @@ mod tests {
         for (language, title, group, export_scales) in [
             ("en_US", "Settings", "Workspace", "Export scales"),
             ("zh_CN", "设置", "工作区", "导出比例"),
-            ("pt_BR", "Configurações", "Área de trabalho", "Escalas de exportação"),
+            (
+                "pt_BR",
+                "Configurações",
+                "Área de trabalho",
+                "Escalas de exportação",
+            ),
             ("vi_VN", "Cài đặt", "Không gian làm việc", "Tỷ lệ xuất"),
-            ("es_419", "Configuración", "Espacio de trabajo", "Escalas de exportación"),
+            (
+                "es_419",
+                "Configuración",
+                "Espacio de trabajo",
+                "Escalas de exportación",
+            ),
             ("en_US", "Settings", "Workspace", "Export scales"),
         ] {
             app.general_settings.language = language.into();
@@ -1391,7 +1567,11 @@ mod tests {
         assert!(settings.volume.visible);
         assert_eq!(settings.volume.entries[0].size_m, [0.3, 0.2, 0.1]);
         assert_eq!(settings.volume.hotkey.as_deref(), Some("V"));
-        assert!(!serde_json::to_string(&settings.volume).unwrap().contains("show_button"));
+        assert!(
+            !serde_json::to_string(&settings.volume)
+                .unwrap()
+                .contains("show_button")
+        );
     }
 
     #[test]
@@ -1401,7 +1581,10 @@ mod tests {
         app.general_settings.section = Section::Tools;
         let output = ctx.run_test_ui(egui::RawInput::default(), |ui| app.settings_contents(ui));
         let text = rendered_text(&output.shapes);
-        assert!(text.iter().any(|label| label == tr!("settings.printer_and_tool_volume")));
+        assert!(
+            text.iter()
+                .any(|label| label == tr!("settings.printer_and_tool_volume"))
+        );
         assert!(text.iter().any(|label| label == tr!("settings.width_x")));
 
         app.general_settings.section = Section::Shortcuts;
@@ -1409,9 +1592,16 @@ mod tests {
         app.general_settings.volume.hotkey = Some("V".into());
         let output = ctx.run_test_ui(egui::RawInput::default(), |ui| app.settings_contents(ui));
         let text = rendered_text(&output.shapes);
-        assert!(text.iter().any(|label| label == tr!("settings.toggle_reference_volume")));
+        assert!(
+            text.iter()
+                .any(|label| label == tr!("settings.toggle_reference_volume"))
+        );
         assert!(text.iter().any(|label| label == "V"));
-        assert!(!text.iter().any(|label| label == tr!("settings.no_tools_match_your_search")));
+        assert!(
+            !text
+                .iter()
+                .any(|label| label == tr!("settings.no_tools_match_your_search"))
+        );
     }
 
     #[test]
@@ -1450,5 +1640,4 @@ mod tests {
             }
         }
     }
-
 }

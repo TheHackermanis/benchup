@@ -31,8 +31,11 @@ impl Map {
         Self::for_scene_scaled(cache, scene, bounds, origin, None)
     }
     pub fn for_scene_scaled(
-        cache: &mut Option<Arc<Self>>, scene: &SceneKey,
-        bounds: (DVec3, DVec3), origin: DVec3, scale: Option<ScaleTransform>,
+        cache: &mut Option<Arc<Self>>,
+        scene: &SceneKey,
+        bounds: (DVec3, DVec3),
+        origin: DVec3,
+        scale: Option<ScaleTransform>,
     ) -> Option<Arc<Self>> {
         if !scene.display.shadows || scene.display.shadow_darkness <= 0. {
             return None;

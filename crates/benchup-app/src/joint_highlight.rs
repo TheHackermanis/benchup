@@ -46,7 +46,12 @@ impl BoardGeometry {
         let mut normals = Vec::new();
         for (normal, boundary) in &self.stock_boundaries {
             if on_face_boundary(a, b, boundary) {
-                if normals.iter().any(|other: &DVec3| other.cross(*normal).length() > EPS) { return true; }
+                if normals
+                    .iter()
+                    .any(|other: &DVec3| other.cross(*normal).length() > EPS)
+                {
+                    return true;
+                }
                 normals.push(*normal);
             }
         }
@@ -65,14 +70,25 @@ impl BoardGeometryCache {
                 .collect::<Vec<_>>()
                 .into(),
             cut_edges: source.joinery_cut_edges(evaluated, member).map(Arc::from),
-            stock_boundaries: source.expand_entities(&BTreeSet::from([member])).iter()
+            stock_boundaries: source
+                .expand_entities(&BTreeSet::from([member]))
+                .iter()
                 .filter_map(|id| source.faces.get(id))
                 .flat_map(|face| {
-                    let normal = benchup_core::faces::plane(source, &face.vertices).map(|plane| plane.normal);
-                    std::iter::once(&face.vertices).chain(face.holes.iter()).filter_map(move |ring| {
-                        normal.map(|normal| (normal, ring.iter().map(|id| source.vertices[id].position).collect()))
-                    })
-                }).collect(),
+                    let normal = benchup_core::faces::plane(source, &face.vertices)
+                        .map(|plane| plane.normal);
+                    std::iter::once(&face.vertices)
+                        .chain(face.holes.iter())
+                        .filter_map(move |ring| {
+                            normal.map(|normal| {
+                                (
+                                    normal,
+                                    ring.iter().map(|id| source.vertices[id].position).collect(),
+                                )
+                            })
+                        })
+                })
+                .collect(),
         })
     }
 }
@@ -181,7 +197,9 @@ fn key(a: DVec3, b: DVec3) -> ([i64; 3], [i64; 3]) {
 }
 impl Region {
     pub(super) fn register_guides(&self, mesh: &mut renderer::Mesh) {
-        for line in &self.lines { mesh.register_joint_guide(line.owner, line.a, line.b); }
+        for line in &self.lines {
+            mesh.register_joint_guide(line.owner, line.a, line.b);
+        }
     }
 
     #[cfg(test)]
@@ -212,9 +230,10 @@ impl Region {
             ..Default::default()
         };
         let frame = source.joinery_frame(members[0]).unwrap_or_default();
-        let (Some(first_stock), Some(second_stock)) =
-            (frame.bounds(source, members[0]), frame.bounds(source, members[1]))
-        else {
+        let (Some(first_stock), Some(second_stock)) = (
+            frame.bounds(source, members[0]),
+            frame.bounds(source, members[1]),
+        ) else {
             return result;
         };
         let (lo, hi) = (
@@ -238,8 +257,10 @@ impl Region {
         // Project them onto the original board shell, so a notch cannot clip
         // its own guide before it reaches the next connected cut edge.
         for member in members {
-            result.own_entities.insert(member,
-                Arc::clone(&boards.get(source, evaluated, member).own_entities));
+            result.own_entities.insert(
+                member,
+                Arc::clone(&boards.get(source, evaluated, member).own_entities),
+            );
             result.stock_surfaces.insert(
                 member,
                 Arc::clone(&boards.get(source, evaluated, member).stock_surfaces),
@@ -258,8 +279,15 @@ impl Region {
             };
             // A trim extends past the overlap. Keep that board's complete cut
             // outline, including the flush end cut, in the preview.
-            let trimmed = settings.trim.member().is_some_and(|index| members[index] == owner);
-            let (lo, hi) = if trimmed { (stock.0 - margin, stock.1 + margin) } else { (lo, hi) };
+            let trimmed = settings
+                .trim
+                .member()
+                .is_some_and(|index| members[index] == owner);
+            let (lo, hi) = if trimmed {
+                (stock.0 - margin, stock.1 + margin)
+            } else {
+                (lo, hi)
+            };
             let geometry = boards.get(source, evaluated, owner);
             match &geometry.cut_edges {
                 Ok(edges) => {
@@ -287,8 +315,15 @@ impl Region {
         let mut stock_by_face = BTreeMap::new();
         for member in fallback_members {
             if let Some(stock) = frame.bounds(source, member) {
-                let trimmed = settings.trim.member().is_some_and(|index| members[index] == member);
-                let clip = if trimmed { (stock.0 - margin, stock.1 + margin) } else { (lo, hi) };
+                let trimmed = settings
+                    .trim
+                    .member()
+                    .is_some_and(|index| members[index] == member);
+                let clip = if trimmed {
+                    (stock.0 - margin, stock.1 + margin)
+                } else {
+                    (lo, hi)
+                };
                 for entity in evaluated.expand_entities(&BTreeSet::from([member])) {
                     if evaluated.faces.contains_key(&entity) {
                         stock_by_face.insert(entity, (member, clip));
@@ -327,7 +362,9 @@ impl Region {
                     let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
                     if a.distance(b) <= EPS
                         || !rings.iter().any(|ring| on_face_boundary(a, b, ring))
-                        || boards.get(source, evaluated, owner).is_stock_edge(frame.world(a), frame.world(b))
+                        || boards
+                            .get(source, evaluated, owner)
+                            .is_stock_edge(frame.world(a), frame.world(b))
                     {
                         continue;
                     }
@@ -381,13 +418,18 @@ impl Region {
             .map(|member| {
                 (
                     member,
-                    mesh.cached_joint_surface_for_entities(member, &self.stock_surfaces[&member], &self.own_entities[&member]),
+                    mesh.cached_joint_surface_for_entities(
+                        member,
+                        &self.stock_surfaces[&member],
+                        &self.own_entities[&member],
+                    ),
                 )
             })
             .collect();
         for line in &self.lines {
             guides.push(PreparedGuide {
-                a: line.a, b: line.b,
+                a: line.a,
+                b: line.b,
                 surface: Arc::clone(&surfaces[&line.owner]),
                 color: Color32::from_rgb(rgb[0], rgb[1], rgb[2]),
             });
@@ -396,15 +438,20 @@ impl Region {
 
     pub fn surface_requests(&self, requests: &mut BTreeMap<u64, renderer::JointSurfaceRequest>) {
         for member in self.members {
-            if let (Some(stock), Some(own_entities)) = (self.stock_surfaces.get(&member), self.own_entities.get(&member)) {
-                requests.entry(member).or_insert_with(|| renderer::JointSurfaceRequest {
-                    owner: member, stock: Arc::clone(stock), own_entities: Arc::clone(own_entities),
-                });
+            if let (Some(stock), Some(own_entities)) = (
+                self.stock_surfaces.get(&member),
+                self.own_entities.get(&member),
+            ) {
+                requests
+                    .entry(member)
+                    .or_insert_with(|| renderer::JointSurfaceRequest {
+                        owner: member,
+                        stock: Arc::clone(stock),
+                        own_entities: Arc::clone(own_entities),
+                    });
             }
         }
     }
-
-
 }
 
 #[cfg(test)]
@@ -435,43 +482,71 @@ mod tests {
         let mut source = Model::default();
         let members = [
             add_board(&mut source, DVec3::ZERO, DVec3::new(0.3, 0.3, 0.04)),
-            add_board(&mut source, DVec3::new(0.26, 0., 0.), DVec3::new(0.3, 0.3, 0.3)),
+            add_board(
+                &mut source,
+                DVec3::new(0.26, 0., 0.),
+                DVec3::new(0.3, 0.3, 0.3),
+            ),
         ];
         let settings = benchup_core::joinery::JointSettings {
             kind: benchup_core::joinery::JointKind::Finger,
             fingers: 3,
             ..Default::default()
         };
-        source.add_connection(benchup_core::connections::Connection {
-            members, entry_face: None,
-            operation: benchup_core::connections::ConnectionOperation::Joinery(settings.clone()),
-        }).unwrap();
+        source
+            .add_connection(benchup_core::connections::Connection {
+                members,
+                entry_face: None,
+                operation: benchup_core::connections::ConnectionOperation::Joinery(
+                    settings.clone(),
+                ),
+            })
+            .unwrap();
         let evaluated = source.evaluate_joinery();
         assert!(evaluated.errors.is_empty());
         let aligned = Region::build(&source, &evaluated.model, members, &settings);
         let axis = DVec3::new(1., 2., 3.).normalize();
         let pivot = DVec3::new(2., -3., 1.);
-        source.rotate_selection(&BTreeSet::from(members), pivot, axis, 37.).unwrap();
+        source
+            .rotate_selection(&BTreeSet::from(members), pivot, axis, 37.)
+            .unwrap();
         let rotation = glam::DMat3::from_axis_angle(axis, 37_f64.to_radians());
         let evaluated = source.evaluate_joinery();
         assert!(evaluated.errors.is_empty());
         let rotated = Region::build(&source, &evaluated.model, members, &settings);
         for member in members {
-            let length = |region: &Region| region.lines.iter().filter(|line| line.owner == member)
-                .map(|line| line.a.distance(line.b)).sum::<f64>();
+            let length = |region: &Region| {
+                region
+                    .lines
+                    .iter()
+                    .filter(|line| line.owner == member)
+                    .map(|line| line.a.distance(line.b))
+                    .sum::<f64>()
+            };
             assert!(length(&aligned) > EPS);
             assert!((length(&aligned) - length(&rotated)).abs() < 1e-6);
             let frame = source.joinery_frame(members[0]).unwrap();
             let stock = frame.bounds(&source, member).unwrap();
             for line in rotated.lines.iter().filter(|line| line.owner == member) {
-                assert!(!is_stock_edge(frame.local(line.a), frame.local(line.b), stock));
+                assert!(!is_stock_edge(
+                    frame.local(line.a),
+                    frame.local(line.b),
+                    stock
+                ));
                 for point in [line.a, line.a.lerp(line.b, 0.5), line.b] {
                     let original = pivot + rotation.transpose() * (point - pivot);
-                    assert!(aligned.lines.iter().filter(|line| line.owner == member).any(|line| {
-                        let delta = line.b - line.a;
-                        let t = (original - line.a).dot(delta) / delta.length_squared();
-                        original.distance(line.a + delta * t.clamp(0., 1.)) < 1e-6
-                    }), "rotated guide must lie on the corresponding original cut contour");
+                    assert!(
+                        aligned
+                            .lines
+                            .iter()
+                            .filter(|line| line.owner == member)
+                            .any(|line| {
+                                let delta = line.b - line.a;
+                                let t = (original - line.a).dot(delta) / delta.length_squared();
+                                original.distance(line.a + delta * t.clamp(0., 1.)) < 1e-6
+                            }),
+                        "rotated guide must lie on the corresponding original cut contour"
+                    );
                 }
             }
         }
@@ -481,38 +556,68 @@ mod tests {
     fn angled_trim_guides_include_the_flush_cut_and_exclude_original_rims() {
         let mut source = Model::default();
         let lo = DVec3::new(-0.4, -0.06, -0.02);
-        let members = [add_board(&mut source, lo, -lo), add_board(&mut source, lo, -lo)];
-        source.rotate_selection(&BTreeSet::from([members[1]]), DVec3::ZERO, DVec3::Z, 35.).unwrap();
+        let members = [
+            add_board(&mut source, lo, -lo),
+            add_board(&mut source, lo, -lo),
+        ];
+        source
+            .rotate_selection(&BTreeSet::from([members[1]]), DVec3::ZERO, DVec3::Z, 35.)
+            .unwrap();
         let settings = benchup_core::joinery::JointSettings {
             kind: benchup_core::joinery::JointKind::HalfLap,
             trim: benchup_core::joinery::TrimBoard::First,
             clearance: 0.,
             ..Default::default()
         };
-        source.add_connection(benchup_core::connections::Connection {
-            members, entry_face: None,
-            operation: benchup_core::connections::ConnectionOperation::Joinery(settings.clone()),
-        }).unwrap();
+        source
+            .add_connection(benchup_core::connections::Connection {
+                members,
+                entry_face: None,
+                operation: benchup_core::connections::ConnectionOperation::Joinery(
+                    settings.clone(),
+                ),
+            })
+            .unwrap();
         let evaluated = source.evaluate_joinery();
         assert!(evaluated.errors.is_empty(), "{:?}", evaluated.errors);
         let mut boards = BoardGeometryCache::default();
-        let region = Region::build_cached(&source, &evaluated.model, members, &settings, &mut boards);
+        let region =
+            Region::build_cached(&source, &evaluated.model, members, &settings, &mut boards);
         for member in members {
             let geometry = boards.get(&source, &evaluated.model, member);
-            let lines: Vec<_> = region.lines.iter().filter(|line| line.owner == member).collect();
+            let lines: Vec<_> = region
+                .lines
+                .iter()
+                .filter(|line| line.owner == member)
+                .collect();
             assert!(!lines.is_empty());
-            assert!(lines.iter().all(|line| !geometry.is_stock_edge(line.a, line.b)));
+            assert!(
+                lines
+                    .iter()
+                    .all(|line| !geometry.is_stock_edge(line.a, line.b))
+            );
         }
-        let receiving_faces: Vec<_> = source.expand_entities(&BTreeSet::from([members[1]])).iter()
+        let receiving_faces: Vec<_> = source
+            .expand_entities(&BTreeSet::from([members[1]]))
+            .iter()
             .filter_map(|id| source.faces.get(id))
-            .filter_map(|face| benchup_core::faces::plane(&source, &face.vertices)).collect();
-        assert!(region.lines.iter().filter(|line| line.owner == members[0]).any(|line| {
-            receiving_faces.iter().any(|plane| {
-                plane.normal.x.abs() > 0.1 && plane.normal.y.abs() > 0.1
-                    && (line.a - plane.origin).dot(plane.normal).abs() < EPS
-                    && (line.b - plane.origin).dot(plane.normal).abs() < EPS
-            })
-        }), "the angled flush end must remain visible in the cut contour");
+            .filter_map(|face| benchup_core::faces::plane(&source, &face.vertices))
+            .collect();
+        assert!(
+            region
+                .lines
+                .iter()
+                .filter(|line| line.owner == members[0])
+                .any(|line| {
+                    receiving_faces.iter().any(|plane| {
+                        plane.normal.x.abs() > 0.1
+                            && plane.normal.y.abs() > 0.1
+                            && (line.a - plane.origin).dot(plane.normal).abs() < EPS
+                            && (line.b - plane.origin).dot(plane.normal).abs() < EPS
+                    })
+                }),
+            "the angled flush end must remain visible in the cut contour"
+        );
     }
 
     #[test]
@@ -586,7 +691,9 @@ mod tests {
                     })
             })
         };
-        let stock = benchup_core::joinery::JoineryFrame::default().bounds(&source, members[1]).unwrap();
+        let stock = benchup_core::joinery::JoineryFrame::default()
+            .bounds(&source, members[1])
+            .unwrap();
         assert!(
             region
                 .lines
@@ -824,7 +931,10 @@ mod tests {
         let object = model
             .make_object(&BTreeSet::from([edge]), false, "Part")
             .unwrap();
-        assert_eq!(benchup_core::joinery::JoineryFrame::default().bounds(&model, object), Some((DVec3::ZERO, DVec3::ONE)));
+        assert_eq!(
+            benchup_core::joinery::JoineryFrame::default().bounds(&model, object),
+            Some((DVec3::ZERO, DVec3::ONE))
+        );
     }
     #[test]
     fn surface_clipping_stays_in_overlap_and_keeps_plane() {

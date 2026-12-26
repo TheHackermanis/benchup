@@ -218,7 +218,11 @@ fn publish_state(app: &BenchUpApp) {
 #[eframe::wasm_bindgen::prelude::wasm_bindgen]
 pub fn benchup_validate_push_pull(source: &str, query: &str) -> Result<String, JsValue> {
     #[derive(serde::Deserialize)]
-    struct Query { face: u64, delta: [f64; 3], new_faces: bool }
+    struct Query {
+        face: u64,
+        delta: [f64; 3],
+        new_faces: bool,
+    }
     let error = |message: String| JsValue::from_str(&message);
     let mut doc = Document::from_json(source).map_err(error)?;
     let query: Query = serde_json::from_str(query).map_err(|e| error(e.to_string()))?;
@@ -228,11 +232,13 @@ pub fn benchup_validate_push_pull(source: &str, query: &str) -> Result<String, J
         doc.model.push_pull_along_with_new_faces(query.face, delta)
     } else {
         doc.model.push_pull_along(query.face, delta)
-    }.map_err(|e| error(e.to_owned()))?;
+    }
+    .map_err(|e| error(e.to_owned()))?;
     let after_solid = doc.model.solid_volume(cap);
     serde_json::to_string(&serde_json::json!({
         "document": doc, "cap": cap, "before_solid": before_solid, "after_solid": after_solid,
-    })).map_err(|e| error(e.to_string()))
+    }))
+    .map_err(|e| error(e.to_string()))
 }
 
 #[eframe::wasm_bindgen::prelude::wasm_bindgen]
@@ -443,8 +449,8 @@ pub fn benchup_validate_edit_pipeline(
     edge: u64,
 ) -> Result<String, JsValue> {
     let doc = Document::from_json(source).map_err(|e| JsValue::from_str(&e))?;
-    let shadow_checks = renderer::SceneCache::validate_shadow_cache(&doc)
-        .map_err(|e| JsValue::from_str(&e))?;
+    let shadow_checks =
+        renderer::SceneCache::validate_shadow_cache(&doc).map_err(|e| JsValue::from_str(&e))?;
     let checks = renderer::SceneCache::validate_edits(doc.clone(), context, edge)
         .map_err(|e| JsValue::from_str(&e))?;
     let snapping_checks = crate::picking::PickingCache::validate_snap_edits(doc.model, &doc.camera)
@@ -459,8 +465,8 @@ pub fn benchup_validate_edit_pipeline(
 pub fn benchup_validate_box_selection() -> Result<String, JsValue> {
     let checks = crate::picking::PickingCache::validate_box_selection()
         .map_err(|e| JsValue::from_str(&e))?;
-    let measurement_cache_checks = selection_measurements::validate_request_cache()
-        .map_err(|e| JsValue::from_str(&e))?;
+    let measurement_cache_checks =
+        selection_measurements::validate_request_cache().map_err(|e| JsValue::from_str(&e))?;
     Ok(serde_json::json!({"passed":true,"comparisons":checks,"measurement_cache_checks":measurement_cache_checks}).to_string())
 }
 
@@ -486,7 +492,12 @@ pub fn benchup_box_selection(source: &str, query: &str) -> Result<String, JsValu
     scene.model.edit_context = scene.selection_context;
     scene.model.validate().map_err(|e| error(e.into()))?;
     let selected = selection::box_select_with_guides(
-        &scene.model, &query.camera, query.size, query.start, query.end, query.guides,
+        &scene.model,
+        &query.camera,
+        query.size,
+        query.start,
+        query.end,
+        query.guides,
     );
     serde_json::to_string(&selected).map_err(|e| error(e.to_string()))
 }

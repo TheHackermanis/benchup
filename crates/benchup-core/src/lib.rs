@@ -3,40 +3,40 @@ pub mod i18n;
 pub mod reference_images;
 pub use reference_images::{ImageAsset, ImageFit, ImageSettings, ReferenceImage};
 
-pub mod connections;
-pub mod joinery;
-pub mod router;
-pub mod wood_glue;
-mod cleanup;
 pub mod annotations;
 pub mod camera;
+mod cleanup;
+pub mod connections;
 mod csg;
 pub mod display;
 pub mod document;
 pub mod edit_context;
 pub mod faces;
+pub mod follow_me;
+pub mod guides;
 mod history;
 mod import_geometry;
-pub mod guides;
 pub mod inference;
+pub mod joinery;
 pub mod measurements;
 pub mod modeling;
-pub mod follow_me;
 pub mod objects;
 mod reparent;
+pub mod router;
 pub mod selection;
 pub mod solids;
 pub mod surface_treatment;
 pub mod tags;
 pub mod units;
+pub mod wood_glue;
 
 pub use annotations::TextAnnotation;
-pub use guides::ConstructionGuide;
 pub use camera::{Camera, CameraView, Projection, Ray, StandardView};
 pub use display::{DisplaySettings, FaceStyle};
 pub use document::{Document, DocumentCheckpoint, Edge, Face, History, Model, Vertex};
 pub use edit_context::InstanceTransform;
 pub use glam::{DVec2, DVec3};
+pub use guides::ConstructionGuide;
 pub use inference::{
     Axis, AxisGuide, Inference, MoveInference, Snap, infer, infer_move_with_snapping,
     infer_with_snapping,
@@ -45,7 +45,9 @@ pub use measurements::{Dimension, DimensionAnchor, angle_arc, angle_degrees};
 pub use objects::{Object, ObjectKind, StockMaterial};
 pub use solids::SolidOperation;
 pub use tags::Tag;
-pub use units::{AngleUnit, AreaUnit, LengthFormat, LengthUnit, UnitPrecision, UnitSettings, VolumeUnit};
+pub use units::{
+    AngleUnit, AreaUnit, LengthFormat, LengthUnit, UnitPrecision, UnitSettings, VolumeUnit,
+};
 
 #[cfg(test)]
 mod annotation_tests;
@@ -259,7 +261,13 @@ impl Tool {
             Self::TapeMeasure => "T",
             Self::Protractor => "A",
             Self::Dimensions => "I",
-            Self::Arc | Self::Text | Self::GrainDirection | Self::Walk | Self::WoodGlue | Self::Router | Self::FollowMe => "",
+            Self::Arc
+            | Self::Text
+            | Self::GrainDirection
+            | Self::Walk
+            | Self::WoodGlue
+            | Self::Router
+            | Self::FollowMe => "",
             Self::Erase => "E",
             Self::Orbit => "O",
         }
@@ -332,7 +340,7 @@ pub type MaterialId = uuid::Uuid;
 
 pub use document::SharedProject;
 
-pub use history::{HistoryAuthor, HistoryAction};
+pub use history::{HistoryAction, HistoryAuthor};
 
 #[cfg(test)]
 mod face_center_tests;

@@ -12,7 +12,10 @@ pub(crate) fn save_in(dir: &std::path::Path, file_name: &str, value: &str) -> Re
     // Write a private temp file next to the target, then rename it over the
     // target: the secret is never readable by others and an existing file is
     // never truncated in place.
-    let temp = dir.join(format!(".{file_name}.{}.tmp", uuid::Uuid::new_v4().simple()));
+    let temp = dir.join(format!(
+        ".{file_name}.{}.tmp",
+        uuid::Uuid::new_v4().simple()
+    ));
     let mut options = std::fs::OpenOptions::new();
     options.create_new(true).write(true);
     #[cfg(unix)]
@@ -89,7 +92,10 @@ mod tests {
         std::fs::write(&path, "old").unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
         save_in(dir.path(), "secret", "  new-value \n").unwrap();
-        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         assert_eq!(load_in(dir.path(), "secret").as_deref(), Some("new-value"));
         let leftovers: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
         assert_eq!(leftovers.len(), 1, "no temp file is left behind");
@@ -99,6 +105,9 @@ mod tests {
     fn a_new_file_round_trips() {
         let dir = tempfile::tempdir().unwrap();
         save_in(&dir.path().join("nested"), "k", "v").unwrap();
-        assert_eq!(load_in(&dir.path().join("nested"), "k").as_deref(), Some("v"));
+        assert_eq!(
+            load_in(&dir.path().join("nested"), "k").as_deref(),
+            Some("v")
+        );
     }
 }

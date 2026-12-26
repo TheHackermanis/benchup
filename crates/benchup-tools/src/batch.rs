@@ -9,7 +9,11 @@ pub enum Applied {
     /// Every call succeeded; one result per call.
     Ok(Vec<Value>),
     /// Call `index` failed; nothing was changed or saved; `earlier` holds the results of the calls before it.
-    Failed { index: usize, result: Value, earlier: Vec<Value> },
+    Failed {
+        index: usize,
+        result: Value,
+        earlier: Vec<Value>,
+    },
 }
 
 /// One step of a reference after `$N`.
@@ -23,13 +27,17 @@ pub enum Step<'a> {
 /// text such as "$12.50 hardware" or "$5 shelf".
 pub fn parse_reference(text: &str) -> Option<(usize, Vec<Step<'_>>)> {
     let body = text.strip_prefix('$')?;
-    let digits = body.find(|c: char| !c.is_ascii_digit()).unwrap_or(body.len());
+    let digits = body
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(body.len());
     let call = body[..digits].parse().ok()?;
     let mut rest = &body[digits..];
     let mut steps = Vec::new();
     while !rest.is_empty() {
         if let Some(tail) = rest.strip_prefix('.') {
-            let end = tail.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(tail.len());
+            let end = tail
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(tail.len());
             let field = &tail[..end];
             if !field.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
                 return None;
@@ -62,7 +70,9 @@ pub fn resolve(value: &Value, results: &[Value]) -> Result<Value, String> {
             for item in items {
                 let is_reference = matches!(item, Value::String(t) if parse_reference(t).is_some());
                 match resolve(item, results)? {
-                    Value::Array(inner) if is_reference && inner.iter().all(|v| v.is_u64() || v.is_i64()) => {
+                    Value::Array(inner)
+                        if is_reference && inner.iter().all(|v| v.is_u64() || v.is_i64()) =>
+                    {
                         out.extend(inner)
                     }
                     other => out.push(other),
@@ -83,17 +93,26 @@ fn reference(text: &str, call: usize, steps: &[Step], results: &[Value]) -> Resu
     let mut current = call
         .checked_sub(1)
         .and_then(|i| results.get(i))
-        .ok_or(format!("{text} refers to call {call}, but only {} earlier calls ran", results.len()))?;
+        .ok_or(format!(
+            "{text} refers to call {call}, but only {} earlier calls ran",
+            results.len()
+        ))?;
     for step in steps {
         let next = match step {
             Step::Field(field) => current.get(field),
             Step::Index(index) => {
                 let items = current.as_array().ok_or(format!("{text}: not a list"))?;
-                let index = if *index < 0 { items.len() as i64 + index } else { *index };
+                let index = if *index < 0 {
+                    items.len() as i64 + index
+                } else {
+                    *index
+                };
                 usize::try_from(index).ok().and_then(|i| items.get(i))
             }
         };
-        current = next.ok_or(format!("{text} does not exist in the result of call {call}"))?;
+        current = next.ok_or(format!(
+            "{text} does not exist in the result of call {call}"
+        ))?;
     }
     Ok(current.clone())
 }
@@ -109,7 +128,11 @@ pub fn report(calls: &[(String, Value)], applied: Applied, batch: bool) -> (Valu
         Applied::Ok(mut results) if !batch => (results.pop().unwrap_or(Value::Null), true),
         Applied::Ok(results) => (json!({"ok": true, "results": results}), true),
         Applied::Failed { result, .. } if !batch => (result, false),
-        Applied::Failed { index, result, mut earlier } => {
+        Applied::Failed {
+            index,
+            result,
+            mut earlier,
+        } => {
             earlier.iter_mut().for_each(brief);
             let mut out = json!({
                 "ok": false,
@@ -145,7 +168,6 @@ pub fn brief(value: &mut Value) {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,15 +175,21 @@ mod tests {
     #[test]
     fn references_are_strict_and_only_lists_of_ids_are_spliced() {
         let results = [json!({"created": [7, 8], "center_mm": [1.5, 2.0, 3.0]})];
-        let text = json!({"text": "$12.50 hardware", "name": "$5 shelf", "note": "$1.", "cost": "$3.99"});
+        let text =
+            json!({"text": "$12.50 hardware", "name": "$5 shelf", "note": "$1.", "cost": "$3.99"});
         assert_eq!(resolve(&text, &results).unwrap(), text);
         let points = json!({"points_mm": ["$1.center_mm", [0, 0, 0]], "ids": ["$1.created", 9]});
         assert_eq!(
             resolve(&points, &results).unwrap(),
             json!({"points_mm": [[1.5, 2.0, 3.0], [0, 0, 0]], "ids": [7, 8, 9]})
         );
-        assert_eq!(resolve(&json!("$1.created[-1]"), &results).unwrap(), json!(8));
-        assert!(resolve(&json!("$2.created"), &results).is_err(), "a reference to a missing call is an error");
+        assert_eq!(
+            resolve(&json!("$1.created[-1]"), &results).unwrap(),
+            json!(8)
+        );
+        assert!(
+            resolve(&json!("$2.created"), &results).is_err(),
+            "a reference to a missing call is an error"
+        );
     }
-
 }

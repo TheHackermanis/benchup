@@ -48,7 +48,10 @@ pub(crate) fn paint(ui: &egui::Ui, viewport: Rect) {
     });
     // Measure continuous rendering while the indicator is enabled.
     ctx.request_repaint();
-    let text = fps.map_or_else(|| tr!("frame_rate.fps").into(), |fps| tr!("frame_rate.fps_2", fps = fps));
+    let text = fps.map_or_else(
+        || tr!("frame_rate.fps").into(),
+        |fps| tr!("frame_rate.fps_2", fps = fps),
+    );
     let colors = crate::theme::Palette::for_ui(ui);
     let painter = ui
         .painter()

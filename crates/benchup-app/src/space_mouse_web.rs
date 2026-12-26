@@ -86,7 +86,10 @@ impl Browser {
     }
 
     pub fn status(&self) -> String {
-        super::browser_status_label(&self.connection.status(), self.connection.device().as_deref())
+        super::browser_status_label(
+            &self.connection.status(),
+            self.connection.device().as_deref(),
+        )
     }
 }
 

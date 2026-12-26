@@ -128,10 +128,15 @@ impl Index {
         }
     }
     pub fn current(&self, faces: &FaceCache, entities: &EntityCache) -> bool {
-        self.key.as_ref().is_some_and(|key| key.source == faces.source_revision()
-            && key.faces == faces.revision() && key.entities == entities.revision())
+        self.key.as_ref().is_some_and(|key| {
+            key.source == faces.source_revision()
+                && key.faces == faces.revision()
+                && key.entities == entities.revision()
+        })
     }
-    pub fn measurements(&self) -> &benchup_core::inference::MeasurementGeometry { &self.measurements }
+    pub fn measurements(&self) -> &benchup_core::inference::MeasurementGeometry {
+        &self.measurements
+    }
     pub fn matches(
         &self,
         faces: &FaceCache,

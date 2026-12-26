@@ -14,11 +14,19 @@ fn render(app: &mut BenchUpApp, ctx: &egui::Context, rect: Rect) {
 fn source_picking_and_preview_markers_do_not_invalidate_render_or_shadow_geometry() {
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
     let first = ui_solid_box(&mut app.doc.model, DVec3::ZERO, DVec3::new(0.3, 0.1, 0.04));
-    let second = ui_solid_box(&mut app.doc.model, DVec3::new(0.25, 0., 0.), DVec3::new(0.55, 0.1, 0.04));
-    app.doc.model.add_connection(benchup_core::connections::Connection {
-        members: [first, second], entry_face: None,
-        operation: benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
-    }).unwrap();
+    let second = ui_solid_box(
+        &mut app.doc.model,
+        DVec3::new(0.25, 0., 0.),
+        DVec3::new(0.55, 0.1, 0.04),
+    );
+    app.doc
+        .model
+        .add_connection(benchup_core::connections::Connection {
+            members: [first, second],
+            entry_face: None,
+            operation: benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
+        })
+        .unwrap();
     let ctx = egui::Context::default();
     let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1064., 748.));
     app.doc.display.shadows = true;
@@ -31,18 +39,28 @@ fn source_picking_and_preview_markers_do_not_invalidate_render_or_shadow_geometr
         app.doc.camera.yaw += 0.01;
         render(&mut app, &ctx, rect);
         assert_eq!(app.render_face_cache.revision(), revision);
-        assert_eq!(app.shadow_cache.builds, shadow_builds, "hover/orbit must reuse shadows");
+        assert_eq!(
+            app.shadow_cache.builds, shadow_builds,
+            "hover/orbit must reuse shadows"
+        );
         // A preview replaces topology before the next paint. Marker queries
         // must keep their hierarchy paired with its matching face snapshot.
         if i == 3 {
             let mut preview = app.doc.model.clone();
             let member = preview.connections.values().next().unwrap().members[0];
-            preview.move_selection(&BTreeSet::from([member]), DVec3::X * 2.).unwrap();
+            preview
+                .move_selection(&BTreeSet::from([member]), DVec3::X * 2.)
+                .unwrap();
             app.joinery_geometry.update(&preview);
-            let _ = ctx.run_test_ui(egui::RawInput {
-                events: vec![egui::Event::PointerMoved(rect.center())],
-                ..Default::default()
-            }, |ui| { app.joint_marker_under_pointer(ui.ctx(), rect); });
+            let _ = ctx.run_test_ui(
+                egui::RawInput {
+                    events: vec![egui::Event::PointerMoved(rect.center())],
+                    ..Default::default()
+                },
+                |ui| {
+                    app.joint_marker_under_pointer(ui.ctx(), rect);
+                },
+            );
         }
     }
 }
@@ -134,16 +152,31 @@ fn joinery_and_annotations_remain_retained_while_the_outliner_is_open() {
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
     let members = [
         ui_solid_box(&mut app.doc.model, DVec3::ZERO, DVec3::new(0.3, 0.1, 0.04)),
-        ui_solid_box(&mut app.doc.model, DVec3::new(0.2, 0., 0.), DVec3::new(0.5, 0.1, 0.04)),
+        ui_solid_box(
+            &mut app.doc.model,
+            DVec3::new(0.2, 0., 0.),
+            DVec3::new(0.5, 0.1, 0.04),
+        ),
     ];
     app.selected = BTreeSet::from(members);
-    app.doc.model.add_connection(benchup_core::connections::Connection {
-        members, entry_face: None,
-        operation: benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
-    }).unwrap();
+    app.doc
+        .model
+        .add_connection(benchup_core::connections::Connection {
+            members,
+            entry_face: None,
+            operation: benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
+        })
+        .unwrap();
     app.doc.display.wood_joinery = true;
-    app.doc.model.add_dimension(DVec3::ZERO, DVec3::X, DVec3::Y).unwrap();
-    let text = app.doc.model.add_text(DVec3::ZERO, DVec3::Y, "Board").unwrap();
+    app.doc
+        .model
+        .add_dimension(DVec3::ZERO, DVec3::X, DVec3::Y)
+        .unwrap();
+    let text = app
+        .doc
+        .model
+        .add_text(DVec3::ZERO, DVec3::Y, "Board")
+        .unwrap();
     let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800., 600.));
     let render_with_outliner = |app: &mut BenchUpApp| {
         let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| {
@@ -155,7 +188,9 @@ fn joinery_and_annotations_remain_retained_while_the_outliner_is_open() {
     // Allow an initial font-atlas resize to settle before checking retention.
     render_with_outliner(&mut app);
     let builds = app.scene_cache.mesh_builds;
-    for _ in 0..4 { render_with_outliner(&mut app); }
+    for _ in 0..4 {
+        render_with_outliner(&mut app);
+    }
     assert_eq!(app.scene_cache.mesh_builds, builds);
     app.doc.model.texts.get_mut(&text).unwrap().text = "Changed".into();
     render_with_outliner(&mut app);
@@ -165,22 +200,36 @@ fn joinery_and_annotations_remain_retained_while_the_outliner_is_open() {
 #[test]
 fn inspector_and_viewports_share_source_validation_and_same_frame_edits_invalidate_it() {
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
-    app.doc.model.add_edge(DVec3::ZERO,DVec3::X).unwrap();
+    app.doc.model.add_edge(DVec3::ZERO, DVec3::X).unwrap();
     let ctx = egui::Context::default();
     let mut revision = 0;
     let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| {
         revision = app.document_revision(ui.ctx());
         app.doc.camera.yaw += 0.1;
         app.camera_changed(ui.ctx());
-        assert_eq!(app.document_revision(ui.ctx()),revision);
-        app.doc.model.vertices.values_mut().next().unwrap().position.z += 0.1;
+        assert_eq!(app.document_revision(ui.ctx()), revision);
+        app.doc
+            .model
+            .vertices
+            .values_mut()
+            .next()
+            .unwrap()
+            .position
+            .z += 0.1;
         app.changed(ui.ctx());
         let changed = app.document_revision(ui.ctx());
         assert!(changed > revision);
         revision = changed;
     });
     // Direct collection edits between frames still trigger validation.
-    app.doc.model.vertices.values_mut().next().unwrap().position.y += 0.1;
+    app.doc
+        .model
+        .vertices
+        .values_mut()
+        .next()
+        .unwrap()
+        .position
+        .y += 0.1;
     let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| {
         assert!(app.document_revision(ui.ctx()) > revision);
     });
@@ -189,19 +238,27 @@ fn inspector_and_viewports_share_source_validation_and_same_frame_edits_invalida
 #[test]
 fn removing_the_last_connection_discards_its_render_guides_and_warnings() {
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
-    let first = ui_solid_box(&mut app.doc.model,DVec3::ZERO,DVec3::new(0.3,0.1,0.04));
-    let second = ui_solid_box(&mut app.doc.model,DVec3::new(0.25,0.,0.),DVec3::new(0.55,0.1,0.04));
-    app.doc.model.add_connection(benchup_core::connections::Connection {
-        members:[first,second],entry_face:None,
-        operation:benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
-    }).unwrap();
+    let first = ui_solid_box(&mut app.doc.model, DVec3::ZERO, DVec3::new(0.3, 0.1, 0.04));
+    let second = ui_solid_box(
+        &mut app.doc.model,
+        DVec3::new(0.25, 0., 0.),
+        DVec3::new(0.55, 0.1, 0.04),
+    );
+    app.doc
+        .model
+        .add_connection(benchup_core::connections::Connection {
+            members: [first, second],
+            entry_face: None,
+            operation: benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
+        })
+        .unwrap();
     let ctx = egui::Context::default();
-    let rect = Rect::from_min_size(Pos2::ZERO,egui::vec2(800.,600.));
-    render(&mut app,&ctx,rect);
+    let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800., 600.));
+    render(&mut app, &ctx, rect);
     assert!(app.joinery_geometry.result.is_some());
     app.doc.model.connections.clear();
     app.changed(&ctx);
-    render(&mut app,&ctx,rect);
+    render(&mut app, &ctx, rect);
     assert!(app.joinery_geometry.result.is_none());
 }
 
@@ -252,8 +309,15 @@ fn printer_volume_toggles_and_resizes_keep_large_scene_geometry_resident() {
         render(&mut app, &ctx, rect);
         app.selected = app.doc.model.faces.keys().take(1).copied().collect();
         render(&mut app, &ctx, rect);
-        assert_eq!(app.scene_cache.resident_builds(), 1, "the reference must not rebuild world geometry");
-        assert_eq!(app.scene_cache.mesh_builds, 0, "the reference must not send the large model through CPU projection");
+        assert_eq!(
+            app.scene_cache.resident_builds(),
+            1,
+            "the reference must not rebuild world geometry"
+        );
+        assert_eq!(
+            app.scene_cache.mesh_builds, 0,
+            "the reference must not send the large model through CPU projection"
+        );
     }
 }
 

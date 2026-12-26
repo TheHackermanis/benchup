@@ -118,7 +118,8 @@ impl Index {
             } else if let Some(edge) = model.edges.get(id) {
                 let (a, b) = model.points(edge);
                 Some((entities.parent(*id), (a.min(b), a.max(b))))
-            } else if let Some(dimension) = model.dimensions.get(id).filter(|_| display.dimensions) {
+            } else if let Some(dimension) = model.dimensions.get(id).filter(|_| display.dimensions)
+            {
                 let mut points = dimension.annotation_points(model).into_iter();
                 points.next().map(|first| {
                     let bounds = points.fold((first, first), |(a, b), p| (a.min(p), b.max(p)));

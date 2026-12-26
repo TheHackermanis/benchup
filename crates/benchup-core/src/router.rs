@@ -1016,7 +1016,10 @@ fn cut_board(
     else {
         return Ok(());
     };
-    for control in contents.routing_appearance.edge_controls.values_mut()
+    for control in contents
+        .routing_appearance
+        .edge_controls
+        .values_mut()
         .chain(contents.routing_appearance.stock_edge_controls.values_mut())
     {
         control.parent = Some(board);

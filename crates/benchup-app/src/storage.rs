@@ -212,7 +212,8 @@ pub fn save_selection(doc: &Document) -> Result<(), String> {
 mod browser;
 #[cfg(target_arch = "wasm32")]
 pub use browser::{
-    is_pending, load, poll_save, prepare as prepare_browser_storage, save, save_edits, save_selection,
+    is_pending, load, poll_save, prepare as prepare_browser_storage, save, save_edits,
+    save_selection,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub fn is_pending() -> bool {

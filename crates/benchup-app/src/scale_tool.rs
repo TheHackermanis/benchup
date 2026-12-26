@@ -201,7 +201,9 @@ impl BenchUpApp {
             && let Some(grip) = hovered
         {
             let label = match grip.constraint {
-                Some(AxisConstraint::Axis(axis)) => tr!("scale_tool.axis_hint", axis = axis.label()),
+                Some(AxisConstraint::Axis(axis)) => {
+                    tr!("scale_tool.axis_hint", axis = axis.label())
+                }
                 Some(AxisConstraint::Plane(axis)) => tr!(
                     "scale_tool.plane_hint",
                     plane = match axis {

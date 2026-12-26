@@ -26,7 +26,13 @@ fn has_start_marker(output: &egui::FullOutput, at: Pos2) -> bool {
 
 #[test]
 fn modeling_anchor_preview_and_first_click_share_exact_snaps_inside_groups() {
-    for tool in [Tool::Move, Tool::Rotate, Tool::Scale, Tool::Offset, Tool::PushPull] {
+    for tool in [
+        Tool::Move,
+        Tool::Rotate,
+        Tool::Scale,
+        Tool::Offset,
+        Tool::PushPull,
+    ] {
         for grouped in [false, true] {
             let mut h = Harness::new();
             let face = modeling_rectangle(&mut h);
@@ -119,12 +125,20 @@ fn push_pull_free_drag_starts_at_the_click_when_the_anchor_is_grid_snapped() {
     let direction = h.app.modeling.as_ref().unwrap().direction;
     // Free drag follows the extrusion axis through the snapped anchor.
     // Start where the click ray meets that axis, as the tool does.
-    let start = h.app.doc.camera
+    let start = h
+        .app
+        .doc
+        .camera
         .ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()))
-        .axis(h.app.modeling.as_ref().unwrap().anchor, direction).unwrap();
+        .axis(h.app.modeling.as_ref().unwrap().anchor, direction)
+        .unwrap();
     for distance in [-0.5, 0.5] {
         h.app.update_modeling(h.at(start + direction * distance));
-        assert!((h.app.modeling.as_ref().unwrap().value - distance).abs() < 1e-6, "expected {distance}, got {}", h.app.modeling.as_ref().unwrap().value);
+        assert!(
+            (h.app.modeling.as_ref().unwrap().value - distance).abs() < 1e-6,
+            "expected {distance}, got {}",
+            h.app.modeling.as_ref().unwrap().value
+        );
     }
 }
 

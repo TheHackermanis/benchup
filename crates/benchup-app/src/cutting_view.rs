@@ -2,7 +2,7 @@
 //! so the preview and the PDF draw the same layout.
 use super::{currency, stock_settings};
 use crate::cutting_layout::{self, Settings as LayoutSettings};
-use crate::cutting_plan::{self, CutRow, CutView, Grain, metric_length, mark_color, piece_mark};
+use crate::cutting_plan::{self, CutRow, CutView, Grain, mark_color, metric_length, piece_mark};
 use crate::inspector_table::{Column, InspectorTable};
 use crate::natural_text::TextUi as _;
 use benchup_core::{Model, tr};
@@ -290,7 +290,12 @@ fn cost_summary(view: &CutView, catalog: &stock_settings::Settings) -> CostSumma
     summary
 }
 
-fn show_costs(ui: &mut egui::Ui, view: &CutView, catalog: &stock_settings::Settings, used_cost: bool) {
+fn show_costs(
+    ui: &mut egui::Ui,
+    view: &CutView,
+    catalog: &stock_settings::Settings,
+    used_cost: bool,
+) {
     let name = catalog.currency.as_str();
     let code = currency::code(name);
     ui.add_space(12.);
@@ -364,10 +369,15 @@ fn show_costs(ui: &mut egui::Ui, view: &CutView, catalog: &stock_settings::Setti
         );
     }
     if summary.unpriced > 0 {
-        ui.text_weak(tr!("time_estimates.stock_pieces_without_price", count = summary.unpriced));
+        ui.text_weak(tr!(
+            "time_estimates.stock_pieces_without_price",
+            count = summary.unpriced
+        ));
     }
     if view.sections.iter().any(|section| section.excluded() > 0) {
-        ui.text_weak(tr!("cutting_plan.stock_count_covers_fitting_cuts_only_oversized_cuts"));
+        ui.text_weak(tr!(
+            "cutting_plan.stock_count_covers_fitting_cuts_only_oversized_cuts"
+        ));
     }
 }
 

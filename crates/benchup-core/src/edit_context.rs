@@ -252,13 +252,15 @@ impl Model {
         operation: impl FnOnce(&mut Self) -> Result<T, &'static str>,
         before_sync: impl FnOnce(&mut Self, &T),
     ) -> Result<T, &'static str> {
-        let context = self.edit_context.ok_or(tr!("core.edit_context.no_object_is_open_for_editing"))?;
+        let context = self
+            .edit_context
+            .ok_or(tr!("core.edit_context.no_object_is_open_for_editing"))?;
         if self.is_locked(context) {
             return Err(tr!("core.edit_context.unlock_the_object_before_editing_it"));
         }
-        let mut contents = self
-            .object_contents(context)
-            .ok_or(tr!("core.edit_context.the_editing_context_no_longer_exists"))?;
+        let mut contents = self.object_contents(context).ok_or(tr!(
+            "core.edit_context.the_editing_context_no_longer_exists"
+        ))?;
         let before = contents.clone();
         let result = operation(&mut contents)?;
         if contents != before {
@@ -271,7 +273,10 @@ impl Model {
         Ok(result)
     }
     fn remove_contents(&mut self, id: u64) -> Result<(), &'static str> {
-        let object = self.objects.get(&id).ok_or(tr!("core.edit_context.missing_object"))?;
+        let object = self
+            .objects
+            .get(&id)
+            .ok_or(tr!("core.edit_context.missing_object"))?;
         let ids = self.expand_entities(&object.entities);
         self.sync_dimensions();
         self.dimensions.retain(|id, _| !ids.contains(id));
@@ -305,7 +310,8 @@ impl Model {
         self.guides.extend(contents.guides.clone());
         self.face_colors.extend(contents.face_colors.clone());
         self.wood_glue.extend(contents.wood_glue.clone());
-        self.reference_images.extend(contents.reference_images.clone());
+        self.reference_images
+            .extend(contents.reference_images.clone());
         self.image_assets.extend(contents.image_assets.clone());
         self.objects.extend(contents.objects.clone());
         self.tags.extend(contents.tags.clone());
@@ -350,7 +356,9 @@ impl Model {
         for d in self.dimensions.values_mut() {
             d.start.point = linear * d.start.point + translation;
             d.end.point = linear * d.end.point + translation;
-            if let Some(vertex) = &mut d.vertex { vertex.point = linear * vertex.point + translation; }
+            if let Some(vertex) = &mut d.vertex {
+                vertex.point = linear * vertex.point + translation;
+            }
             d.offset = linear * d.offset;
         }
         for text in self.texts.values_mut() {
@@ -388,7 +396,9 @@ impl Model {
                 } = self.objects[&id].kind
                 {
                     if container == definition {
-                        return Err(tr!("core.edit_context.a_component_cannot_contain_its_own_definition"));
+                        return Err(tr!(
+                            "core.edit_context.a_component_cannot_contain_its_own_definition"
+                        ));
                     }
                     graph.entry(definition).or_default().insert(container, id);
                 }
@@ -426,13 +436,18 @@ impl Model {
         for context in contexts {
             let mut current = Some(context);
             while let Some(id) = current {
-                let object = self.objects.get(&id).ok_or(tr!("core.edit_context.missing_editing_context"))?;
+                let object = self
+                    .objects
+                    .get(&id)
+                    .ok_or(tr!("core.edit_context.missing_editing_context"))?;
                 if let ObjectKind::Component { definition } = object.kind {
                     if sources
                         .insert(definition, id)
                         .is_some_and(|source| source != id)
                     {
-                        return Err(tr!("core.edit_context.cannot_move_objects_between_instances_of_the_same"));
+                        return Err(tr!(
+                            "core.edit_context.cannot_move_objects_between_instances_of_the_same"
+                        ));
                     }
                 }
                 current = self.parent(id);
@@ -473,7 +488,9 @@ impl Model {
             self.refresh_definition_mapping(source);
             let instance = self.objects[&source].clone();
             let transform = instance.transform.unwrap_or_default();
-            let mut canonical = self.object_contents(source).ok_or(tr!("core.edit_context.missing_component"))?;
+            let mut canonical = self
+                .object_contents(source)
+                .ok_or(tr!("core.edit_context.missing_component"))?;
             canonical.transform_contents(
                 transform.linear().inverse(),
                 -(transform.linear().inverse() * transform.translation),
@@ -493,10 +510,14 @@ impl Model {
                 let peer_instance = self.objects[&peer].clone();
                 // Routing belongs to the instance. Keep each peer's cuts on
                 // the definition edges that survive a stock edit.
-                contents.routes = instance.definition_entities.iter().filter_map(|(key, source_edge)| {
-                    let old_edge = peer_instance.definition_entities.get(key)?;
-                    Some((*source_edge, *self.routes.get(old_edge)?))
-                }).collect();
+                contents.routes = instance
+                    .definition_entities
+                    .iter()
+                    .filter_map(|(key, source_edge)| {
+                        let old_edge = peer_instance.definition_entities.get(key)?;
+                        Some((*source_edge, *self.routes.get(old_edge)?))
+                    })
+                    .collect();
                 for (key, source_id) in &instance.definition_entities {
                     let Some(old_id) = peer_instance.definition_entities.get(key) else {
                         continue;
@@ -508,13 +529,22 @@ impl Model {
                         stable_vertices.insert(source_edge.b, old_edge.b);
                     }
                 }
-                let old_to_source: BTreeMap<_, _> = stable_vertices.iter()
-                    .map(|(&source, &old)| (old, source)).collect();
-                contents.wood_glue = instance.definition_entities.iter().filter_map(|(key, source)| {
-                    let old = peer_instance.definition_entities.get(key)?;
-                    let coverage = self.wood_glue.get(old)?.remap(|id| old_to_source.get(&id).copied())?;
-                    Some((*source, coverage))
-                }).collect();
+                let old_to_source: BTreeMap<_, _> = stable_vertices
+                    .iter()
+                    .map(|(&source, &old)| (old, source))
+                    .collect();
+                contents.wood_glue = instance
+                    .definition_entities
+                    .iter()
+                    .filter_map(|(key, source)| {
+                        let old = peer_instance.definition_entities.get(key)?;
+                        let coverage = self
+                            .wood_glue
+                            .get(old)?
+                            .remap(|id| old_to_source.get(&id).copied())?;
+                        Some((*source, coverage))
+                    })
+                    .collect();
                 contents.clean_wood_glue();
                 let links = self.peer_connection_links(&instance, &peer_instance, &contents);
                 self.remove_contents(peer)?;
@@ -547,7 +577,9 @@ impl Model {
                         }
                     }
                     if let Some(coverage) = self.wood_glue.get_mut(id) {
-                        *coverage = coverage.remap(|id| Some(vertex_remap.get(&id).copied().unwrap_or(id))).unwrap();
+                        *coverage = coverage
+                            .remap(|id| Some(vertex_remap.get(&id).copied().unwrap_or(id)))
+                            .unwrap();
                     }
                     if let Some(image) = self.reference_images.get_mut(id) {
                         for vertex in &mut image.vertices {
@@ -604,7 +636,11 @@ impl Model {
         if used.is_empty() {
             return None;
         }
-        let keys: BTreeMap<u64, u64> = peer.definition_entities.iter().map(|(key, id)| (*id, *key)).collect();
+        let keys: BTreeMap<u64, u64> = peer
+            .definition_entities
+            .iter()
+            .map(|(key, id)| (*id, *key))
+            .collect();
         let to_source = |id: &u64| source.definition_entities.get(keys.get(id)?).copied();
         let links = used
             .into_iter()
@@ -689,24 +725,38 @@ impl Model {
             contents.transform_contents(linear, to.translation - linear * from.translation);
             // A clipboard snapshot can use updated stock from a different
             // instance of the same definition. Keep the copied instance's cuts.
-            contents.routes = reference.definition_entities.iter().filter_map(|(key, source_edge)| {
-                let copied_edge = instance.definition_entities.get(key)?;
-                Some((*source_edge, *copy.routes.get(copied_edge)?))
-            }).collect();
+            contents.routes = reference
+                .definition_entities
+                .iter()
+                .filter_map(|(key, source_edge)| {
+                    let copied_edge = instance.definition_entities.get(key)?;
+                    Some((*source_edge, *copy.routes.get(copied_edge)?))
+                })
+                .collect();
             let mut copied_to_source = BTreeMap::new();
             for (key, source_id) in &reference.definition_entities {
                 if let Some((source, old)) = contents.edges.get(source_id).zip(
-                    instance.definition_entities.get(key).and_then(|id| copy.edges.get(id))
+                    instance
+                        .definition_entities
+                        .get(key)
+                        .and_then(|id| copy.edges.get(id)),
                 ) {
                     copied_to_source.insert(old.a, source.a);
                     copied_to_source.insert(old.b, source.b);
                 }
             }
-            contents.wood_glue = reference.definition_entities.iter().filter_map(|(key, source)| {
-                let old = instance.definition_entities.get(key)?;
-                let coverage = copy.wood_glue.get(old)?.remap(|id| copied_to_source.get(&id).copied())?;
-                Some((*source, coverage))
-            }).collect();
+            contents.wood_glue = reference
+                .definition_entities
+                .iter()
+                .filter_map(|(key, source)| {
+                    let old = instance.definition_entities.get(key)?;
+                    let coverage = copy
+                        .wood_glue
+                        .get(old)?
+                        .remap(|id| copied_to_source.get(&id).copied())?;
+                    Some((*source, coverage))
+                })
+                .collect();
             contents.clean_wood_glue();
             copy.remove_contents(id)?;
             let (entities, remap) = copy.paste_mapped(&contents, DVec3::ZERO, false);

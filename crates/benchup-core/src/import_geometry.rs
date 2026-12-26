@@ -239,14 +239,18 @@ impl Model {
     /// retain their colors and holes in a model that requires unique face rings.
     fn separate_coincident_imported_faces(&mut self) -> Result<(), &'static str> {
         let mut seen = BTreeSet::new();
-        let coincident: Vec<_> = self.faces.values()
+        let coincident: Vec<_> = self
+            .faces
+            .values()
             .filter(|face| !seen.insert(faces::canonical_ring(&face.vertices)))
             .cloned()
             .collect();
         if coincident.is_empty() {
             return Ok(());
         }
-        let edges: BTreeMap<_, _> = self.edges.values()
+        let edges: BTreeMap<_, _> = self
+            .edges
+            .values()
             .map(|edge| ((edge.a.min(edge.b), edge.a.max(edge.b)), edge.id))
             .collect();
         for mut face in coincident {
@@ -254,35 +258,61 @@ impl Model {
             let mut pairs = BTreeSet::new();
             for ring in std::iter::once(&face.vertices).chain(&face.holes) {
                 points.extend(ring.iter().copied());
-                pairs.extend(ring.iter().zip(ring.iter().cycle().skip(1))
-                    .map(|(&a, &b)| (a.min(b), a.max(b))));
+                pairs.extend(
+                    ring.iter()
+                        .zip(ring.iter().cycle().skip(1))
+                        .map(|(&a, &b)| (a.min(b), a.max(b))),
+                );
             }
-            if self.next_id.saturating_add((points.len() + pairs.len()) as u64) > 1_000_000 {
+            if self
+                .next_id
+                .saturating_add((points.len() + pairs.len()) as u64)
+                > 1_000_000
+            {
                 return Err(tr!("core.document.model_is_too_large"));
             }
             let mut remap = BTreeMap::new();
             for old in points {
-                let position = self.vertices.get(&old)
-                    .ok_or(tr!("core.document.invalid_face_boundary"))?.position;
+                let position = self
+                    .vertices
+                    .get(&old)
+                    .ok_or(tr!("core.document.invalid_face_boundary"))?
+                    .position;
                 let id = self.id();
                 self.vertices.insert(id, Vertex { id, position });
                 remap.insert(old, id);
             }
             let mut added = Vec::with_capacity(pairs.len());
             for (a, b) in pairs {
-                let source = edges.get(&(a, b))
+                let source = edges
+                    .get(&(a, b))
                     .ok_or(tr!("core.document.face_boundary_is_missing_an_edge"))?;
                 let id = self.id();
-                self.edges.insert(id, Edge { id, a: remap[&a], b: remap[&b] });
+                self.edges.insert(
+                    id,
+                    Edge {
+                        id,
+                        a: remap[&a],
+                        b: remap[&b],
+                    },
+                );
                 if self.hidden.contains(source) {
                     self.hidden.insert(id);
                 }
                 added.push(id);
             }
-            for id in face.vertices.iter_mut().chain(face.holes.iter_mut().flatten()) {
+            for id in face
+                .vertices
+                .iter_mut()
+                .chain(face.holes.iter_mut().flatten())
+            {
                 *id = remap[id];
             }
-            for object in self.objects.values_mut().filter(|object| object.entities.contains(&face.id)) {
+            for object in self
+                .objects
+                .values_mut()
+                .filter(|object| object.entities.contains(&face.id))
+            {
                 object.entities.extend(&added);
             }
             self.faces.insert(face.id, face);
@@ -305,9 +335,10 @@ fn retraces_boundary(vertices: &BTreeMap<u64, Vertex>, ring: &[u64]) -> bool {
         return false;
     }
     let matches = |i, j| {
-        vertices.get(&ring[i]).zip(vertices.get(&ring[j])).is_some_and(|(a, b)| {
-            a.position.distance_squared(b.position) <= EPS * EPS
-        })
+        vertices
+            .get(&ring[i])
+            .zip(vertices.get(&ring[j]))
+            .is_some_and(|(a, b)| a.position.distance_squared(b.position) <= EPS * EPS)
     };
     (0..len)
         .find(|&i| matches((i + len - 1) % len, (i + 1) % len))
@@ -550,18 +581,34 @@ mod tests {
             let copy_id = copy.id;
             model.faces.insert(copy_id, copy);
             let group = model.id();
-            model.objects.insert(group, serde_json::from_value(serde_json::json!({
-                "id": group, "name": "Overlap", "kind": "Group",
-                "entities": model.edges.keys().chain(model.faces.keys()).collect::<Vec<_>>(),
-            })).unwrap());
+            model.objects.insert(
+                group,
+                serde_json::from_value(serde_json::json!({
+                    "id": group, "name": "Overlap", "kind": "Group",
+                    "entities": model.edges.keys().chain(model.faces.keys()).collect::<Vec<_>>(),
+                }))
+                .unwrap(),
+            );
             model.normalize_imported_faces().unwrap();
             assert_eq!(model.faces.len(), 2);
             model.validate().unwrap();
-            assert_ne!(model.faces[&original].vertices, model.faces[&copy_id].vertices);
+            assert_ne!(
+                model.faces[&original].vertices,
+                model.faces[&copy_id].vertices
+            );
             assert_eq!(model.face_area(&model.faces[&original]), 12.);
-            assert_eq!(model.face_area(&model.faces[&copy_id]), if different_hole { 16. } else { 12. });
-            assert_eq!(model.face_colors.get(&copy_id).copied(), (!different_hole).then_some([210, 45, 30]));
-            assert_eq!(model.objects[&group].entities.len(), model.edges.len() + model.faces.len());
+            assert_eq!(
+                model.face_area(&model.faces[&copy_id]),
+                if different_hole { 16. } else { 12. }
+            );
+            assert_eq!(
+                model.face_colors.get(&copy_id).copied(),
+                (!different_hole).then_some([210, 45, 30])
+            );
+            assert_eq!(
+                model.objects[&group].entities.len(),
+                model.edges.len() + model.faces.len()
+            );
             let before = model.clone();
             model.normalize_imported_faces().unwrap();
             assert_eq!(model, before);

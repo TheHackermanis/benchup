@@ -25,7 +25,11 @@ pub fn encode_document(doc: &Document) -> Result<Vec<u8>, String> {
 pub fn encode(json: &str) -> Result<Vec<u8>, String> {
     let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let preview = value.as_object_mut().and_then(|v| v.remove(PREVIEW_FIELD));
-    let json = if preview.is_some() { serde_json::to_string(&value).map_err(|e| e.to_string())? } else { json.to_owned() };
+    let json = if preview.is_some() {
+        serde_json::to_string(&value).map_err(|e| e.to_string())?
+    } else {
+        json.to_owned()
+    };
     let compressed = gzip(&json)?;
     match preview {
         Some(preview) => {
@@ -69,7 +73,8 @@ pub fn decode(bytes: &[u8]) -> Result<Document, String> {
     } else {
         bytes
     };
-    let json = std::str::from_utf8(bytes).map_err(|_| tr!("project_files.the_project_is_not_utf_8_text"))?;
+    let json = std::str::from_utf8(bytes)
+        .map_err(|_| tr!("project_files.the_project_is_not_utf_8_text"))?;
     Document::from_json(json)
 }
 
@@ -89,9 +94,14 @@ fn gzip(json: &str) -> Result<Vec<u8>, String> {
 /// Insert the document as a private ancillary chunk immediately before IEND.
 /// Standard PNG readers ignore it and display the saved viewport thumbnail.
 fn with_document_chunk(png: &[u8], compressed: &[u8]) -> Result<Vec<u8>, String> {
-    let end = png.len().checked_sub(12).ok_or(tr!("project_files.invalid_preview"))?;
+    let end = png
+        .len()
+        .checked_sub(12)
+        .ok_or(tr!("project_files.invalid_preview"))?;
     let mut chunk = Vec::with_capacity(compressed.len() + 12);
-    chunk.extend_from_slice(&(u32::try_from(compressed.len()).map_err(|e| e.to_string())?).to_be_bytes());
+    chunk.extend_from_slice(
+        &(u32::try_from(compressed.len()).map_err(|e| e.to_string())?).to_be_bytes(),
+    );
     chunk.extend_from_slice(DOCUMENT_CHUNK);
     chunk.extend_from_slice(compressed);
     chunk.extend_from_slice(&png_crc(&chunk[4..]).to_be_bytes());
@@ -117,7 +127,9 @@ fn chunks(bytes: &[u8]) -> impl Iterator<Item = Result<&[u8], String>> {
             .and_then(|v| v.checked_add(length))
             .ok_or_else(|| tr!("project_files.invalid_chunk_size").to_string())
             .and_then(|end| {
-                let chunk = bytes.get(position..end).ok_or_else(|| tr!("project_files.truncated_chunk").to_string())?;
+                let chunk = bytes
+                    .get(position..end)
+                    .ok_or_else(|| tr!("project_files.truncated_chunk").to_string())?;
                 position = end;
                 Ok(chunk)
             });
@@ -164,7 +176,11 @@ pub fn project_payload(bytes: &[u8]) -> Result<&[u8], String> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn save_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     let existed = path.exists();
-    let real = if existed { path.canonicalize().map_err(|e| e.to_string())? } else { path.to_path_buf() };
+    let real = if existed {
+        path.canonicalize().map_err(|e| e.to_string())?
+    } else {
+        path.to_path_buf()
+    };
     let parent = real
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -183,7 +199,9 @@ pub fn save_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
         .and_then(|_| temporary.as_file().sync_all())
         .map_err(|e| e.to_string())?;
     if existed {
-        let permissions = std::fs::metadata(&real).map_err(|e| e.to_string())?.permissions();
+        let permissions = std::fs::metadata(&real)
+            .map_err(|e| e.to_string())?
+            .permissions();
         std::fs::set_permissions(temporary.path(), permissions).map_err(|e| e.to_string())?;
     }
     temporary.persist(&real).map_err(|e| e.to_string())?;
@@ -234,16 +252,27 @@ mod tests {
         value[PREVIEW_FIELD] = serde_json::to_value(tiny_png()).unwrap();
         let saved = encode(&value.to_string()).unwrap();
         assert!(has_preview(&saved));
-        assert!(saved.ends_with(&tiny_png()[tiny_png().len() - 12..]), "IEND stays last");
+        assert!(
+            saved.ends_with(&tiny_png()[tiny_png().len() - 12..]),
+            "IEND stays last"
+        );
         assert_eq!(decode(&saved).unwrap().name, "Bench");
 
         doc.name = "Edited".into();
         let edited = reencode_like(&saved, &doc).unwrap();
         assert!(has_preview(&edited), "the preview image is kept");
         assert_eq!(decode(&edited).unwrap().name, "Edited");
-        assert_eq!(edited.windows(4).filter(|w| *w == DOCUMENT_CHUNK).count(), 1, "one document chunk");
+        assert_eq!(
+            edited.windows(4).filter(|w| *w == DOCUMENT_CHUNK).count(),
+            1,
+            "one document chunk"
+        );
         // Files without a preview stay gzip JSON.
-        assert!(reencode_like(&encode_document(&doc).unwrap(), &doc).unwrap().starts_with(&[0x1f, 0x8b]));
+        assert!(
+            reencode_like(&encode_document(&doc).unwrap(), &doc)
+                .unwrap()
+                .starts_with(&[0x1f, 0x8b])
+        );
         // A preview without a project is reported, not misread.
         assert!(decode(&tiny_png()).is_err());
 
@@ -253,7 +282,10 @@ mod tests {
         assert_eq!(decode(&padded).unwrap().name, "Edited");
         let reedited = reencode_like(&padded, &doc).unwrap();
         assert_eq!(decode(&reedited).unwrap().name, "Edited");
-        assert!(reedited.ends_with(&tiny_png()[tiny_png().len() - 12..]), "IEND stays last");
+        assert!(
+            reedited.ends_with(&tiny_png()[tiny_png().len() - 12..]),
+            "IEND stays last"
+        );
     }
 
     #[test]
@@ -284,15 +316,24 @@ mod tests {
         let link = dir.path().join("link.bup");
         symlink(&real, &link).unwrap();
         save_atomic(&link, b"new").unwrap();
-        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
         assert_eq!(std::fs::read(&real).unwrap(), b"new");
-        assert_eq!(std::fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(
+            std::fs::metadata(&real).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
         // A new file gets the mode std::fs::write gives it under this umask.
         let fresh = dir.path().join("fresh.bup");
         save_atomic(&fresh, b"x").unwrap();
         let usual = dir.path().join("usual");
         std::fs::write(&usual, b"x").unwrap();
-        let mode = |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let mode =
+            |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(&fresh), mode(&usual));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 4);
     }

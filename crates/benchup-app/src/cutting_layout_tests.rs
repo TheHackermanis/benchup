@@ -146,7 +146,11 @@ fn sheet_layouts_conserve_quantities_keep_pieces_in_bounds_and_reserve_kerf() {
             )
         })
         .collect();
-    for strategy in [Strategy::Fewest, Strategy::RipFirst, Strategy::LargestOffcut] {
+    for strategy in [
+        Strategy::Fewest,
+        Strategy::RipFirst,
+        Strategy::LargestOffcut,
+    ] {
         let options = Settings {
             allow_rotation: true,
             strategy,
@@ -211,7 +215,11 @@ fn rip_first_makes_full_length_rips_then_crosscuts_each_strip() {
     assert!(layout.oversized.is_empty());
     let placed: usize = layout.stock.iter().map(|s| s.placements.len()).sum();
     assert_eq!(placed, 7);
-    let strips: usize = layout.stock.iter().map(|stock| assert_two_stage_rips(stock, 0)).sum();
+    let strips: usize = layout
+        .stock
+        .iter()
+        .map(|stock| assert_two_stage_rips(stock, 0))
+        .sum();
     assert!(strips >= 2);
 }
 
@@ -228,14 +236,28 @@ fn rip_first_rips_run_the_full_stock_length() {
     let layout = sheets(&cuts, options);
     assert_eq!(layout.stock.len(), 1);
     assert_two_stage_rips(&layout.stock[0], 0);
-    let long = layout.stock[0].placements.iter().find(|p| p.mark == 1).unwrap();
-    assert_eq!((long.rect.x, long.rect.y, long.rect.length), (0, 4000, 20000));
+    let long = layout.stock[0]
+        .placements
+        .iter()
+        .find(|p| p.mark == 1)
+        .unwrap();
+    assert_eq!(
+        (long.rect.x, long.rect.y, long.rect.length),
+        (0, 4000, 20000)
+    );
 }
 
 #[test]
 fn largest_offcut_is_at_least_as_large_as_fewest_sheets_and_counts_the_real_empty_rectangle() {
     let cuts: Vec<_> = (0..25)
-        .map(|i| piece(i, 2000 + ((i * 531) % 9000) as u64, 1500 + ((i * 277) % 4000) as u64, i % 3 + 1))
+        .map(|i| {
+            piece(
+                i,
+                2000 + ((i * 531) % 9000) as u64,
+                1500 + ((i * 277) % 4000) as u64,
+                i % 3 + 1,
+            )
+        })
         .collect();
     let options = Settings {
         allow_rotation: true,
@@ -318,7 +340,14 @@ fn edge_trim_keeps_every_piece_inside_the_usable_stock() {
         }
     }
     assert!(options.validate().is_ok());
-    assert!(Settings { edge_trim_mm: 500., ..options }.validate().is_err());
+    assert!(
+        Settings {
+            edge_trim_mm: 500.,
+            ..options
+        }
+        .validate()
+        .is_err()
+    );
 }
 
 #[test]
@@ -338,7 +367,15 @@ fn edge_trim_does_not_apply_to_full_width_lumber() {
     assert!(layout.oversized.is_empty());
     assert_eq!(layout.stock.len(), 2);
     for stock in &layout.stock {
-        assert_eq!(stock.placements[0].rect, Rect { x: 0, y: 0, length: 24400, width: 890 });
+        assert_eq!(
+            stock.placements[0].rect,
+            Rect {
+                x: 0,
+                y: 0,
+                length: 24400,
+                width: 890
+            }
+        );
     }
 }
 

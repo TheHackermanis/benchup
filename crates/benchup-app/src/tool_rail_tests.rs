@@ -84,7 +84,10 @@ fn zero_duration_selection_snaps_and_nested_tools_share_their_slot() {
 
 #[test]
 fn image_appears_after_text_and_shares_its_toolbar_slot() {
-    let text = Tool::MEASUREMENT_MENU.iter().position(|tool| *tool == Tool::Text).unwrap();
+    let text = Tool::MEASUREMENT_MENU
+        .iter()
+        .position(|tool| *tool == Tool::Text)
+        .unwrap();
     assert_eq!(Tool::MEASUREMENT_MENU[text + 1], Tool::Image);
     assert!(!Tool::DRAWING.contains(&Tool::Image));
     assert!(Tool::Image.is_drawing());

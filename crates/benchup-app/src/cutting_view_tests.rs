@@ -126,9 +126,10 @@ fn settle_for(
 ) {
     for _ in 0..1000 {
         cache.view(ctx, revision, model, selected, settings);
-        let finished = cache.current.as_ref().is_some_and(|(key, _)| {
-            key.0 == revision && key.1 == *selected && key.2 == settings
-        });
+        let finished = cache
+            .current
+            .as_ref()
+            .is_some_and(|(key, _)| key.0 == revision && key.1 == *selected && key.2 == settings);
         if cache.pending.is_none() && finished {
             return;
         }
@@ -138,7 +139,14 @@ fn settle_for(
 }
 
 fn settle(cache: &mut Cache, ctx: &egui::Context, revision: u64, model: &Arc<Model>) {
-    settle_for(cache, ctx, revision, model, &BTreeSet::new(), LayoutSettings::default());
+    settle_for(
+        cache,
+        ctx,
+        revision,
+        model,
+        &BTreeSet::new(),
+        LayoutSettings::default(),
+    );
 }
 
 #[test]
@@ -151,7 +159,11 @@ fn cache_repacks_only_when_the_document_revision_or_scope_changes() {
     cache.view(&ctx, 1, &model, &BTreeSet::new(), LayoutSettings::default());
     assert!(cache.pending.is_none());
     // A document edit starts a new layout while the previous one stays visible.
-    assert!(cache.view(&ctx, 2, &model, &BTreeSet::new(), LayoutSettings::default()).is_some());
+    assert!(
+        cache
+            .view(&ctx, 2, &model, &BTreeSet::new(), LayoutSettings::default())
+            .is_some()
+    );
     assert!(cache.pending.is_some());
     settle(&mut cache, &ctx, 2, &model);
 }
@@ -171,7 +183,12 @@ fn layout_settings_and_selection_are_part_of_the_cache_key() {
     settle_for(&mut cache, &ctx, 1, &model, &BTreeSet::new(), kerf);
     let selected = BTreeSet::from([7_u64]);
     cache.view(&ctx, 1, &model, &selected, LayoutSettings::default());
-    assert!(cache.pending.as_ref().is_some_and(|(key, _)| key.1 == selected));
+    assert!(
+        cache
+            .pending
+            .as_ref()
+            .is_some_and(|(key, _)| key.1 == selected)
+    );
 }
 
 #[test]
@@ -195,5 +212,10 @@ fn a_late_layout_for_an_older_key_does_not_replace_the_matching_one() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(cache.pending.is_none());
-    assert!(cache.current.as_ref().is_some_and(|(key, _)| key.2 == default));
+    assert!(
+        cache
+            .current
+            .as_ref()
+            .is_some_and(|(key, _)| key.2 == default)
+    );
 }

@@ -1,9 +1,9 @@
-use benchup_core::tr;
 use super::*;
 use crate::inspector_table::inspector_field;
 use benchup_core::connections::{
     Connection, ConnectionOperation, FastenerKind, FastenerSettings, Pattern,
 };
+use benchup_core::tr;
 
 // Temporarily hide the feature without changing saved projects or preferences.
 pub(super) const AVAILABLE: bool = false;
@@ -48,8 +48,16 @@ fn fields(ui: &mut egui::Ui, settings: &mut FastenerSettings) {
         egui::ComboBox::from_id_salt("kind")
             .selected_text(settings.kind.label())
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut settings.kind, FastenerKind::Screw, tr!("fasteners.screw"));
-                ui.selectable_value(&mut settings.kind, FastenerKind::Nail, tr!("fasteners.nail"));
+                ui.selectable_value(
+                    &mut settings.kind,
+                    FastenerKind::Screw,
+                    tr!("fasteners.screw"),
+                );
+                ui.selectable_value(
+                    &mut settings.kind,
+                    FastenerKind::Nail,
+                    tr!("fasteners.nail"),
+                );
                 ui.selectable_value(
                     &mut settings.kind,
                     FastenerKind::InclinedScrew,
@@ -131,16 +139,19 @@ fn fields(ui: &mut egui::Ui, settings: &mut FastenerSettings) {
         1000.,
     );
     if settings.kind == FastenerKind::InclinedScrew {
-        inspector_field(ui, "inclination", tr!("fasteners.angle_from_face_normal"), |ui| {
-            ui.add(
-                egui::DragValue::new(&mut settings.angle_degrees)
-                    .range(0. ..=60.)
-                    .suffix("°"),
-            )
-        });
-        ui.text_weak(
-            tr!("fasteners.angled_axis_only_the_pocket_recess_and_kreg"),
+        inspector_field(
+            ui,
+            "inclination",
+            tr!("fasteners.angle_from_face_normal"),
+            |ui| {
+                ui.add(
+                    egui::DragValue::new(&mut settings.angle_degrees)
+                        .range(0. ..=60.)
+                        .suffix("°"),
+                )
+            },
         );
+        ui.text_weak(tr!("fasteners.angled_axis_only_the_pocket_recess_and_kreg"));
     }
 }
 fn millimetres(ui: &mut egui::Ui, id: &str, label: &str, value: &mut f64, min: f64, max: f64) {
@@ -161,14 +172,17 @@ fn millimetres(ui: &mut egui::Ui, id: &str, label: &str, value: &mut f64, min: f
 impl BenchUpApp {
     pub(super) fn fastener_contents(&mut self, ui: &mut egui::Ui) {
         let Some(members) = self.fastener_dialog.members else {
-            ui.text_weak(
-                tr!("fasteners.select_exactly_two_objects_and_reopen_automatic_fasteners"),
-            );
+            ui.text_weak(tr!(
+                "fasteners.select_exactly_two_objects_and_reopen_automatic_fasteners"
+            ));
             return;
         };
         let eligible = self.fastener_pair_eligible(ui.ctx(), members);
         if !eligible {
-            ui.colored_label(Color32::LIGHT_RED, self.fastener_pair_block_reason(ui.ctx(), members));
+            ui.colored_label(
+                Color32::LIGHT_RED,
+                self.fastener_pair_block_reason(ui.ctx(), members),
+            );
         }
         let mut objects = members.to_vec();
         ui.checkbox(
@@ -181,13 +195,19 @@ impl BenchUpApp {
             tr!("fasteners.preview_before_creating"),
         );
         if ui
-            .checkbox(&mut self.fasteners.reverse, tr!("fasteners.swap_the_selected_parts"))
+            .checkbox(
+                &mut self.fasteners.reverse,
+                tr!("fasteners.swap_the_selected_parts"),
+            )
             .changed()
         {
             self.fastener_dialog.entry_face = None;
         }
         if ui
-            .add_enabled(eligible, egui::Button::new(tr!("fasteners.pick_entry_face_in_viewport")))
+            .add_enabled(
+                eligible,
+                egui::Button::new(tr!("fasteners.pick_entry_face_in_viewport")),
+            )
             .clicked()
         {
             self.fastener_dialog.picking = Some(PickTarget::Draft);
@@ -199,7 +219,9 @@ impl BenchUpApp {
         if let Some(face) = self.fastener_dialog.entry_face {
             ui.text_label(tr!("fasteners.entry_face", face = face));
         }
-        ui.text_weak(tr!("fasteners.select_exactly_two_touching_closed_solid_parts_the"));
+        ui.text_weak(tr!(
+            "fasteners.select_exactly_two_touching_closed_solid_parts_the"
+        ));
         ui.push_id("draft", |ui| fields(ui, &mut self.fasteners.settings));
         if self.fasteners.reverse {
             objects.reverse();
@@ -220,7 +242,12 @@ impl BenchUpApp {
                     .object_stock_material(object)
                     .map(|m| m.name.as_str())
                     .unwrap_or(tr!("fasteners.no_material_assigned"));
-                ui.text_label(tr!("fasteners.part", index + 1, object.name, material = material));
+                ui.text_label(tr!(
+                    "fasteners.part",
+                    index + 1,
+                    object.name,
+                    material = material
+                ));
             }
             let evaluation = connection.evaluate(&self.doc.model);
             for error in &evaluation.errors {
@@ -249,7 +276,9 @@ impl BenchUpApp {
             }
         }
         ui.separator();
-        ui.text_weak(tr!("fasteners.geometric_sizing_automatic_length_passes_through_the_first"));
+        ui.text_weak(tr!(
+            "fasteners.geometric_sizing_automatic_length_passes_through_the_first"
+        ));
         ui.hyperlink_to(
             tr!("fasteners.kreg_screw_selector_thicknesses_and_materials"),
             "https://www.kregtool.com/screw-selector/",
@@ -264,7 +293,10 @@ impl BenchUpApp {
             .model
             .connections
             .iter()
-            .filter(|(_, c)| same_pair(c.members, members) && matches!(c.operation, ConnectionOperation::Fasteners(_)))
+            .filter(|(_, c)| {
+                same_pair(c.members, members)
+                    && matches!(c.operation, ConnectionOperation::Fasteners(_))
+            })
             .map(|(id, c)| (*id, c.clone()))
             .collect();
         for (id, mut connection) in connections {
@@ -278,7 +310,12 @@ impl BenchUpApp {
                         .map(|o| o.name.clone())
                         .unwrap_or_else(|| tr!("fasteners.missing_part", id = id))
                 });
-                ui.text_label(tr!("fasteners.connection_direction", names[0], names[1], id = id));
+                ui.text_label(tr!(
+                    "fasteners.connection_direction",
+                    names[0],
+                    names[1],
+                    id = id
+                ));
                 let original = connection.clone();
                 let locked = !self.fastener_pair_eligible(ui.ctx(), connection.members);
                 let mut remove = false;
@@ -294,7 +331,10 @@ impl BenchUpApp {
                         remove = ui.button(tr!("common.delete")).clicked();
                     });
                     ui.horizontal(|ui| {
-                        if ui.button(tr!("fasteners.pick_entry_face_in_viewport")).clicked() {
+                        if ui
+                            .button(tr!("fasteners.pick_entry_face_in_viewport"))
+                            .clicked()
+                        {
                             self.fastener_dialog.picking = Some(PickTarget::Connection(id));
                             self.doc.display.fastener_face_handles = true;
                         }
@@ -308,7 +348,11 @@ impl BenchUpApp {
                                 .unwrap_or_else(|| tr!("fasteners.automatic_face").into()),
                         )
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut connection.entry_face, None, tr!("fasteners.automatic"));
+                            ui.selectable_value(
+                                &mut connection.entry_face,
+                                None,
+                                tr!("fasteners.automatic"),
+                            );
                             for id in faces {
                                 ui.selectable_value(
                                     &mut connection.entry_face,
@@ -317,7 +361,9 @@ impl BenchUpApp {
                                 );
                             }
                         });
-                    let ConnectionOperation::Fasteners(settings) = &mut connection.operation else { return; };
+                    let ConnectionOperation::Fasteners(settings) = &mut connection.operation else {
+                        return;
+                    };
                     fields(ui, settings);
                 });
                 let evaluation = connection.evaluate(&self.doc.model);
@@ -332,7 +378,9 @@ impl BenchUpApp {
                 {
                     ui.colored_label(Color32::YELLOW, warning);
                 }
-                let ConnectionOperation::Fasteners(settings) = &connection.operation else { return; };
+                let ConnectionOperation::Fasteners(settings) = &connection.operation else {
+                    return;
+                };
                 ui.text_label(tr!(
                     "fasteners.hardware_mm",
                     evaluation.placements.len(),
@@ -349,7 +397,9 @@ impl BenchUpApp {
                     ));
                 }
                 if evaluation.placements.len() > 8 {
-                    ui.text_weak(tr!("fasteners.dimensions_shown_for_the_first_eight_fasteners"));
+                    ui.text_weak(tr!(
+                        "fasteners.dimensions_shown_for_the_first_eight_fasteners"
+                    ));
                 }
                 if remove || original != connection {
                     self.commit_fastener_change(
@@ -373,7 +423,9 @@ impl BenchUpApp {
                 .is_some_and(|m| same_pair(m, c.members))
         }) {
             let evaluation = connection.evaluate(&self.doc.model);
-            let ConnectionOperation::Fasteners(settings) = &connection.operation else { continue; };
+            let ConnectionOperation::Fasteners(settings) = &connection.operation else {
+                continue;
+            };
             if !evaluation.errors.is_empty() {
                 invalid += 1;
             }
@@ -395,7 +447,10 @@ impl BenchUpApp {
         ui.text_label(tr!("fasteners.hardware_list_preview_dimensions"));
         let mut table =
             InspectorTable::new(ui.available_width(), [Column::flex(2.), Column::flex(1.)]);
-        table.header(ui, [tr!("fasteners.type_length_mm"), tr!("fasteners.quantity")]);
+        table.header(
+            ui,
+            [tr!("fasteners.type_length_mm"), tr!("fasteners.quantity")],
+        );
         for ((kind, diameter, length), quantity) in items {
             table.row(ui, (kind.clone(), diameter, length), |column, ui| {
                 if column == 0 {
@@ -411,9 +466,14 @@ impl BenchUpApp {
             });
         }
         if invalid > 0 {
-            ui.colored_label(Color32::LIGHT_RED,tr!("fasteners.invalid_connections", count = invalid));
+            ui.colored_label(
+                Color32::LIGHT_RED,
+                tr!("fasteners.invalid_connections", count = invalid),
+            );
         }
-        ui.text_weak(tr!("fasteners.review_geometric_warnings_before_purchasing_structural_strength_has"));
+        ui.text_weak(tr!(
+            "fasteners.review_geometric_warnings_before_purchasing_structural_strength_has"
+        ));
     }
     pub(super) fn paint_fasteners(&self, p: &egui::Painter, rect: Rect, model: &Model) {
         if !self.doc.display.fasteners {
@@ -438,7 +498,12 @@ impl BenchUpApp {
                 });
             }
         }
-        for connection in model.connections.values().chain(draft.iter()).filter(|c| matches!(c.operation, ConnectionOperation::Fasteners(_))) {
+        for connection in model
+            .connections
+            .values()
+            .chain(draft.iter())
+            .filter(|c| matches!(c.operation, ConnectionOperation::Fasteners(_)))
+        {
             let result = connection.evaluate(model);
             for placement in result.placements {
                 if let (Some(head), Some(tip), Some(interface)) = (
@@ -564,15 +629,21 @@ fn same_pair(a: [u64; 2], b: [u64; 2]) -> bool {
 }
 
 impl BenchUpApp {
-    pub(super) fn fastener_pair_block_reason(&self, ctx: &egui::Context, members: [u64; 2]) -> &'static str {
+    pub(super) fn fastener_pair_block_reason(
+        &self,
+        ctx: &egui::Context,
+        members: [u64; 2],
+    ) -> &'static str {
         let pair = BTreeSet::from(members);
         if self.selected != pair {
             tr!("fasteners.select_both_objects_belonging_to_this_joint_to")
         } else if self.doc.model.selection_protected(&pair) {
             tr!("fasteners.unlock_both_objects_before_editing_or_removing_their")
-        } else if !members.iter().all(|id| self.doc.model.objects.contains_key(id)
-            && self.doc.model.entity_in_context(*id) == Some(*id)
-            && !self.doc.model.is_hidden(*id)) {
+        } else if !members.iter().all(|id| {
+            self.doc.model.objects.contains_key(id)
+                && self.doc.model.entity_in_context(*id) == Some(*id)
+                && !self.doc.model.is_hidden(*id)
+        }) {
             tr!("fasteners.both_objects_must_be_visible_and_selectable_in")
         } else if self.project.blocked() || self.screenshot.open || self.history_preview.is_some() {
             tr!("fasteners.finish_the_current_dialog_or_history_preview_before")
@@ -661,14 +732,19 @@ impl BenchUpApp {
             && self.fastener_pair_eligible(ctx, original.members)
             && self.doc.model.connections.get(&id) == Some(original)
             && replacement.as_ref().is_none_or(|c| {
-                let ConnectionOperation::Fasteners(s) = &c.operation else { return false; };
+                let ConnectionOperation::Fasteners(s) = &c.operation else {
+                    return false;
+                };
                 same_pair(c.members, original.members)
                     && s.valid()
                     && c.entry_face
                         .is_none_or(|face| c.entry_faces(&self.doc.model).contains(&face))
             });
         if !valid {
-            self.say(ctx,tr!("fasteners.the_objects_permissions_or_connection_changed_reopen_automatic"));
+            self.say(
+                ctx,
+                tr!("fasteners.the_objects_permissions_or_connection_changed_reopen_automatic"),
+            );
             return false;
         }
         let before = self.doc.model.clone();
@@ -714,28 +790,40 @@ impl BenchUpApp {
     pub(super) fn automatic_fasteners_sidebar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let scroll = sidebar::restored_scroll_area(
-            ui, "connections/fasteners",
-            egui::ScrollArea::vertical().id_salt("automatic_fasteners_scroll")
+            ui,
+            "connections/fasteners",
+            egui::ScrollArea::vertical()
+                .id_salt("automatic_fasteners_scroll")
                 .content_margin(18)
                 .auto_shrink([false, false]),
-        ).show(ui, |ui| {
-            sidebar::inspector_section(ui, tr!("fasteners.automatic_fasteners"), "connections/fasteners", true, |ui| {
-        ui.text_weak(tr!("fasteners.changes_apply_immediately_change_the_selection_to_return"));
-            if self.fastener_dialog.picking.is_some() {
-                ui.text_label(tr!("fasteners.click_a_numbered_entry_face_handle_in_the"));
-                if ui.button(tr!("fasteners.back_to_automatic_fasteners")).clicked()
-                    || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
-                {
-                    self.fastener_dialog.picking = None;
-                }
-            } else {
-                self.fastener_contents(ui);
-            }
-            });
+        )
+        .show(ui, |ui| {
+            sidebar::inspector_section(
+                ui,
+                tr!("fasteners.automatic_fasteners"),
+                "connections/fasteners",
+                true,
+                |ui| {
+                    ui.text_weak(tr!(
+                        "fasteners.changes_apply_immediately_change_the_selection_to_return"
+                    ));
+                    if self.fastener_dialog.picking.is_some() {
+                        ui.text_label(tr!("fasteners.click_a_numbered_entry_face_handle_in_the"));
+                        if ui
+                            .button(tr!("fasteners.back_to_automatic_fasteners"))
+                            .clicked()
+                            || ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape))
+                        {
+                            self.fastener_dialog.picking = None;
+                        }
+                    } else {
+                        self.fastener_contents(ui);
+                    }
+                },
+            );
         });
         sidebar::remember_scroll(&ctx, "connections/fasteners", scroll.state.clamped_offset());
     }
-
 }
 
 #[cfg(test)]
@@ -846,7 +934,9 @@ mod tests {
         let id = u64::MAX - 1;
         app.doc.model.connections.insert(id, connection.clone());
         let mut changed = connection.clone();
-        let ConnectionOperation::Fasteners(s) = &mut changed.operation else { panic!("Expected fasteners"); };
+        let ConnectionOperation::Fasteners(s) = &mut changed.operation else {
+            panic!("Expected fasteners");
+        };
         s.count = 7;
         assert!(app.commit_fastener_change(&ctx, id, &connection, Some(changed.clone())));
         // A remote edit invalidates a locally retained snapshot.

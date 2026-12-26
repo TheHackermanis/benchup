@@ -42,8 +42,21 @@ fn add_board(model: &mut Model, size: DVec3, offset: DVec3, name: &str, componen
 #[test]
 fn assigned_grain_along_the_short_side_controls_stock_fit_by_default() {
     let mut model = Model::default();
-    let board = add_board(&mut model, DVec3::new(0.9, 0.7, 0.03), DVec3::ZERO, "Panel", false);
-    model.objects.get_mut(&board).unwrap().stock_material.as_mut().unwrap().dimensions = [500, 8000, 10000];
+    let board = add_board(
+        &mut model,
+        DVec3::new(0.9, 0.7, 0.03),
+        DVec3::ZERO,
+        "Panel",
+        false,
+    );
+    model
+        .objects
+        .get_mut(&board)
+        .unwrap()
+        .stock_material
+        .as_mut()
+        .unwrap()
+        .dimensions = [500, 8000, 10000];
     model.set_grain_direction(board, Some(DVec3::Y)).unwrap();
     let settings = LayoutSettings::default();
     let plan = CuttingPlan::collect_with_layout(&model, &BTreeSet::new(), settings).unwrap();
@@ -52,7 +65,10 @@ fn assigned_grain_along_the_short_side_controls_stock_fit_by_default() {
     let required = plan.material_requirements(settings);
     assert_eq!((required[0].quantity, required[0].excluded), (0, 1));
 
-    let settings = LayoutSettings { respect_grain: false, ..settings };
+    let settings = LayoutSettings {
+        respect_grain: false,
+        ..settings
+    };
     let plan = CuttingPlan::collect_with_layout(&model, &BTreeSet::new(), settings).unwrap();
     assert_eq!(plan.groups[0].dimensions, [300, 7000, 9000]);
     let required = plan.material_requirements(settings);
@@ -62,8 +78,16 @@ fn assigned_grain_along_the_short_side_controls_stock_fit_by_default() {
 #[test]
 fn diagonal_and_through_thickness_grain_use_the_part_frame() {
     let mut model = Model::default();
-    let board = add_board(&mut model, DVec3::new(0.3, 0.1, 0.04), DVec3::ZERO, "Board", false);
-    model.set_grain_direction(board, Some(DVec3::X + DVec3::Y)).unwrap();
+    let board = add_board(
+        &mut model,
+        DVec3::new(0.3, 0.1, 0.04),
+        DVec3::ZERO,
+        "Board",
+        false,
+    );
+    model
+        .set_grain_direction(board, Some(DVec3::X + DVec3::Y))
+        .unwrap();
     let plan = CuttingPlan::collect(&model, &BTreeSet::new()).unwrap();
     assert_eq!(plan.groups[0].dimensions, [400, 2828, 2828]);
     assert!(!plan.groups[0].rectangular);
@@ -71,23 +95,32 @@ fn diagonal_and_through_thickness_grain_use_the_part_frame() {
     model.set_grain_direction(board, Some(DVec3::Z)).unwrap();
     let plan = CuttingPlan::collect(&model, &BTreeSet::new()).unwrap();
     assert_eq!(plan.groups[0].grain, Grain::ThroughThickness);
-    assert_eq!(plan.material_requirements(LayoutSettings::default())[0].excluded, 1);
+    assert_eq!(
+        plan.material_requirements(LayoutSettings::default())[0].excluded,
+        1
+    );
     let pdf = String::from_utf8(plan.pdf("End grain", false, true)).unwrap();
     assert!(pdf.contains("Grain runs through the thickness"));
 }
 
 #[test]
 fn cutting_plan_draws_actual_joinery_only_on_the_machined_pieces() {
-    use benchup_core::{connections::{Connection, ConnectionOperation}, joinery::JointSettings};
+    use benchup_core::{
+        connections::{Connection, ConnectionOperation},
+        joinery::JointSettings,
+    };
     let mut model = Model::default();
     let size = DVec3::new(0.3, 0.1, 0.04);
     let a = add_board(&mut model, size, DVec3::ZERO, "Tenon", false);
     let b = add_board(&mut model, size, DVec3::X * 0.25, "Mortise", false);
     let plain = add_board(&mut model, size, DVec3::Y, "Plain", false);
-    model.add_connection(Connection {
-        members: [a, b], entry_face: None,
-        operation: ConnectionOperation::Joinery(JointSettings::default()),
-    }).unwrap();
+    model
+        .add_connection(Connection {
+            members: [a, b],
+            entry_face: None,
+            operation: ConnectionOperation::Joinery(JointSettings::default()),
+        })
+        .unwrap();
     for board in [a, b, plain] {
         model.set_grain_direction(board, Some(DVec3::X)).unwrap();
     }
@@ -98,21 +131,37 @@ fn cutting_plan_draws_actual_joinery_only_on_the_machined_pieces() {
     assert_eq!(group.parts, ["Tenon", "Mortise", "Plain"]);
     assert_eq!(group.joinery.keys().copied().collect::<Vec<_>>(), [0, 1]);
     assert!(!plan.joinery_omitted);
-    assert!(group.joinery.values().flatten().flatten().all(|[x, y]| *x <= 3000 && *y <= 1000));
+    assert!(
+        group
+            .joinery
+            .values()
+            .flatten()
+            .flatten()
+            .all(|[x, y]| *x <= 3000 && *y <= 1000)
+    );
 
     let pdf = plan.pdf("Workshop joinery", false, true);
     let text = std::str::from_utf8(&pdf).unwrap();
     assert_eq!(text.matches("[1.6 1.4] 0 d").count(), 2);
     assert!(text.contains("Dashed outlines show joinery"));
     assert!(text.contains("Assigned grain follows the length of the stock"));
-    let options = LayoutSettings { show_joinery: false, ..Default::default() };
+    let options = LayoutSettings {
+        show_joinery: false,
+        ..Default::default()
+    };
     let hidden = CuttingPlan::collect_with_layout(&model, &BTreeSet::new(), options).unwrap();
     assert!(hidden.groups[0].joinery.is_empty());
-    let hidden = String::from_utf8(hidden.pdf_with_layout("Workshop joinery", false, true, options)).unwrap();
+    let hidden =
+        String::from_utf8(hidden.pdf_with_layout("Workshop joinery", false, true, options))
+            .unwrap();
     assert!(!hidden.contains("[1.6 1.4] 0 d"));
     assert_eq!(model, before);
     if let Some(dir) = std::env::var_os("BENCHUP_PDF_QA_DIR") {
-        std::fs::write(std::path::Path::new(&dir).join("cutting-plan-joinery.pdf"), pdf).unwrap();
+        std::fs::write(
+            std::path::Path::new(&dir).join("cutting-plan-joinery.pdf"),
+            pdf,
+        )
+        .unwrap();
     }
 }
 
@@ -164,8 +213,8 @@ fn groups_twenty_rails_and_two_posts_with_nominal_stock_and_real_cut_lengths() {
     let labels = String::from_utf8(plan.workshop_labels_pdf("Workbench", false).unwrap()).unwrap();
     // Posts sort before rails by name, even though the raw groups are ordered
     // by dimensions. Every repeated piece gets a label with its group's mark.
-    let cut_list_order = ["(P001) Tj", "(Post) Tj", "(P002) Tj", "(Rail) Tj"]
-        .map(|text| pdf.find(text).unwrap());
+    let cut_list_order =
+        ["(P001) Tj", "(Post) Tj", "(P002) Tj", "(Rail) Tj"].map(|text| pdf.find(text).unwrap());
     assert!(cut_list_order.windows(2).all(|pair| pair[0] < pair[1]));
     assert_eq!(labels.matches("(P001) Tj").count(), 2);
     assert_eq!(labels.matches("(Post) Tj").count(), 2);
@@ -455,7 +504,12 @@ fn notches_and_holes_purchase_the_same_full_blank_as_an_uncut_panel() {
         let mut model = Model::default();
         let outline = if cutout == "corner" {
             vec![
-                (0., 0.), (2., 0.), (2., 1.9), (1.9, 1.9), (1.9, 2.), (0., 2.),
+                (0., 0.),
+                (2., 0.),
+                (2., 1.9),
+                (1.9, 1.9),
+                (1.9, 2.),
+                (0., 2.),
             ]
         } else {
             vec![(0., 0.), (2., 0.), (2., 2.), (0., 2.)]
@@ -805,8 +859,14 @@ fn cut_list_sorts_by_group_then_descending_quantity_and_cut_length() {
             remaining = tail;
         }
         if group_stock {
-            for (index, (length, quantity)) in [(70,1), (50,3), (90,2), (60,2), (80,4)].into_iter().enumerate() {
-                assert!(pdf.contains(&format!("P{:03} x{quantity} - 89 mm x {length} cm", index + 1)));
+            for (index, (length, quantity)) in [(70, 1), (50, 3), (90, 2), (60, 2), (80, 4)]
+                .into_iter()
+                .enumerate()
+            {
+                assert!(pdf.contains(&format!(
+                    "P{:03} x{quantity} - 89 mm x {length} cm",
+                    index + 1
+                )));
             }
         }
     }
@@ -855,7 +915,14 @@ fn stock_pdf_includes_colored_coded_diagrams_and_uses_the_selected_kerf() {
     assert_eq!(required.len(), 1);
     assert_eq!(required[0].quantity, 2);
     assert_eq!(required[0].excluded, 0);
-    assert_eq!(plan.material_requirements(LayoutSettings { kerf_mm: 0., ..settings })[0].quantity, 1);
+    assert_eq!(
+        plan.material_requirements(LayoutSettings {
+            kerf_mm: 0.,
+            ..settings
+        })[0]
+            .quantity,
+        1
+    );
     assert!(with_kerf.contains("STOCK 1 of 2"));
     assert!(with_kerf.contains("STOCK 2 of 2"));
     assert!(with_kerf.contains("Kerf: 3 mm"));

@@ -261,7 +261,13 @@ impl Camera {
     }
     /// Limit perspective dolly speed by the visible surface depth, rather than
     /// letting a distant orbit target carry the eye through nearby geometry.
-    pub fn zoom_to_surface(&mut self, scroll: f64, point: DVec2, size: DVec2, surface: Option<DVec3>) {
+    pub fn zoom_to_surface(
+        &mut self,
+        scroll: f64,
+        point: DVec2,
+        size: DVec2,
+        surface: Option<DVec3>,
+    ) {
         if self.projection != Projection::Perspective {
             self.zoom(scroll, point, size);
             return;
@@ -269,15 +275,17 @@ impl Camera {
         let eye = self.eye();
         let forward = (self.target - eye).normalize();
         let depth = surface.map(|hit| (hit - eye).dot(forward));
-        let Some(depth) = depth.filter(|depth| depth.is_finite() && *depth > 0. && *depth < self.distance) else {
+        let Some(depth) =
+            depth.filter(|depth| depth.is_finite() && *depth > 0. && *depth < self.distance)
+        else {
             self.zoom(scroll, point, size);
             return;
         };
         let ray = self.ray(point, size);
         let movement = depth * (1. - (-scroll * 0.002).exp());
         self.distance = (self.distance - movement).clamp(0.05, 1e6);
-        self.target = eye + ray.direction * (movement / ray.direction.dot(forward))
-            + forward * self.distance;
+        self.target =
+            eye + ray.direction * (movement / ray.direction.dot(forward)) + forward * self.distance;
     }
 
     pub fn fit(&mut self, bounds: Option<(DVec3, DVec3)>, size: DVec2) {
@@ -498,7 +506,10 @@ mod projection_tests {
     fn close_perspective_zoom_keeps_moving_slowly_along_pointer_ray() {
         let size = DVec2::new(1200., 800.);
         for point in [size * 0.5, size * 0.75] {
-            let mut camera = Camera { distance: 0.051, ..Camera::default() };
+            let mut camera = Camera {
+                distance: 0.051,
+                ..Camera::default()
+            };
             let direction = camera.ray(point, size).direction;
             for _ in 0..100 {
                 let before = camera.eye();
@@ -536,7 +547,9 @@ mod projection_tests {
     fn parallel_zoom_does_not_dolly_at_minimum_scale() {
         let size = DVec2::new(1200., 800.);
         let mut camera = Camera {
-            distance: 0.05, projection: Projection::Parallel, ..Camera::default()
+            distance: 0.05,
+            projection: Projection::Parallel,
+            ..Camera::default()
         };
         let before = camera.clone();
         camera.zoom(20., size * 0.75, size);

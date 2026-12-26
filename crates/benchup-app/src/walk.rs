@@ -1,5 +1,5 @@
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 #[path = "walk_physics.rs"]
 mod physics;
 pub(super) use physics::Settings;
@@ -60,9 +60,9 @@ impl BenchUpApp {
                     .min_size(egui::vec2(0., 32.))
                     .selected(self.tool == Tool::Walk),
             )
-            .on_hover_text(
-                tr!("walk.walk_through_the_model_click_a_floor_face_to_place_yourself_at_eye_level"),
-            );
+            .on_hover_text(tr!(
+                "walk.walk_through_the_model_click_a_floor_face_to_place_yourself_at_eye_level"
+            ));
         if response.clicked() {
             response.surrender_focus();
             if self.tool == Tool::Walk {
@@ -196,15 +196,16 @@ impl BenchUpApp {
         // Use the same evaluated faces as the viewport, including holes,
         // transformed groups, and joinery. Visibility affects placement and
         // obstacles consistently; locked geometry still blocks walking.
-        let (faces, entities) = if !self.doc.model.has_machining() && self.doc.model.connections.is_empty() {
-            self.prepare_picking();
-            (&self.face_cache, &self.entity_cache)
-        } else {
-            let (_, faces, entities, _) = self
-                .joinery_geometry
-                .evaluated_picking(&self.doc.model, &self.doc.display);
-            (faces, entities)
-        };
+        let (faces, entities) =
+            if !self.doc.model.has_machining() && self.doc.model.connections.is_empty() {
+                self.prepare_picking();
+                (&self.face_cache, &self.entity_cache)
+            } else {
+                let (_, faces, entities, _) = self
+                    .joinery_geometry
+                    .evaluated_picking(&self.doc.model, &self.doc.display);
+                (faces, entities)
+            };
         self.walk.world = World::new(
             faces
                 .iter()
@@ -227,18 +228,22 @@ impl BenchUpApp {
             .doc
             .camera
             .ray(dv(pos - self.viewport.min), dv(self.viewport.size()));
-        let (faces, entities, picking) = if !self.doc.model.has_machining() && self.doc.model.connections.is_empty() {
-            self.prepare_picking();
-            (&self.face_cache, &self.entity_cache, &self.picking_cache)
-        } else {
-            let (_, faces, entities, picking) = self
-                .joinery_geometry
-                .evaluated_picking(&self.doc.model, &self.doc.display);
-            (faces, entities, &*picking)
-        };
+        let (faces, entities, picking) =
+            if !self.doc.model.has_machining() && self.doc.model.connections.is_empty() {
+                self.prepare_picking();
+                (&self.face_cache, &self.entity_cache, &self.picking_cache)
+            } else {
+                let (_, faces, entities, picking) = self
+                    .joinery_geometry
+                    .evaluated_picking(&self.doc.model, &self.doc.display);
+                (faces, entities, &*picking)
+            };
         let hit = picking.nearest_unscoped(faces, entities, ray);
         let Some((id, _, point)) = hit else {
-            self.say(ctx, tr!("walk.click_a_floor_face_to_place_the_walking_person"));
+            self.say(
+                ctx,
+                tr!("walk.click_a_floor_face_to_place_the_walking_person"),
+            );
             return;
         };
         if faces.get(id).normal.z.abs() + 1e-10 < std::f64::consts::FRAC_1_SQRT_2 {
@@ -367,7 +372,8 @@ impl BenchUpApp {
         if alt && !self.walk.alt_down {
             if !person.toggle_sit(&self.walk.world, &settings) {
                 self.notice = Some((
-                    tr!("walk.cannot_change_posture_here_check_head_clearance_and_floor_support").into(),
+                    tr!("walk.cannot_change_posture_here_check_head_clearance_and_floor_support")
+                        .into(),
                     now + 5.,
                 ));
             }

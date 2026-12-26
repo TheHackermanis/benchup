@@ -621,7 +621,12 @@ fn geometry_snapping_menu_toggles_are_independent_preferences() {
     let output = h.frame(vec![], egui::Modifiers::NONE);
     h.click(dropdown_position(&output));
     assert!(!h.app.snap_only_visible);
-    for label in ["Snap to edge", "Snap to face", "Snap to face center", "Only to visible element"] {
+    for label in [
+        "Snap to edge",
+        "Snap to face",
+        "Snap to face center",
+        "Only to visible element",
+    ] {
         let output = h.frame(vec![], egui::Modifiers::NONE);
         let checkbox = text_position(&output, label);
         h.click(checkbox);

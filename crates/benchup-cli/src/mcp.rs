@@ -24,7 +24,9 @@ pub trait Backend {
         INSTRUCTIONS
     }
     /// Only live sessions can report activity in the open app.
-    fn supports_activity(&self) -> bool { false }
+    fn supports_activity(&self) -> bool {
+        false
+    }
     /// The MCP client introduced itself (`clientInfo.name`).
     fn set_client(&mut self, _client: &str) {}
 }
@@ -76,24 +78,56 @@ fn session_tools() -> Vec<Value> {
 
 fn session_call(backend: &mut dyn Backend, name: &str, arguments: &Value) -> (Value, bool) {
     if name == "undo" {
-        return backend.history(arguments.get("redo").and_then(Value::as_bool).unwrap_or(false));
+        return backend.history(
+            arguments
+                .get("redo")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        );
     }
-    let Some(list) = arguments.get("calls").and_then(Value::as_array).filter(|l| !l.is_empty()) else {
-        return (json!({"ok": false, "error": "calls must be a non-empty list of {\"tool\", \"arguments\"}"}), false);
+    let Some(list) = arguments
+        .get("calls")
+        .and_then(Value::as_array)
+        .filter(|l| !l.is_empty())
+    else {
+        return (
+            json!({"ok": false, "error": "calls must be a non-empty list of {\"tool\", \"arguments\"}"}),
+            false,
+        );
     };
     let mut calls = Vec::with_capacity(list.len());
     for (n, call) in list.iter().enumerate() {
         let Some(tool) = call.get("tool").and_then(Value::as_str) else {
-            return (json!({"ok": false, "error": format!("call {} has no \"tool\"", n + 1)}), false);
+            return (
+                json!({"ok": false, "error": format!("call {} has no \"tool\"", n + 1)}),
+                false,
+            );
         };
-        calls.push((tool.to_owned(), call.get("arguments").cloned().unwrap_or_else(|| json!({}))));
+        calls.push((
+            tool.to_owned(),
+            call.get("arguments").cloned().unwrap_or_else(|| json!({})),
+        ));
     }
-    backend.batch(calls, arguments.get("dry_run").and_then(Value::as_bool).unwrap_or(false))
+    backend.batch(
+        calls,
+        arguments
+            .get("dry_run")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    )
 }
 
 fn render_view(backend: &mut dyn Backend, arguments: &Value) -> Value {
-    let view = arguments.get("view").and_then(Value::as_str).unwrap_or("iso");
-    let size = |key: &str, default: u32| arguments.get(key).and_then(Value::as_u64).map_or(default, |v| v.min(u64::from(u32::MAX)) as u32);
+    let view = arguments
+        .get("view")
+        .and_then(Value::as_str)
+        .unwrap_or("iso");
+    let size = |key: &str, default: u32| {
+        arguments
+            .get(key)
+            .and_then(Value::as_u64)
+            .map_or(default, |v| v.min(u64::from(u32::MAX)) as u32)
+    };
     match backend.render(view, size("width", 1000), size("height", 750)) {
         Ok((png, info)) => json!({
             "content": [
@@ -102,7 +136,9 @@ fn render_view(backend: &mut dyn Backend, arguments: &Value) -> Value {
             ],
             "isError": false,
         }),
-        Err(error) => json!({"content": [{"type": "text", "text": json!({"ok": false, "error": error}).to_string()}], "isError": true}),
+        Err(error) => {
+            json!({"content": [{"type": "text", "text": json!({"ok": false, "error": error}).to_string()}], "isError": true})
+        }
     }
 }
 
@@ -128,8 +164,14 @@ fn handle(message: &Value, backend: &mut dyn Backend, client: &mut String) -> Op
     let ok = |result: Value| json!({"jsonrpc": "2.0", "id": id, "result": result});
     Some(match method {
         "initialize" => {
-            let requested = params.get("protocolVersion").and_then(Value::as_str).unwrap_or("");
-            let version = SUPPORTED.iter().find(|v| **v == requested).unwrap_or(&SUPPORTED[0]);
+            let requested = params
+                .get("protocolVersion")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let version = SUPPORTED
+                .iter()
+                .find(|v| **v == requested)
+                .unwrap_or(&SUPPORTED[0]);
             if let Some(name) = params.pointer("/clientInfo/name").and_then(Value::as_str) {
                 *client = name.to_owned();
                 backend.set_client(name);
@@ -146,14 +188,19 @@ fn handle(message: &Value, backend: &mut dyn Backend, client: &mut String) -> Op
             let mut tools = benchup_tools::mcp_tools();
             tools.push(render_view_tool());
             tools.extend(session_tools());
-            if backend.supports_activity() { tools.push(agent_activity_tool()); }
+            if backend.supports_activity() {
+                tools.push(agent_activity_tool());
+            }
             ok(json!({"tools": tools}))
         }
         "tools/call" => {
             let Some(name) = params.get("name").and_then(Value::as_str) else {
                 return Some(error(id, -32602, "tools/call needs a tool name"));
             };
-            let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let arguments = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             if name == "render_view" {
                 return Some(ok(render_view(backend, &arguments)));
             }
@@ -176,7 +223,11 @@ fn handle(message: &Value, backend: &mut dyn Backend, client: &mut String) -> Op
 }
 
 /// Run the stdio loop until the reader ends.
-pub fn serve<R: BufRead, W: Write>(reader: R, mut writer: W, backend: &mut dyn Backend) -> std::io::Result<()> {
+pub fn serve<R: BufRead, W: Write>(
+    reader: R,
+    mut writer: W,
+    backend: &mut dyn Backend,
+) -> std::io::Result<()> {
     let mut client = String::from("agent");
     for line in reader.lines() {
         let line = line?;
@@ -185,7 +236,11 @@ pub fn serve<R: BufRead, W: Write>(reader: R, mut writer: W, backend: &mut dyn B
         }
         let reply = match serde_json::from_str::<Value>(&line) {
             Err(_) => Some(error(Value::Null, -32700, "parse error")),
-            Ok(Value::Array(_)) => Some(error(Value::Null, -32600, "batch requests are not supported")),
+            Ok(Value::Array(_)) => Some(error(
+                Value::Null,
+                -32600,
+                "batch requests are not supported",
+            )),
             Ok(message) => handle(&message, backend, &mut client),
         };
         if let Some(reply) = reply {
@@ -200,16 +255,27 @@ pub fn serve<R: BufRead, W: Write>(reader: R, mut writer: W, backend: &mut dyn B
 mod tests {
     use super::*;
     #[derive(Default)]
-    struct ActivityBackend { live: bool, calls: Vec<(String, Value)> }
+    struct ActivityBackend {
+        live: bool,
+        calls: Vec<(String, Value)>,
+    }
     impl Backend for ActivityBackend {
-        fn supports_activity(&self) -> bool { self.live }
+        fn supports_activity(&self) -> bool {
+            self.live
+        }
         fn call(&mut self, _: &str, name: &str, arguments: Value) -> (Value, bool) {
             self.calls.push((name.into(), arguments));
             (json!({"ok": true}), true)
         }
-        fn batch(&mut self, _: Vec<(String, Value)>, _: bool) -> (Value, bool) { unreachable!() }
-        fn history(&mut self, _: bool) -> (Value, bool) { unreachable!() }
-        fn render(&mut self, _: &str, _: u32, _: u32) -> Result<(String, Value), String> { unreachable!() }
+        fn batch(&mut self, _: Vec<(String, Value)>, _: bool) -> (Value, bool) {
+            unreachable!()
+        }
+        fn history(&mut self, _: bool) -> (Value, bool) {
+            unreachable!()
+        }
+        fn render(&mut self, _: &str, _: u32, _: u32) -> Result<(String, Value), String> {
+            unreachable!()
+        }
     }
 
     #[test]
@@ -218,16 +284,33 @@ mod tests {
         let mut client = "test-agent".into();
         let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
         let offline = handle(&list, &mut backend, &mut client).unwrap();
-        assert!(!offline["result"]["tools"].as_array().unwrap().iter().any(|tool| tool["name"] == "agent_activity"));
+        assert!(
+            !offline["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == "agent_activity")
+        );
         backend.live = true;
         let live = handle(&list, &mut backend, &mut client).unwrap();
-        let tool = live["result"]["tools"].as_array().unwrap().iter().find(|tool| tool["name"] == "agent_activity").unwrap();
-        assert_eq!(tool["inputSchema"]["properties"]["phase"]["enum"], json!(["analyzing", "preparing", "finished"]));
+        let tool = live["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "agent_activity")
+            .unwrap();
+        assert_eq!(
+            tool["inputSchema"]["properties"]["phase"]["enum"],
+            json!(["analyzing", "preparing", "finished"])
+        );
         for phase in ["analyzing", "preparing", "finished"] {
             let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "agent_activity", "arguments": {"phase": phase}}});
             let answer = handle(&call, &mut backend, &mut client).unwrap();
             assert_eq!(answer["result"]["isError"], false);
-            assert_eq!(backend.calls.last().unwrap(), &("agent_activity".to_owned(), json!({"phase": phase})));
+            assert_eq!(
+                backend.calls.last().unwrap(),
+                &("agent_activity".to_owned(), json!({"phase": phase}))
+            );
         }
     }
 }

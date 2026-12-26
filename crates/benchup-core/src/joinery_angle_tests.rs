@@ -64,7 +64,10 @@ fn arbitrary_relative_angles_cut_complementary_profiles_without_removing_other_s
                     .map(|id| model.solid_volume(*id).unwrap())
                     .sum::<f64>();
                 if kind.uses_pockets() {
-                    assert!(total < expected - 1e-9, "{kind:?} must remove pocket material as well as partition the overlap");
+                    assert!(
+                        total < expected - 1e-9,
+                        "{kind:?} must remove pocket material as well as partition the overlap"
+                    );
                 } else {
                     assert!(
                         (total - expected).abs() < 1e-8,
@@ -80,7 +83,9 @@ fn arbitrary_relative_angles_cut_complementary_profiles_without_removing_other_s
                 .unwrap();
                 assert!(csg::volume(&remaining_overlap).abs() * scale < 1e-9);
                 // Insert pockets deliberately extend beyond the shared volume.
-                if kind.uses_pockets() { continue; }
+                if kind.uses_pockets() {
+                    continue;
+                }
                 for i in 0..2 {
                     let outside = csg::apply(
                         stock.solids[i].clone(),

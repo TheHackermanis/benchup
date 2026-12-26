@@ -1,8 +1,8 @@
 //! Reusable finishing products, stored with the device's material catalog.
-use benchup_core::tr;
-use benchup_core::surface_treatment::{Appearance, Sheen};
 use super::*;
 use crate::inspector_table::{Column, InspectorTable};
+use benchup_core::surface_treatment::{Appearance, Sheen};
+use benchup_core::tr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum FinishType {
@@ -104,14 +104,18 @@ pub(super) fn tint_input(
 ) {
     ui.horizontal(|ui| {
         let mut color = tint.or(inherited).unwrap_or([255; 3]);
-        if ui.color_edit_button_srgb(&mut color)
+        if ui
+            .color_edit_button_srgb(&mut color)
             .on_hover_text(tr!("finish_settings.appearance_color"))
             .changed()
         {
             *tint = Some(color);
         }
-        if tint.is_some() && ui.small_button("↶")
-            .on_hover_text(tr!("finish_settings.reset_appearance_value")).clicked()
+        if tint.is_some()
+            && ui
+                .small_button("↶")
+                .on_hover_text(tr!("finish_settings.reset_appearance_value"))
+                .clicked()
         {
             *tint = None;
         } else if tint.is_none() && inherited.is_none() {
@@ -123,13 +127,18 @@ pub(super) fn tint_input(
 pub(super) fn strength_input(ui: &mut egui::Ui, strength: &mut Option<u8>, inherited: u8) {
     ui.horizontal(|ui| {
         let mut value = strength.unwrap_or(inherited);
-        if ui.add(egui::DragValue::new(&mut value).range(0..=100).suffix("%"))
-            .on_hover_text(tr!("finish_settings.coat_strength_help")).changed()
+        if ui
+            .add(egui::DragValue::new(&mut value).range(0..=100).suffix("%"))
+            .on_hover_text(tr!("finish_settings.coat_strength_help"))
+            .changed()
         {
             *strength = Some(value);
         }
-        if strength.is_some() && ui.small_button("↶")
-            .on_hover_text(tr!("finish_settings.reset_appearance_value")).clicked()
+        if strength.is_some()
+            && ui
+                .small_button("↶")
+                .on_hover_text(tr!("finish_settings.reset_appearance_value"))
+                .clicked()
         {
             *strength = None;
         }
@@ -150,7 +159,11 @@ pub(super) fn sheen_input(ui: &mut egui::Ui, sheen: &mut Option<Sheen>, inherite
         .truncate()
         .selected_text(sheen_label(sheen.unwrap_or(inherited)))
         .show_ui(ui, |ui| {
-            ui.selectable_value(sheen, None, tr!("finish_settings.default_sheen", sheen_label(inherited)));
+            ui.selectable_value(
+                sheen,
+                None,
+                tr!("finish_settings.default_sheen", sheen_label(inherited)),
+            );
             for value in [Sheen::Matte, Sheen::Satin, Sheen::Gloss] {
                 ui.selectable_value(sheen, Some(value), sheen_label(value));
             }
@@ -283,7 +296,9 @@ pub(super) fn selector(
         products
             .iter()
             .find(|product| product.id == id)
-            .map_or(tr!("finish_settings.unavailable_product"), |product| product.name.as_str())
+            .map_or(tr!("finish_settings.unavailable_product"), |product| {
+                product.name.as_str()
+            })
     });
     let mut none = Choice::new(None, tr!("finish_settings.no_product"));
     none.always_visible = true;
@@ -314,9 +329,13 @@ pub(super) fn show(ui: &mut egui::Ui, finishes: &mut Vec<Finish>, currency: &str
         "settings/stock/finishes",
         true,
         |ui| {
-            ui.text_weak(tr!("finish_settings.pre_stain_conditioner_stain_paint_varnish_and_other"));
+            ui.text_weak(tr!(
+                "finish_settings.pre_stain_conditioner_stain_paint_varnish_and_other"
+            ));
             if finishes.is_empty() {
-                ui.text_weak(tr!("finish_settings.no_finishing_products_yet_add_a_product_to"));
+                ui.text_weak(tr!(
+                    "finish_settings.no_finishing_products_yet_add_a_product_to"
+                ));
             } else {
                 let key = "settings/stock/finishes/table";
                 let scroll = sidebar::restored_scroll_area(
@@ -410,18 +429,27 @@ pub(super) fn show(ui: &mut egui::Ui, finishes: &mut Vec<Finish>, currency: &str
                             }
                             4 => {
                                 ui.add(currency::price_input(currency, &mut finish.price))
-                                    .on_hover_text(tr!("finish_settings.per_container", currency = currency));
+                                    .on_hover_text(tr!(
+                                        "finish_settings.per_container",
+                                        currency = currency
+                                    ));
                             }
                             5 => {
                                 let mut coverage = finish.coverage_m2_per_container.unwrap_or(0.);
-                                if ui.add(egui::DragValue::new(&mut coverage)
-                                    .range(0.0..=1_000_000.)
-                                    .speed(0.1)
-                                    .max_decimals(3))
-                                    .on_hover_text(tr!("finish_settings.area_covered_by_one_container_for_one_coat"))
+                                if ui
+                                    .add(
+                                        egui::DragValue::new(&mut coverage)
+                                            .range(0.0..=1_000_000.)
+                                            .speed(0.1)
+                                            .max_decimals(3),
+                                    )
+                                    .on_hover_text(tr!(
+                                        "finish_settings.area_covered_by_one_container_for_one_coat"
+                                    ))
                                     .changed()
                                 {
-                                    finish.coverage_m2_per_container = (coverage > 0.).then_some(coverage);
+                                    finish.coverage_m2_per_container =
+                                        (coverage > 0.).then_some(coverage);
                                 }
                             }
                             6 => {
@@ -432,7 +460,11 @@ pub(super) fn show(ui: &mut egui::Ui, finishes: &mut Vec<Finish>, currency: &str
                                 let strength = finish.visual_preset().1;
                                 strength_input(ui, &mut finish.appearance.strength, strength);
                             }
-                            8 => sheen_input(ui, &mut finish.appearance.sheen, finish.finish_type.preset().2),
+                            8 => sheen_input(
+                                ui,
+                                &mut finish.appearance.sheen,
+                                finish.finish_type.preset().2,
+                            ),
                             9 => {
                                 let options = Formula::options(finish.finish_type);
                                 if options.len() > 1 {
@@ -441,7 +473,11 @@ pub(super) fn show(ui: &mut egui::Ui, finishes: &mut Vec<Finish>, currency: &str
                                         .selected_text(finish.formula.label())
                                         .show_ui(ui, |ui| {
                                             for &formula in options {
-                                                ui.selectable_value(&mut finish.formula, formula, formula.label());
+                                                ui.selectable_value(
+                                                    &mut finish.formula,
+                                                    formula,
+                                                    formula.label(),
+                                                );
                                             }
                                         });
                                 }
@@ -462,9 +498,15 @@ pub(super) fn show(ui: &mut egui::Ui, finishes: &mut Vec<Finish>, currency: &str
                 if let Some(id) = remove {
                     finishes.retain(|finish| finish.id != id);
                 }
-                ui.text_weak(tr!("finish_settings.prices_in_per_container_coverage_in_m2_per", currency = currency));
+                ui.text_weak(tr!(
+                    "finish_settings.prices_in_per_container_coverage_in_m2_per",
+                    currency = currency
+                ));
             }
-            if ui.button(tr!("finish_settings.add_finishing_product")).clicked() {
+            if ui
+                .button(tr!("finish_settings.add_finishing_product"))
+                .clicked()
+            {
                 finishes.push(Finish::default());
             }
         },

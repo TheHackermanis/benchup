@@ -170,15 +170,18 @@ impl Model {
             if self.routes.contains_key(&first) || self.routes.contains_key(&second) {
                 continue;
             }
-            let glue: BTreeMap<_, _> = faces.iter().filter_map(|id| {
-                let coverage = self.wood_glue.get(id)?;
-                if let crate::wood_glue::Coverage::Partial { anchors, .. } = coverage
-                    && anchors.contains(&vertex)
-                {
-                    return Some((*id, coverage.polygons(self, &self.faces[id])));
-                }
-                None
-            }).collect();
+            let glue: BTreeMap<_, _> = faces
+                .iter()
+                .filter_map(|id| {
+                    let coverage = self.wood_glue.get(id)?;
+                    if let crate::wood_glue::Coverage::Partial { anchors, .. } = coverage
+                        && anchors.contains(&vertex)
+                    {
+                        return Some((*id, coverage.polygons(self, &self.faces[id])));
+                    }
+                    None
+                })
+                .collect();
             // Retain one edge identity and the existing face/material identities.
             let edge = self.edges.get_mut(&first).unwrap();
             edge.a = a;

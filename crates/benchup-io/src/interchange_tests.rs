@@ -184,7 +184,10 @@ fn legacy_skp_keeps_geometry_after_tag_line_style_records() {
 #[test]
 fn modern_skp_recovers_an_intact_model_with_a_missing_zip_directory() {
     let bytes = include_bytes!("../tests/fixtures/modern-triangle.skp");
-    let directory = bytes.windows(4).position(|sig| sig == b"PK\x01\x02").unwrap();
+    let directory = bytes
+        .windows(4)
+        .position(|sig| sig == b"PK\x01\x02")
+        .unwrap();
     let (expected, recovered) = import_skp_with_recovery(bytes, "Triangle").unwrap();
     assert!(!recovered);
     let (model, recovered) = import_skp_with_recovery(&bytes[..directory], "Triangle").unwrap();
@@ -192,7 +195,10 @@ fn modern_skp_recovers_an_intact_model_with_a_missing_zip_directory() {
     assert_eq!(model, expected);
 
     let mut corrupt = bytes[..directory].to_vec();
-    let entry = corrupt.windows(4).position(|sig| sig == b"PK\x03\x04").unwrap();
+    let entry = corrupt
+        .windows(4)
+        .position(|sig| sig == b"PK\x03\x04")
+        .unwrap();
     corrupt[entry + 14] ^= 1;
     assert!(import_skp(&corrupt, "Triangle").is_err());
 }
