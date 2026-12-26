@@ -1092,7 +1092,8 @@ fn rail_separator_positions(output: &egui::FullOutput) -> Vec<Pos2> {
     fn collect(shape: &egui::Shape, positions: &mut Vec<Pos2>) {
         match shape {
             egui::Shape::LineSegment { points, .. }
-                if points[0].y == points[1].y && points[0].x == 10. && points[1].x == 66. =>
+                // The 1 px panel separator line narrows the rail content to 55 px.
+                if points[0].y == points[1].y && points[0].x == 10. && points[1].x == 65. =>
             {
                 positions.push(points[0] + (points[1] - points[0]) * 0.5);
             }
@@ -1397,7 +1398,7 @@ fn toolbar_order_and_measurement_flyout_defaults_and_remembers_the_choice() {
         "Paint",
         "Dimensions",
         "Union",
-        "Wood",
+        "Wood Glue",
     ];
     let positions: Vec<_> = labels
         .iter()
@@ -1736,7 +1737,9 @@ fn middle_mouse_setting_updates_the_shortcut_reference() {
         h.app.general_settings.section = settings::Section::Navigation;
         h.frame(vec![], egui::Modifiers::NONE);
         let output = h.frame(vec![], egui::Modifiers::NONE);
-        let output = h.click(text_position(&output, selected));
+        h.click(text_position(&output, selected));
+        // The combo popup is laid out on the frame after the click opens it.
+        let output = h.frame(vec![], egui::Modifiers::NONE);
         h.click(text_position(&output, option));
         assert_eq!(h.app.general_settings.middle_mouse_pan, pan);
         h.app.settings_open = false;
@@ -6825,7 +6828,8 @@ fn materials_section_assigns_catalog_material_as_an_undoable_document_edit() {
 fn shared_finishing_editor_selects_products_for_defaults_and_objects() {
     for defaults in [true, false] {
         let mut h = Harness::new();
-        h.size.y = 4000.;
+        // Tall enough for every sidebar section above the object's Materials editor.
+        h.size.y = 6000.;
         let product = finish_settings::Finish {
             name: "Golden oak".into(),
             ..Default::default()
@@ -6867,8 +6871,6 @@ fn shared_finishing_editor_selects_products_for_defaults_and_objects() {
                 .stock_material_id = Some(stock.id);
             h.app.general_settings.stock.wood.push(stock);
             h.app.selected = BTreeSet::from([id]);
-            let output = h.frame(vec![], egui::Modifiers::NONE);
-            h.click(text_position(&output, "Properties"));
             Some(id)
         };
         // Let the newly opened settings modal complete its sizing pass.
@@ -6953,7 +6955,8 @@ fn shared_finishing_editor_selects_products_for_defaults_and_objects() {
         h.click(text_position(&output, "Unavailable product"));
         let output = h.frame(vec![], egui::Modifiers::NONE);
         text_position(&output, "No products match your search.");
-        h.click(text_position(&output, "Clear"));
+        // The popup is topmost; Grain Direction in Properties also has a Clear button.
+        h.click(menu_text_position(&output, "Clear"));
         assert!(h.app.finish_product_filters[filter_key].is_empty());
         let output = h.frame(vec![], egui::Modifiers::NONE);
         h.click(text_position(&output, "No product"));
@@ -8013,7 +8016,7 @@ fn view_menu_localizes_display_options_and_toggles_selected_edge_lengths_without
             "Wireframe other objects while moving",
             "Selected Edge Lengths",
         ),
-        ("zh_CN", "视图", "移动时以线框显示其他对象", "所选边的长度"),
+        ("zh_CN", "视图", "移动时以线框形式显示其他对象", "所选边长"),
         (
             "pt_BR",
             "Visualizar",

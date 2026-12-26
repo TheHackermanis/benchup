@@ -454,10 +454,14 @@ mod guide_preference_tests {
             tool_rail_order_revision: 2,
             ..Default::default()
         };
+        // Save the struct directly, as the app does. Going through serde_json::Value
+        // turns unset Options into unit values that the stored format cannot read back.
+        eframe::set_value(&mut storage, PREFERENCE_KEY, &grouped);
         // The removed group choice remains accepted as an unknown legacy field.
-        let mut legacy = serde_json::to_value(&grouped).unwrap();
-        legacy["tools"]["wood"] = serde_json::json!("wood_glue");
-        eframe::set_value(&mut storage, PREFERENCE_KEY, &legacy);
+        let saved = eframe::Storage::get_string(&storage, PREFERENCE_KEY).unwrap();
+        let legacy = saved.replacen("tools:(", "tools:(wood:wood_glue,", 1);
+        assert_ne!(legacy, saved);
+        eframe::Storage::set_string(&mut storage, PREFERENCE_KEY, legacy);
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.restore_inspector_preferences(&ctx, Some(&storage));
         assert_eq!(
@@ -3715,7 +3719,7 @@ mod preference_tests {
         );
         assert_eq!(restored.general_settings.language, "zh_CN");
         assert_eq!(OrbitOrigin::VisibleModel.label(), "可见模型中心");
-        assert_eq!(OrbitOrigin::Focused.label(), "焦点");
+        assert_eq!(OrbitOrigin::Focused.label(), "聚焦");
         assert_eq!(
             serde_json::to_string(&OrbitOrigin::Selection).unwrap(),
             "\"Selection\""

@@ -21,7 +21,7 @@ fn frame(ctx: &egui::Context, app: &mut BenchUpApp, time: f64) -> Rect {
                     find(shape, color, found);
                 }
             }
-            egui::Shape::Rect(shape) if shape.fill == color && shape.rect.width() == 56. => {
+            egui::Shape::Rect(shape) if shape.fill == color && shape.rect.width() == 55. => {
                 found.push(shape.rect);
             }
             _ => {}
