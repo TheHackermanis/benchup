@@ -37,9 +37,10 @@ grep -E '^test result|FAILED|panicked at|^error' -A3 /tmp/benchup-test.log
 
 ## UI test pitfalls
 
-- **Missing UI text** often means an earlier click missed. Check that the target
-  was inside the visible area; the sidebar can outgrow the test window, in which
-  case increase `h.size.y`.
+- **Missing UI text** often means an earlier click missed. The failure lists the
+  texts that were visible instead.
+- **Hidden UI text** means the label was painted outside its visible area, where a
+  click would miss. The sidebar can outgrow the test window; increase `h.size.y`.
 - **Repeated labels:** `text_position` returns the first match and
   `menu_text_position` the topmost one. Use the latter for popups and menus.
 - **Popups** may need an extra `h.frame(...)` after the click that opens them.
@@ -47,8 +48,9 @@ grep -E '^test result|FAILED|panicked at|^error' -A3 /tmp/benchup-test.log
   its own section layout, which differs from the app's defaults.
 - **Tool rail groups:** hover to open the flyout. Clicking applies the remembered
   tool, which edits the model when solids are selected.
-- **Modifier keys:** call `h.ctx.set_os(...)` in tests that depend on Ctrl, Option,
-  or Command. Otherwise the result depends on the machine running the test.
+- **Modifier keys:** `Harness::new()` always simulates Windows, so shortcuts behave
+  the same on every machine. Call `h.ctx.set_os(...)` to test macOS. Tests that
+  create their own `egui::Context` must set the system themselves.
 - **Translations:** a test stops at its first mismatch, so compare all of its
   expected strings with `assets/i18n/` together.
 - **Saved preferences:** pass the struct itself to `eframe::set_value`. Converting

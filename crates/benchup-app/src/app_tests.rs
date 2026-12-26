@@ -706,6 +706,8 @@ mod arc_tool_tests;
 impl Harness {
     fn new() -> Self {
         let ctx = egui::Context::default();
+        // Shortcuts differ on macOS. Tests for its behavior opt in explicitly.
+        ctx.set_os(egui::os::OperatingSystem::Windows);
         apply(&ctx);
         // Keep UI interaction fixtures settled and all picker choices visible.
         ctx.style_mut_of(ctx.theme(), |style| {
@@ -3641,39 +3643,103 @@ fn dropdown_position(output: &egui::FullOutput) -> Pos2 {
         .expect("Missing vector dropdown indicator")
 }
 
-fn text_position(output: &egui::FullOutput, label: &str) -> Pos2 {
-    fn locate(shape: &egui::Shape, label: &str) -> Option<Pos2> {
+/// Every painted text in paint order, with its bounds and clip rectangle.
+fn painted_texts(output: &egui::FullOutput) -> Vec<(&str, Rect, Rect)> {
+    fn collect<'a>(shape: &'a egui::Shape, clip: Rect, found: &mut Vec<(&'a str, Rect, Rect)>) {
         match shape {
-            egui::Shape::Text(text) if text.galley.job.text == label => {
-                Some(text.pos + text.galley.size() * 0.5)
+            egui::Shape::Text(text) => found.push((
+                &text.galley.job.text,
+                // Right-aligned text extends to the left of its position.
+                text.galley.rect.translate(text.pos.to_vec2()),
+                clip,
+            )),
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    collect(shape, clip, found);
+                }
             }
-            egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| locate(shape, label)),
-            _ => None,
+            _ => {}
         }
     }
-    output
-        .shapes
-        .iter()
-        .find_map(|shape| locate(&shape.shape, label))
-        .unwrap_or_else(|| panic!("Missing UI text: {label}"))
+    let mut found = vec![];
+    for shape in &output.shapes {
+        collect(&shape.shape, shape.clip_rect, &mut found);
+    }
+    found
 }
 
-fn menu_text_position(output: &egui::FullOutput, label: &str) -> Pos2 {
-    fn locate(shape: &egui::Shape, label: &str) -> Option<Pos2> {
-        match shape {
-            egui::Shape::Text(text) if text.galley.job.text == label => {
-                Some(text.pos + text.galley.size() * 0.5)
-            }
-            egui::Shape::Vec(shapes) => shapes.iter().rev().find_map(|shape| locate(shape, label)),
-            _ => None,
-        }
+/// A clickable point on a label. Fails if the label is missing or scrolled out
+/// of view, where a click would silently reach something else.
+#[track_caller]
+fn visible_text_position(output: &egui::FullOutput, label: &str, topmost: bool) -> Pos2 {
+    let texts = painted_texts(output);
+    let mut matches = texts.iter().filter(|(text, ..)| *text == label);
+    let found = if topmost {
+        matches.next_back()
+    } else {
+        matches.next()
+    };
+    let Some(&(_, bounds, clip)) = found else {
+        let visible: BTreeSet<_> = texts
+            .iter()
+            .filter(|(text, bounds, clip)| {
+                !text.is_empty() && bounds.intersect(*clip).is_positive()
+            })
+            .map(|(text, ..)| *text)
+            .collect();
+        panic!("Missing UI text: {label:?}. Visible texts: {visible:?}");
+    };
+    if clip.contains(bounds.center()) {
+        return bounds.center();
     }
-    output
-        .shapes
-        .iter()
-        .rev()
-        .find_map(|shape| locate(&shape.shape, label))
-        .unwrap_or_else(|| panic!("Missing submenu text: {label}"))
+    let visible = bounds.intersect(clip);
+    assert!(
+        visible.is_positive(),
+        "UI text {label:?} at {bounds:?} is hidden outside {clip:?}; enlarge the test window or scroll to it"
+    );
+    visible.center()
+}
+
+/// The first painted match, usually in the main window.
+#[track_caller]
+fn text_position(output: &egui::FullOutput, label: &str) -> Pos2 {
+    visible_text_position(output, label, false)
+}
+
+/// The topmost match, for popups and menus painted over the main window.
+#[track_caller]
+fn menu_text_position(output: &egui::FullOutput, label: &str) -> Pos2 {
+    visible_text_position(output, label, true)
+}
+
+fn clipped_label_output(visible_height: f32) -> egui::FullOutput {
+    egui::Context::default().run_test_ui(egui::RawInput::default(), |ui| {
+        let clip = Rect::from_min_size(Pos2::ZERO, egui::vec2(200., visible_height));
+        ui.painter().with_clip_rect(clip).text(
+            egui::pos2(10., 50.),
+            egui::Align2::LEFT_TOP,
+            "Clipped label",
+            egui::FontId::default(),
+            Color32::WHITE,
+        );
+    })
+}
+
+#[test]
+fn text_position_stays_inside_the_visible_part_of_a_label() {
+    assert!(text_position(&clipped_label_output(53.), "Clipped label").y < 53.);
+}
+
+#[test]
+#[should_panic(expected = "is hidden outside")]
+fn text_position_rejects_a_hidden_label() {
+    text_position(&clipped_label_output(40.), "Clipped label");
+}
+
+#[test]
+#[should_panic(expected = "Visible texts: {\"Clipped label\"}")]
+fn text_position_lists_visible_texts_when_a_label_is_missing() {
+    text_position(&clipped_label_output(100.), "Other label");
 }
 
 fn assert_menu_icon(output: &egui::FullOutput, label: &str) {
@@ -5304,8 +5370,6 @@ fn move_copy_uses_option_on_mac_and_preserves_clipboard_shortcuts() {
 fn move_copy_arrays_preserve_nested_objects_colors_and_component_links() {
     for component in [false, true] {
         let mut h = Harness::new();
-        // Ctrl toggles copying everywhere except macOS, which uses Option.
-        h.ctx.set_os(egui::os::OperatingSystem::Windows);
         let face = modeling_rectangle(&mut h);
         h.app.doc.model.face_colors.insert(face, [12, 34, 56]);
         let inner = h
@@ -5377,8 +5441,6 @@ fn move_copy_arrays_preserve_nested_objects_colors_and_component_links() {
 #[test]
 fn move_copy_arrays_inside_component_stay_in_context_and_update_peers() {
     let mut h = Harness::new();
-    // Ctrl toggles copying everywhere except macOS, which uses Option.
-    h.ctx.set_os(egui::os::OperatingSystem::Windows);
     let edge = h.app.doc.model.add_edge(DVec3::ZERO, DVec3::Y).unwrap();
     let component = h
         .app
