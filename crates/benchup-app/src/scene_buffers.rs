@@ -187,6 +187,12 @@ fn for_each_batch(
 mod tests {
     use super::*;
 
+    /// Exactly three vertices of the current `Vertex` layout. Tied to the struct
+    /// size so a layout change (for example the agent `effect` field) cannot
+    /// silently drop a test below the three-vertex minimum asserted by
+    /// `for_each_batch`.
+    const THREE_VERTICES: u64 = 3 * std::mem::size_of::<Vertex>() as u64;
+
     #[test]
     fn buffer_growth_respects_power_of_two_and_other_device_limits() {
         let limit = 256 * 1024 * 1024;
@@ -216,7 +222,8 @@ mod tests {
         let vertices = vertices(6);
         let indices = [5, 0, 4];
         let mut count = 0;
-        for_each_batch(&vertices, &[], &indices, 168, |start, v, _, i| {
+        // 6 vertices plus 3 indices is 204 bytes, so this mesh must fit whole.
+        for_each_batch(&vertices, &[], &indices, 256, |start, v, _, i| {
             assert_eq!(start, 0);
             assert_eq!(v.as_ptr(), vertices.as_ptr());
             assert_eq!(i.as_ptr(), indices.as_ptr());
@@ -245,11 +252,11 @@ mod tests {
         let mut restored = [Vec::new(), Vec::new(), Vec::new()];
         let mut next = 0;
         let mut count = 0;
-        for_each_batch(&vertices, &[], &indices, 84, |start, v, _, i| {
+        for_each_batch(&vertices, &[], &indices, THREE_VERTICES, |start, v, _, i| {
             assert_eq!(start, next);
             assert_eq!(i.len() % 3, 0);
-            assert!(std::mem::size_of_val(v) <= 84);
-            assert!(std::mem::size_of_val(i) <= 84);
+            assert!(std::mem::size_of_val(v) as u64 <= THREE_VERTICES);
+            assert!(std::mem::size_of_val(i) as u64 <= THREE_VERTICES);
             next += i.len() as u32;
             count += 1;
             for (pass, range) in passes.iter().enumerate() {
@@ -277,11 +284,12 @@ mod tests {
         let vertices = vertices(3);
         let indices = [0, 1, 2].repeat(20);
         let mut sizes = Vec::new();
-        for_each_batch(&vertices, &[], &indices, 84, |_, v, _, i| {
+        for_each_batch(&vertices, &[], &indices, THREE_VERTICES, |_, v, _, i| {
             assert_eq!(v.len(), 3);
             sizes.push(i.len());
         });
-        assert_eq!(sizes, [21, 21, 18]);
+        // The index budget is the same byte limit: 96 bytes hold 24 u32 indices.
+        assert_eq!(sizes, [24, 24, 12]);
     }
 
     #[test]
@@ -298,7 +306,7 @@ mod tests {
             &vertices,
             &materials,
             &[5, 1, 2, 4, 3, 0],
-            84,
+            THREE_VERTICES,
             |_, vertices, materials, _| {
                 assert_eq!(vertices.len(), materials.len());
                 for (vertex, material) in vertices.iter().zip(materials) {

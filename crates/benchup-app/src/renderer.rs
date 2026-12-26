@@ -4606,6 +4606,8 @@ mod tests {
         let group = model
             .make_object(&std::collections::BTreeSet::from([edge]), false, "Group")
             .unwrap();
+        // Grouping pastes the edge back under a new id, so the original id is stale.
+        let edge = *model.edges.keys().next().unwrap();
         assert!(model.enter_object(group));
         let mut faces = FaceCache::default();
         faces.update(&model);
@@ -7161,9 +7163,11 @@ mod tests {
 
     #[test]
     fn indexed_strokes_preserve_coverage_with_compact_vertices() {
-        assert_eq!(std::mem::size_of::<Vertex>(), 28);
+        // `effect` (agent effects, 47ca9b6) brought the shared vertex to 32 bytes.
+        assert_eq!(std::mem::size_of::<Vertex>(), 32);
         assert_eq!(std::mem::offset_of!(Vertex, shadow_color), 20);
         assert_eq!(std::mem::offset_of!(Vertex, dash_phase), 24);
+        assert_eq!(std::mem::offset_of!(Vertex, effect), 28);
         assert_eq!(std::mem::offset_of!(Vertex, color), 12);
         assert_eq!(std::mem::offset_of!(Vertex, lateral), 16);
         let size = DVec2::new(1000., 800.);
