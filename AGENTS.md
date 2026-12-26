@@ -72,3 +72,6 @@ Always prioritize GPU rendering for anything displayed in the viewport. This is 
 # Running app tests
 
 - When running app tests, set `BENCHUP_DATA_DIR` to a temporary folder. Tests otherwise overwrite the developer's real BenchUp autosave and saved preferences.
+- Before running or fixing app tests, read `docs/testing.md`. Use `cargo test --profile dev-desktop -p benchup-app --lib` for native runs, run the whole suite, and list every failure.
+- Decide whether the app or the test is wrong before changing an expectation; check `git log -S` for a deliberate change.
+- Add new, reusable testing lessons to `docs/testing.md`.

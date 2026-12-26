@@ -329,6 +329,9 @@ cargo check --workspace --target wasm32-unknown-unknown --locked
 cargo test --workspace --locked
 ```
 
+For faster native app-test runs and advice on fixing failures, see
+[Running and fixing app tests](docs/testing.md).
+
 The vendored SketchUp reader, adapter, and browser shortcut handling can also be tested without compiling the application:
 
 ```sh
