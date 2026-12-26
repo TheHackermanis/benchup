@@ -8864,6 +8864,23 @@ fn shortcut_toggles_the_printer_volume_through_the_keyboard() {
     assert!(h.app.general_settings.volume.visible, "V shows the volume");
     press(&mut h);
     assert!(!h.app.general_settings.volume.visible, "V hides it again");
+
+    // Holding V to orbit is navigation, not a tap of the shortcut.
+    let start = h.app.viewport.center();
+    h.frame(
+        vec![egui::Event::PointerMoved(start)],
+        egui::Modifiers::NONE,
+    );
+    h.frame(vec![event(true)], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(12., 8.))],
+        egui::Modifiers::NONE,
+    );
+    h.frame(vec![event(false)], egui::Modifiers::NONE);
+    assert!(
+        !h.app.general_settings.volume.visible,
+        "orbiting with V must not toggle the volume"
+    );
 }
 
 /// The volume is a viewport reference, never document content. These tests pin the
