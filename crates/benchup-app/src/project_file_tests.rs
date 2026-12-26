@@ -230,7 +230,10 @@ fn portable_preview_is_a_png_and_preserves_the_project() {
     let thumbnail = directory.path().join("thumbnail.png");
     std::fs::write(&project, &bytes).unwrap();
     super::extract_preview(&project, &thumbnail).unwrap();
-    assert_eq!(image::open(&thumbnail).unwrap().to_rgba8(), image.to_rgba8());
+    assert_eq!(
+        image::open(&thumbnail).unwrap().to_rgba8(),
+        image.to_rgba8()
+    );
     assert_eq!(std::fs::read(&project).unwrap(), bytes);
     let payload = super::project_payload(&bytes).unwrap();
     assert!(payload.starts_with(&[0x1f, 0x8b]));
@@ -244,6 +247,8 @@ fn portable_preview_is_a_png_and_preserves_the_project() {
 #[test]
 fn ordinary_png_is_not_a_project() {
     let mut png = std::io::Cursor::new(Vec::new());
-    image::RgbaImage::new(2, 2).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    image::RgbaImage::new(2, 2)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
     assert!(super::decode(png.get_ref()).is_err());
 }

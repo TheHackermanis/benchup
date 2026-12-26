@@ -174,13 +174,22 @@ pub(super) fn render_workspace(name: &str) -> BenchUpApp {
         "joinery_preview" | "wood_joinery" => {
             app.doc.model = Model::default();
             let a = ui_solid_box(&mut app.doc.model, DVec3::ZERO, DVec3::new(0.3, 0.1, 0.04));
-            let b = ui_solid_box(&mut app.doc.model, DVec3::new(0.25, 0., 0.), DVec3::new(0.55, 0.1, 0.04));
+            let b = ui_solid_box(
+                &mut app.doc.model,
+                DVec3::new(0.25, 0., 0.),
+                DVec3::new(0.55, 0.1, 0.04),
+            );
             if case.key == "wood_joinery" {
-                app.doc.model.add_connection(benchup_core::connections::Connection {
-                    members: [a, b],
-                    entry_face: None,
-                    operation: benchup_core::connections::ConnectionOperation::Joinery(Default::default()),
-                }).unwrap();
+                app.doc
+                    .model
+                    .add_connection(benchup_core::connections::Connection {
+                        members: [a, b],
+                        entry_face: None,
+                        operation: benchup_core::connections::ConnectionOperation::Joinery(
+                            Default::default(),
+                        ),
+                    })
+                    .unwrap();
             } else {
                 app.selected = BTreeSet::from([a, b]);
                 app.open_joinery(&egui::Context::default());
@@ -944,7 +953,12 @@ fn appearance_is_visible_for_selection_and_icon_only_paint_menu_precedes_snappin
             _ => false,
         }
     }
-    assert!(!output.shapes.iter().any(|shape| has_color_label(&shape.shape)));
+    assert!(
+        !output
+            .shapes
+            .iter()
+            .any(|shape| has_color_label(&shape.shape))
+    );
     h.click(color);
     let output = h.frame(vec![], egui::Modifiers::NONE);
     text_position(&output, "Face");

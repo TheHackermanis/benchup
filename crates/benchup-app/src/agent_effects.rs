@@ -718,8 +718,13 @@ pub(super) fn install_projected(
     });
 }
 impl Projected {
-    pub(super) fn new(frame: &Frame, camera: &Camera, rect: Rect,
-        volume: Option<(DVec3, DVec3)>, projection: (glam::DMat4, [f32; 4])) -> Option<Self> {
+    pub(super) fn new(
+        frame: &Frame,
+        camera: &Camera,
+        rect: Rect,
+        volume: Option<(DVec3, DVec3)>,
+        projection: (glam::DMat4, [f32; 4]),
+    ) -> Option<Self> {
         (frame.animated() || volume.is_some()).then(|| Self {
             uniform: ProjectedUniform {
                 parameters: frame.parameters(camera, rect),

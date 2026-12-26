@@ -202,10 +202,19 @@ impl BenchUpApp {
                     ),
                     (tr!("shortcuts.zoom_to_pointer"), tr!("shortcuts.scroll")),
                     (tr!("shortcuts.toggle_sidebar"), tr!("shortcuts.tab")),
-                    (tr!("shortcuts.walk_through_model"), tr!("shortcuts.walk_button_click_a_floor_face")),
+                    (
+                        tr!("shortcuts.walk_through_model"),
+                        tr!("shortcuts.walk_button_click_a_floor_face"),
+                    ),
                     (tr!("shortcuts.move_while_walking"), "WASD / Arrow keys"),
-                    (tr!("shortcuts.look_while_walking"), tr!("shortcuts.move_mouse")),
-                    (tr!("shortcuts.crouch_jump_sit_or_stand"), "Shift / Space / Alt"),
+                    (
+                        tr!("shortcuts.look_while_walking"),
+                        tr!("shortcuts.move_mouse"),
+                    ),
+                    (
+                        tr!("shortcuts.crouch_jump_sit_or_stand"),
+                        "Shift / Space / Alt",
+                    ),
                     (tr!("shortcuts.exit_walk"), "Escape"),
                 ],
             ),
@@ -292,13 +301,21 @@ impl BenchUpApp {
             ),
         ];
         if self.general_settings.hold_v_to_orbit
-            && let Some(navigation) = sections.iter_mut().find(|section| section.id == "navigation")
+            && let Some(navigation) = sections
+                .iter_mut()
+                .find(|section| section.id == "navigation")
         {
             navigation.rows.splice(
                 2..2,
                 [
-                    (tr!("shortcuts.orbit_from_any_tool"), tr!("shortcuts.hold_v_move_pointer").to_owned()),
-                    (tr!("shortcuts.pan_from_any_tool"), tr!("shortcuts.hold_shift_v_move_pointer").to_owned()),
+                    (
+                        tr!("shortcuts.orbit_from_any_tool"),
+                        tr!("shortcuts.hold_v_move_pointer").to_owned(),
+                    ),
+                    (
+                        tr!("shortcuts.pan_from_any_tool"),
+                        tr!("shortcuts.hold_shift_v_move_pointer").to_owned(),
+                    ),
                 ],
             );
         }

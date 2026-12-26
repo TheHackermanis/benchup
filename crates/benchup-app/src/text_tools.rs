@@ -1,6 +1,6 @@
 //! Attached leader text: pick geometry, place the label, then enter its contents.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 use benchup_core::{DimensionAnchor, TextAnnotation};
 
 pub(super) struct TextEditor {
@@ -75,11 +75,19 @@ impl BenchUpApp {
             }
             // Leader text starts on geometry, not on the drawing plane.
             if let Some(snap) = self.snap {
-                if !(self.snap_to_measurements && matches!(snap.kind, Inference::GuidePoint | Inference::OnGuide))
-                    && !self.picking_cache.contains_geometry_point(&self.doc.model,
-                    &self.face_cache, &self.entity_cache, &self.doc.camera,
-                    dv(self.viewport.size()), snap.point)
-                { self.snap = None; }
+                if !(self.snap_to_measurements
+                    && matches!(snap.kind, Inference::GuidePoint | Inference::OnGuide))
+                    && !self.picking_cache.contains_geometry_point(
+                        &self.doc.model,
+                        &self.face_cache,
+                        &self.entity_cache,
+                        &self.doc.camera,
+                        dv(self.viewport.size()),
+                        snap.point,
+                    )
+                {
+                    self.snap = None;
+                }
             }
             self.apply_grid_snap();
         }

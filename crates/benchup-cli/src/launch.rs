@@ -25,10 +25,18 @@ const BUNDLE_ID: &str = "io.github.BenchUp3D.BenchUp";
 /// argument the app opens.
 fn project_path(path: &str) -> Result<PathBuf, String> {
     let path = Path::new(path);
-    if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bup")) {
-        return Err(format!("{} is not a .bup project; BenchUp only opens .bup files", path.display()));
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("bup"))
+    {
+        return Err(format!(
+            "{} is not a .bup project; BenchUp only opens .bup files",
+            path.display()
+        ));
     }
-    let absolute = path.canonicalize().map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+    let absolute = path
+        .canonicalize()
+        .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
     if !absolute.is_file() {
         return Err(format!("{} is not a file", path.display()));
     }
@@ -42,7 +50,10 @@ fn plain_path(path: PathBuf) -> PathBuf {
     let text = path.to_string_lossy().into_owned();
     if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
         PathBuf::from(format!(r"\\{share}"))
-    } else if let Some(local) = text.strip_prefix(r"\\?\").filter(|rest| rest.as_bytes().get(1) == Some(&b':')) {
+    } else if let Some(local) = text
+        .strip_prefix(r"\\?\")
+        .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
+    {
         PathBuf::from(local)
     } else {
         path
@@ -141,7 +152,13 @@ mod tests {
     #[test]
     fn a_running_app_gets_the_file_and_a_starting_one_gets_it_as_an_argument() {
         let path = Path::new("/tmp/a b&c.bup");
-        assert_eq!(open_arguments(path, true), ["-b", BUNDLE_ID, "/tmp/a b&c.bup"]);
-        assert_eq!(open_arguments(path, false), ["-b", BUNDLE_ID, "--args", "/tmp/a b&c.bup"]);
+        assert_eq!(
+            open_arguments(path, true),
+            ["-b", BUNDLE_ID, "/tmp/a b&c.bup"]
+        );
+        assert_eq!(
+            open_arguments(path, false),
+            ["-b", BUNDLE_ID, "--args", "/tmp/a b&c.bup"]
+        );
     }
 }

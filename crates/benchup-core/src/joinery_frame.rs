@@ -50,9 +50,9 @@ impl Model {
             .iter()
             .any(|id| !self.edges.contains_key(id) && !self.faces.contains_key(id))
         {
-            return Err(
-                tr!("core.joinery_frame.each_part_must_contain_only_board_geometry_select"),
-            );
+            return Err(tr!(
+                "core.joinery_frame.each_part_must_contain_only_board_geometry_select"
+            ));
         }
         let normals: Vec<_> = object
             .entities
@@ -91,7 +91,9 @@ impl Model {
                 return Ok(JoineryFrame { basis });
             }
         }
-        let x = *normals.first().ok_or(tr!("core.joinery_frame.the_board_has_no_geometry"))?;
+        let x = *normals
+            .first()
+            .ok_or(tr!("core.joinery_frame.the_board_has_no_geometry"))?;
         let y = normals
             .iter()
             .find(|normal| normal.dot(x).abs() < 1e-9)

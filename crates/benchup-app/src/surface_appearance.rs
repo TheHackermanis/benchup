@@ -337,7 +337,11 @@ impl FaceMaterial {
         if normal[dominant] < 0. {
             normal = -normal;
         }
-        let axis = if normal.x.abs() < 0.9 { DVec3::X } else { DVec3::Y };
+        let axis = if normal.x.abs() < 0.9 {
+            DVec3::X
+        } else {
+            DVec3::Y
+        };
         let along = (axis - normal * axis.dot(normal)).normalize();
         let across = normal.cross(along);
         Self {
@@ -432,11 +436,25 @@ mod tests {
             let u = normal.any_orthonormal_vector();
             let v = normal.cross(u);
             let origin = DVec3::new(0.3, -0.2, 1.);
-            let first = FaceMaterial::wood_glue(Plane { origin, u, v, normal }, InstanceTransform::default());
+            let first = FaceMaterial::wood_glue(
+                Plane {
+                    origin,
+                    u,
+                    v,
+                    normal,
+                },
+                InstanceTransform::default(),
+            );
             for (u, v, normal) in [(v, -u, normal), (-u, v, -normal)] {
-                let second = FaceMaterial::wood_glue(Plane {
-                    origin: origin + u * 0.5, u, v, normal,
-                }, InstanceTransform::default());
+                let second = FaceMaterial::wood_glue(
+                    Plane {
+                        origin: origin + u * 0.5,
+                        u,
+                        v,
+                        normal,
+                    },
+                    InstanceTransform::default(),
+                );
                 for offset in [u * 0.12, v * 0.08] {
                     let delta = |material: FaceMaterial| {
                         Vec3::from_array(material.coordinates(origin + offset))
@@ -451,7 +469,12 @@ mod tests {
     #[test]
     fn glue_coordinates_follow_rotated_mirrored_and_scaled_parts() {
         use benchup_core::{InstanceTransform, faces::Plane};
-        let plane = Plane { origin: DVec3::new(0.2, 0.4, 0.), u: DVec3::X, v: DVec3::Y, normal: DVec3::Z };
+        let plane = Plane {
+            origin: DVec3::new(0.2, 0.4, 0.),
+            u: DVec3::X,
+            v: DVec3::Y,
+            normal: DVec3::Z,
+        };
         let original = FaceMaterial::wood_glue(plane, InstanceTransform::default());
         for axes in [DVec3::ONE, DVec3::new(-2., 0.5, 3.)] {
             let frame = InstanceTransform {
@@ -462,12 +485,15 @@ mod tests {
             };
             let linear = frame.linear();
             let world = |p| linear * p + frame.translation;
-            let moved = FaceMaterial::wood_glue(Plane {
-                origin: world(plane.origin),
-                u: (linear * plane.u).normalize(),
-                v: (linear * plane.v).normalize(),
-                normal: (linear.inverse().transpose() * plane.normal).normalize(),
-            }, frame);
+            let moved = FaceMaterial::wood_glue(
+                Plane {
+                    origin: world(plane.origin),
+                    u: (linear * plane.u).normalize(),
+                    v: (linear * plane.v).normalize(),
+                    normal: (linear.inverse().transpose() * plane.normal).normalize(),
+                },
+                frame,
+            );
             let point = DVec3::new(0.47, 0.61, 0.);
             let error = Vec3::from_array(moved.coordinates(world(point)))
                 - Vec3::from_array(original.coordinates(point));

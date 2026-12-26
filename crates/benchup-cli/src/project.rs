@@ -11,8 +11,7 @@ use std::path::{Path, PathBuf};
 /// message; the app shows it in the user's language, as it does its own labels.
 pub const HISTORY_LABEL: &str = "Agent edit";
 
-pub const CHANGED_ON_DISK: &str =
-    "The project file changed on disk since it was opened (was it saved in BenchUp?). Run the command again.";
+pub const CHANGED_ON_DISK: &str = "The project file changed on disk since it was opened (was it saved in BenchUp?). Run the command again.";
 
 /// Content fingerprint, to refuse overwriting a file somebody else changed.
 fn stamp(bytes: &[u8]) -> u64 {
@@ -35,26 +34,40 @@ pub struct Project {
 impl Project {
     pub fn open(path: impl Into<PathBuf>, allow_shared: bool) -> Result<Self, String> {
         let path = path.into();
-        let bytes = std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let bytes =
+            std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         let doc = load(&path, &bytes, allow_shared)?;
         let env = ToolEnv {
             catalog: doc.model.stock_materials.clone(),
             selection: doc.selection.clone(),
             ..ToolEnv::default()
         };
-        Ok(Self { path, allow_shared, doc, env, stamp: stamp(&bytes), counter: 0, saved: bytes })
+        Ok(Self {
+            path,
+            allow_shared,
+            doc,
+            env,
+            stamp: stamp(&bytes),
+            counter: 0,
+            saved: bytes,
+        })
     }
 
     /// Reads the file again if it changed on disk since it was last read or
     /// written (saved in BenchUp while an MCP session has it open). The open
     /// group stays open when it still exists.
     pub fn refresh(&mut self) -> Result<(), String> {
-        let bytes = std::fs::read(&self.path).map_err(|e| format!("cannot read {}: {e}", self.path.display()))?;
+        let bytes = std::fs::read(&self.path)
+            .map_err(|e| format!("cannot read {}: {e}", self.path.display()))?;
         if stamp(&bytes) == self.stamp {
             return Ok(());
         }
         let mut doc = load(&self.path, &bytes, self.allow_shared)?;
-        doc.model.edit_context = self.doc.model.edit_context.filter(|id| doc.model.objects.contains_key(id));
+        doc.model.edit_context = self
+            .doc
+            .model
+            .edit_context
+            .filter(|id| doc.model.objects.contains_key(id));
         self.env.catalog = doc.model.stock_materials.clone();
         self.env.selection = doc.selection.clone();
         self.doc = doc;
@@ -66,12 +79,17 @@ impl Project {
     /// Writes a new, empty project. Refuses to replace an existing file unless `force`.
     pub fn create(path: &Path, name: Option<&str>, force: bool) -> Result<Document, String> {
         if path.exists() && !force {
-            return Err(format!("{} already exists (pass --force to replace it)", path.display()));
+            return Err(format!(
+                "{} already exists (pass --force to replace it)",
+                path.display()
+            ));
         }
         let mut doc = Document::default();
         doc.name = match name {
             Some(name) => name.to_owned(),
-            None => path.file_stem().map_or(doc.name.clone(), |s| s.to_string_lossy().into_owned()),
+            None => path
+                .file_stem()
+                .map_or(doc.name.clone(), |s| s.to_string_lossy().into_owned()),
         };
         files::save_atomic(path, &files::encode_document(&doc)?)?;
         Ok(doc)
@@ -100,7 +118,10 @@ impl Project {
     pub fn run(&mut self, calls: &[(String, Value)], save: bool) -> Result<Applied, String> {
         // Only changing tools touch more of the model than the open group, so
         // reading calls skip the copy needed to roll back.
-        let model_before = calls.iter().any(|(name, _)| is_mutating(name)).then(|| self.doc.model.clone());
+        let model_before = calls
+            .iter()
+            .any(|(name, _)| is_mutating(name))
+            .then(|| self.doc.model.clone());
         let context_before = self.doc.model.edit_context;
         let selection_before = self.env.selection.clone();
         self.env.before = None;
@@ -111,7 +132,11 @@ impl Project {
         let mut mutated = false;
         for (index, (name, arguments)) in calls.iter().enumerate() {
             self.counter += 1;
-            let arguments = if batch { resolve(arguments, &results) } else { Ok(arguments.clone()) };
+            let arguments = if batch {
+                resolve(arguments, &results)
+            } else {
+                Ok(arguments.clone())
+            };
             let arguments = match arguments {
                 Ok(arguments) => arguments,
                 Err(error) => {
@@ -128,12 +153,17 @@ impl Project {
             let outcome = execute(&mut self.doc.model, &call, &mut self.env);
             if !outcome.ok {
                 self.restore(model_before, context_before, selection_before);
-                return Ok(Applied::Failed { index, result: outcome.result, earlier: results });
+                return Ok(Applied::Failed {
+                    index,
+                    result: outcome.result,
+                    earlier: results,
+                });
             }
             mutated |= outcome.mutated;
             let mut result = outcome.result;
             if name == "get_scene" {
-                result["project"] = json!({"name": self.doc.name, "file": self.path.display().to_string()});
+                result["project"] =
+                    json!({"name": self.doc.name, "file": self.path.display().to_string()});
             }
             results.push(result);
         }
@@ -142,7 +172,9 @@ impl Project {
             return Ok(Applied::Ok(results));
         }
         if let Some(before) = model_before.filter(|_| mutated) {
-            self.doc.history.record(HISTORY_LABEL, before, &self.doc.model);
+            self.doc
+                .history
+                .record(HISTORY_LABEL, before, &self.doc.model);
         }
         let selection_changed = self.env.selection != selection_before;
         self.doc.selection = self.env.selection.clone();
@@ -160,7 +192,12 @@ impl Project {
     }
 
     /// Undoes the calls of a failed or dry run.
-    fn restore(&mut self, model: Option<Model>, context: Option<u64>, selection: std::collections::BTreeSet<u64>) {
+    fn restore(
+        &mut self,
+        model: Option<Model>,
+        context: Option<u64>,
+        selection: std::collections::BTreeSet<u64>,
+    ) {
         if let Some(model) = model {
             self.doc.model = model;
         }
@@ -185,16 +222,25 @@ fn load(path: &Path, bytes: &[u8], allow_shared: bool) -> Result<Document, Strin
 impl Project {
     /// Undo (`redo == false`) or redo the last history entry and save.
     pub fn step_history(&mut self, redo: bool) -> Result<Value, String> {
-        let label = if redo { self.doc.history.redo_label() } else { self.doc.history.undo_label() }
-            .map(str::to_owned);
-        let changed =
-            if redo { self.doc.history.redo(&mut self.doc.model) } else { self.doc.history.undo(&mut self.doc.model) };
+        let label = if redo {
+            self.doc.history.redo_label()
+        } else {
+            self.doc.history.undo_label()
+        }
+        .map(str::to_owned);
+        let changed = if redo {
+            self.doc.history.redo(&mut self.doc.model)
+        } else {
+            self.doc.history.undo(&mut self.doc.model)
+        };
         if !changed {
             let what = if redo { "redo" } else { "undo" };
             return Ok(json!({"ok": false, "error": format!("nothing to {what}")}));
         }
         // Undo may remove entities the saved selection still points at.
-        self.doc.selection.retain(|id| self.doc.model.contains_entity(id));
+        self.doc
+            .selection
+            .retain(|id| self.doc.model.contains_entity(id));
         self.env.selection = self.doc.selection.clone();
         self.save()?;
         let key = if redo { "redone" } else { "undone" };
@@ -265,14 +311,26 @@ mod tests {
         Project::create(&path, Some("P"), false).unwrap();
         let mut project = Project::open(&path, false).unwrap();
         // BenchUp saves the project while this session has it open.
-        let other = Document { name: "Saved elsewhere".into(), ..Document::default() };
+        let other = Document {
+            name: "Saved elsewhere".into(),
+            ..Document::default()
+        };
         files::save_atomic(&path, &files::encode_document(&other).unwrap()).unwrap();
 
         let board = json!({"name": "B", "origin_mm": [0, 0, 0], "size_mm": [10, 10, 10]});
-        let error = project.apply(&[("create_board".into(), board)]).err().unwrap();
+        let error = project
+            .apply(&[("create_board".into(), board)])
+            .err()
+            .unwrap();
         assert_eq!(error, CHANGED_ON_DISK);
-        assert_eq!(files::decode(&std::fs::read(&path).unwrap()).unwrap().name, "Saved elsewhere");
-        assert!(project.doc.model.root_entities().is_empty(), "the in-memory change is rolled back");
+        assert_eq!(
+            files::decode(&std::fs::read(&path).unwrap()).unwrap().name,
+            "Saved elsewhere"
+        );
+        assert!(
+            project.doc.model.root_entities().is_empty(),
+            "the in-memory change is rolled back"
+        );
     }
 
     #[test]
@@ -282,7 +340,10 @@ mod tests {
         let path = dir.path().join("p.bup");
         Project::create(&path, Some("P"), false).unwrap();
         let mut project = Project::open(&path, false).unwrap();
-        let other = Document { name: "Saved elsewhere".into(), ..Document::default() };
+        let other = Document {
+            name: "Saved elsewhere".into(),
+            ..Document::default()
+        };
         files::save_atomic(&path, &files::encode_document(&other).unwrap()).unwrap();
 
         let board = json!({"name": "B", "origin_mm": [0, 0, 0], "size_mm": [10, 10, 10]});
@@ -302,7 +363,10 @@ mod tests {
         Project::create(&path, Some("P"), false).unwrap();
         let mut project = Project::open(&path, false).unwrap();
         let board = json!({"name": "$1", "origin_mm": [0, 0, 0], "size_mm": [10, 10, 10]});
-        assert!(matches!(project.apply(&[("create_board".into(), board)]).unwrap(), Applied::Ok(_)));
+        assert!(matches!(
+            project.apply(&[("create_board".into(), board)]).unwrap(),
+            Applied::Ok(_)
+        ));
         let doc = files::decode(&std::fs::read(&path).unwrap()).unwrap();
         assert!(doc.model.objects.values().any(|o| o.name == "$1"));
         assert_eq!(doc.history.labels().collect::<Vec<_>>(), [HISTORY_LABEL]);

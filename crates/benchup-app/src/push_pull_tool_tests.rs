@@ -159,14 +159,25 @@ fn ctrl_inward_push_trims_the_preview_and_commits_without_overlapping_faces() {
     let preview = edit.preview.as_ref().unwrap();
     assert_eq!(preview.faces.len(), 6);
     assert!(!preview.faces.contains_key(&cap));
-    assert!((preview.solid_volume(*preview.faces.keys().next().unwrap()).unwrap() - 24.).abs() < 1e-4);
+    assert!(
+        (preview
+            .solid_volume(*preview.faces.keys().next().unwrap())
+            .unwrap()
+            - 24.)
+            .abs()
+            < 1e-4
+    );
     h.frame(vec![], egui::Modifiers::NONE);
     modeling_number(&mut h, "-0.5m");
     assert!(h.app.modeling.is_none());
     assert_eq!(h.app.doc.model.faces.len(), 6);
     assert_eq!(h.app.selected.len(), 1);
     let selected = *h.app.selected.first().unwrap();
-    assert!(h.app.doc.model.face_contains(&h.app.doc.model.faces[&selected], DVec3::new(2., 2., 1.5), false));
+    assert!(h.app.doc.model.face_contains(
+        &h.app.doc.model.faces[&selected],
+        DVec3::new(2., 2., 1.5),
+        false
+    ));
     assert!((h.app.doc.model.solid_volume(selected).unwrap() - 24.).abs() < 1e-6);
     let after = h.app.doc.model.clone();
     h.app.undo(&h.ctx, false);
@@ -289,7 +300,11 @@ fn pull_readout_includes_existing_depth_and_signed_difference() {
     for (difference, total) in [(1., 3.), (-0.5, 1.5), (0., 2.)] {
         assert_eq!(
             h.app.push_pull_readout(edit, difference),
-            format!("{} · Total: {}", units.format_length(difference), units.format_length(total)),
+            format!(
+                "{} · Total: {}",
+                units.format_length(difference),
+                units.format_length(total)
+            ),
         );
     }
     // A fresh face has no prior depth: the total would repeat the distance.
@@ -304,9 +319,17 @@ fn pull_snapping_excludes_its_boundary_even_through_connected_geometry() {
     let mut h = Harness::new();
     let face = modeling_rectangle(&mut h);
     // A connected edge must not reintroduce the face's corner as an endpoint.
-    h.app.doc.model.add_edge(DVec3::new(4., 4., 0.), DVec3::new(4., 4., 2.)).unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(DVec3::new(4., 4., 0.), DVec3::new(4., 4., 2.))
+        .unwrap();
     let reference = DVec3::new(1., 1., 3.);
-    h.app.doc.model.add_edge(reference, reference + DVec3::X).unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(reference, reference + DVec3::X)
+        .unwrap();
     h.app.doc.snap_to_axes = false;
     h.app.set_tool(Tool::PushPull);
     h.app.begin_modeling(h.at(DVec3::new(1.3, 1.7, 0.)), &h.ctx);
@@ -315,9 +338,18 @@ fn pull_snapping_excludes_its_boundary_even_through_connected_geometry() {
         let cursor = h.at(point);
         h.app.update_modeling(cursor);
         let edit = h.app.modeling.as_ref().unwrap();
-        assert!(edit.snap.is_none(), "self snap at {point:?}: {:?}", edit.snap);
-        let ray = h.app.doc.camera.ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
-        let expected = (ray.axis(edit.anchor, edit.direction).unwrap() - edit.anchor).dot(edit.direction);
+        assert!(
+            edit.snap.is_none(),
+            "self snap at {point:?}: {:?}",
+            edit.snap
+        );
+        let ray = h
+            .app
+            .doc
+            .camera
+            .ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
+        let expected =
+            (ray.axis(edit.anchor, edit.direction).unwrap() - edit.anchor).dot(edit.direction);
         assert!((edit.value - expected).abs() < 1e-5);
     }
     h.app.update_modeling(h.at(reference));
@@ -360,13 +392,21 @@ fn invalid_pull_reference_falls_back_to_free_drag_without_a_warning() {
 fn flat_face_starts_with_zero_pull_depth() {
     let mut h = Harness::new();
     let face = modeling_rectangle(&mut h);
-    let plane = benchup_core::faces::plane(&h.app.doc.model, &h.app.doc.model.faces[&face].vertices).unwrap();
-    assert!(BenchUpApp::push_pull_depth(&h.app.doc.model, face, plane.origin, plane.normal).abs() < 1e-7);
+    let plane =
+        benchup_core::faces::plane(&h.app.doc.model, &h.app.doc.model.faces[&face].vertices)
+            .unwrap();
+    assert!(
+        BenchUpApp::push_pull_depth(&h.app.doc.model, face, plane.origin, plane.normal).abs()
+            < 1e-7
+    );
 }
 
 #[test]
 fn visible_only_pull_uses_the_current_cap_to_block_edges_behind_it() {
-    for projection in [benchup_core::Projection::Perspective, benchup_core::Projection::Parallel] {
+    for projection in [
+        benchup_core::Projection::Perspective,
+        benchup_core::Projection::Parallel,
+    ] {
         for distance in [-1., 1.] {
             for only_visible in [false, true] {
                 for keep_starting_face in [false, true] {
@@ -375,7 +415,11 @@ fn visible_only_pull_uses_the_current_cap_to_block_edges_behind_it() {
                     // Cover a fresh extrusion and stretching an existing solid.
                     let base_depth = if keep_starting_face { 0. } else { 2. };
                     if base_depth > 0. {
-                        h.app.doc.model.push_pull_along(face, DVec3::Z * base_depth).unwrap();
+                        h.app
+                            .doc
+                            .model
+                            .push_pull_along(face, DVec3::Z * base_depth)
+                            .unwrap();
                     }
                     h.app.doc.camera.projection = projection;
                     h.app.doc.snap_to_axes = false;
@@ -384,13 +428,19 @@ fn visible_only_pull_uses_the_current_cap_to_block_edges_behind_it() {
                     h.app.set_tool(Tool::PushPull);
                     let anchor = DVec3::new(2., 2., base_depth);
                     let cursor = h.at(anchor + DVec3::Z * distance);
-                    let ray = h.app.doc.camera.ray(
-                        dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()),
-                    );
+                    let ray = h
+                        .app
+                        .doc
+                        .camera
+                        .ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
                     // This edge lies under the cursor, behind the moving cap.
                     // On a pull it is in front of the unchanged starting face.
                     let reference = ray.plane_z(base_depth + distance - 0.5).unwrap();
-                    h.app.doc.model.add_edge(reference, reference + DVec3::X * 0.3).unwrap();
+                    h.app
+                        .doc
+                        .model
+                        .add_edge(reference, reference + DVec3::X * 0.3)
+                        .unwrap();
                     h.app.begin_modeling(h.at(anchor), &h.ctx);
                     assert!(h.app.modeling.is_some());
                     h.app.lock = keep_starting_face.then_some(Axis::Z);
@@ -400,7 +450,11 @@ fn visible_only_pull_uses_the_current_cap_to_block_edges_behind_it() {
                         h.app.update_modeling(cursor);
                         let edit = h.app.modeling.as_ref().unwrap();
                         if only_visible {
-                            assert!(edit.snap.is_none(), "{projection:?}, {distance}, {:?}", edit.snap);
+                            assert!(
+                                edit.snap.is_none(),
+                                "{projection:?}, {distance}, {:?}",
+                                edit.snap
+                            );
                             assert!((edit.value - distance).abs() < 1e-5);
                         } else {
                             let snap = edit.snap.unwrap();
@@ -417,8 +471,12 @@ fn visible_only_pull_uses_the_current_cap_to_block_edges_behind_it() {
 }
 
 fn hover_reference_face(model: &mut Model, center: DVec3) -> u64 {
-    let ring = [center + DVec3::new(-0.1, -0.1, 0.), center + DVec3::new(0.1, -0.1, 0.),
-        center + DVec3::new(0.1, 0.1, 0.), center + DVec3::new(-0.1, 0.1, 0.)];
+    let ring = [
+        center + DVec3::new(-0.1, -0.1, 0.),
+        center + DVec3::new(0.1, -0.1, 0.),
+        center + DVec3::new(0.1, 0.1, 0.),
+        center + DVec3::new(-0.1, 0.1, 0.),
+    ];
     for i in 0..4 {
         model.add_edge(ring[i], ring[(i + 1) % 4]).unwrap();
     }
@@ -427,7 +485,10 @@ fn hover_reference_face(model: &mut Model, center: DVec3) -> u64 {
 
 #[test]
 fn pull_hover_uses_the_current_preview_and_keeps_foreground_faces_hoverable() {
-    for projection in [benchup_core::Projection::Perspective, benchup_core::Projection::Parallel] {
+    for projection in [
+        benchup_core::Projection::Perspective,
+        benchup_core::Projection::Parallel,
+    ] {
         for keep_starting_face in [false, true] {
             for only_visible in [false, true] {
                 for foreground in [false, true] {
@@ -435,7 +496,11 @@ fn pull_hover_uses_the_current_preview_and_keeps_foreground_faces_hoverable() {
                     let face = modeling_rectangle(&mut h);
                     let base_depth = if keep_starting_face { 0. } else { 2. };
                     let face = if base_depth > 0. {
-                        h.app.doc.model.push_pull_along(face, DVec3::Z * base_depth).unwrap()
+                        h.app
+                            .doc
+                            .model
+                            .push_pull_along(face, DVec3::Z * base_depth)
+                            .unwrap()
                     } else {
                         face
                     };
@@ -448,11 +513,21 @@ fn pull_hover_uses_the_current_preview_and_keeps_foreground_faces_hoverable() {
                     let anchor = DVec3::new(2., 2., base_depth);
                     let cap_point = anchor + DVec3::Z;
                     let cursor = h.at(cap_point);
-                    let ray = h.app.doc.camera.ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
-                    let reference = hover_reference_face(&mut h.app.doc.model,
-                        ray.plane_z(base_depth + if foreground { 1.5 } else { 0.5 }).unwrap());
+                    let ray = h
+                        .app
+                        .doc
+                        .camera
+                        .ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
+                    let reference = hover_reference_face(
+                        &mut h.app.doc.model,
+                        ray.plane_z(base_depth + if foreground { 1.5 } else { 0.5 })
+                            .unwrap(),
+                    );
                     // Both reference faces win the old source-model hover query.
-                    assert_eq!(h.app.doc.model.nearest_editable_face(ray).unwrap().0, reference);
+                    assert_eq!(
+                        h.app.doc.model.nearest_editable_face(ray).unwrap().0,
+                        reference
+                    );
                     let before = h.app.doc.model.clone();
                     h.app.begin_modeling(h.at(anchor), &h.ctx);
                     assert_eq!(h.app.modeling.as_ref().unwrap().face, Some(face));
@@ -469,13 +544,20 @@ fn pull_hover_uses_the_current_preview_and_keeps_foreground_faces_hoverable() {
                             assert_eq!(hovered, reference);
                         } else {
                             assert_ne!(hovered, reference);
-                            assert!(preview.face_contains(&preview.faces[&hovered], cap_point, true));
+                            assert!(preview.face_contains(
+                                &preview.faces[&hovered],
+                                cap_point,
+                                true
+                            ));
                         }
                         assert_eq!(h.app.doc.model, before);
                         assert_eq!(h.app.face_cache.revision(), source_revision);
                         let revision = h.app.render_face_cache.revision();
                         if let Some(previous) = preview_revision {
-                            assert_eq!(revision, previous, "unchanged hover reuses preview geometry");
+                            assert_eq!(
+                                revision, previous,
+                                "unchanged hover reuses preview geometry"
+                            );
                         }
                         preview_revision = Some(revision);
                     }
@@ -487,13 +569,24 @@ fn pull_hover_uses_the_current_preview_and_keeps_foreground_faces_hoverable() {
 
 #[test]
 fn pull_hover_respects_preview_holes_walls_empty_space_and_zero_depth() {
-    for projection in [benchup_core::Projection::Perspective, benchup_core::Projection::Parallel] {
+    for projection in [
+        benchup_core::Projection::Perspective,
+        benchup_core::Projection::Parallel,
+    ] {
         let mut h = Harness::new();
         let face = modeling_rectangle(&mut h);
-        let ring = [DVec3::new(1., 1., 0.), DVec3::new(3., 1., 0.),
-            DVec3::new(3., 3., 0.), DVec3::new(1., 3., 0.)];
+        let ring = [
+            DVec3::new(1., 1., 0.),
+            DVec3::new(3., 1., 0.),
+            DVec3::new(3., 3., 0.),
+            DVec3::new(1., 3., 0.),
+        ];
         for i in 0..4 {
-            h.app.doc.model.add_edge(ring[i], ring[(i + 1) % 4]).unwrap();
+            h.app
+                .doc
+                .model
+                .add_edge(ring[i], ring[(i + 1) % 4])
+                .unwrap();
         }
         h.app.doc.model.faces.retain(|id, _| *id == face);
         assert_eq!(h.app.doc.model.faces[&face].holes.len(), 1);
@@ -502,7 +595,10 @@ fn pull_hover_respects_preview_holes_walls_empty_space_and_zero_depth() {
         h.app.doc.snap_to_axes = false;
         h.app.set_tool(Tool::PushPull);
         let hole_cursor = h.at(DVec3::new(2., 2., 1.));
-        let ray = h.app.doc.camera.ray(dv(hole_cursor - h.app.viewport.min), dv(h.app.viewport.size()));
+        let ray = h.app.doc.camera.ray(
+            dv(hole_cursor - h.app.viewport.min),
+            dv(h.app.viewport.size()),
+        );
         let reference = hover_reference_face(&mut h.app.doc.model, ray.plane_z(0.5).unwrap());
         let anchor = DVec3::new(0.5, 0.5, 0.);
         h.app.begin_modeling(h.at(anchor), &h.ctx);
@@ -513,7 +609,11 @@ fn pull_hover_respects_preview_holes_walls_empty_space_and_zero_depth() {
         assert_ne!(cap, face);
         assert_ne!(cap, reference);
         h.app.update_pointer(hole_cursor);
-        assert_eq!(h.app.hover, Some(reference), "the hole leaves the background directly visible");
+        assert_eq!(
+            h.app.hover,
+            Some(reference),
+            "the hole leaves the background directly visible"
+        );
 
         let wall_point = DVec3::new(2., 0., 0.5);
         h.app.update_pointer(h.at(wall_point));
@@ -529,7 +629,11 @@ fn pull_hover_respects_preview_holes_walls_empty_space_and_zero_depth() {
         h.app.length_input.clear();
         h.app.update_pointer(h.at(anchor));
         assert!(h.app.modeling.as_ref().unwrap().preview.is_none());
-        assert_eq!(h.app.hover, Some(face), "zero depth must restore the source geometry");
+        assert_eq!(
+            h.app.hover,
+            Some(face),
+            "zero depth must restore the source geometry"
+        );
     }
 }
 
@@ -538,9 +642,12 @@ fn pull_hover_supports_selected_groups_and_does_not_pick_through_other_groups() 
     for occluded in [false, true] {
         let mut h = Harness::new();
         modeling_rectangle(&mut h);
-        let group = h.app.doc.model.make_object(
-            &h.app.doc.model.selectable_entities(), false, "Panel",
-        ).unwrap();
+        let group = h
+            .app
+            .doc
+            .model
+            .make_object(&h.app.doc.model.selectable_entities(), false, "Panel")
+            .unwrap();
         h.app.selected = BTreeSet::from([group]);
         h.app.doc.snap_to_geometry = false;
         h.app.doc.snap_to_axes = false;
@@ -549,9 +656,17 @@ fn pull_hover_supports_selected_groups_and_does_not_pick_through_other_groups() 
         let cap_point = anchor + DVec3::Z;
         let cursor = h.at(cap_point);
         if occluded {
-            let ray = h.app.doc.camera.ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
+            let ray = h
+                .app
+                .doc
+                .camera
+                .ray(dv(cursor - h.app.viewport.min), dv(h.app.viewport.size()));
             let reference = hover_reference_face(&mut h.app.doc.model, ray.plane_z(1.5).unwrap());
-            h.app.doc.model.make_object(&BTreeSet::from([reference]), false, "Foreground").unwrap();
+            h.app
+                .doc
+                .model
+                .make_object(&BTreeSet::from([reference]), false, "Foreground")
+                .unwrap();
         }
         h.app.begin_modeling(h.at(anchor), &h.ctx);
         h.app.length_input = "1m".into();
@@ -573,7 +688,10 @@ fn pull_hover_supports_selected_groups_and_does_not_pick_through_other_groups() 
 fn floating_push_pull_box_adds_the_total_only_for_extruded_faces() {
     let (mut h, _) = block();
     h.click(h.at(DVec3::new(2., 2., 2.)));
-    let note = h.app.dimension_note().expect("an extruded face shows its total depth");
+    let note = h
+        .app
+        .dimension_note()
+        .expect("an extruded face shows its total depth");
     assert!(note.starts_with("Total: "), "{note}");
     h.app.modeling.as_mut().unwrap().pull_depth = 0.;
     assert_eq!(h.app.dimension_note(), None);

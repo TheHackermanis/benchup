@@ -81,9 +81,9 @@ pub(super) fn trim_excess(
         let p = *p - center;
         DVec3::new(p.dot(tangent), p.dot(bitangent), p.dot(normal))
     });
-    let first = projected
-        .next()
-        .ok_or(tr!("core.joinery_trim.the_joint_would_remove_an_entire_board"))?;
+    let first = projected.next().ok_or(tr!(
+        "core.joinery_trim.the_joint_would_remove_an_entire_board"
+    ))?;
     let (lo, hi) = projected.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
     let padding = (hi - lo).max_element().max(EPS) * 0.1;
     let (lo, hi) = (
@@ -91,7 +91,9 @@ pub(super) fn trim_excess(
         DVec3::new(hi.x + padding, hi.y + padding, 0.),
     );
     if lo.z >= -frame.epsilon {
-        return Err(tr!("core.joinery_trim.trimming_would_remove_an_entire_board_keep_the"));
+        return Err(tr!(
+            "core.joinery_trim.trimming_would_remove_an_entire_board_keep_the"
+        ));
     }
     let cutter = prism(
         box_points(lo, hi)

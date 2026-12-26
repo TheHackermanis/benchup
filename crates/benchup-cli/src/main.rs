@@ -79,7 +79,11 @@ struct Args {
 }
 
 fn parse_args(args: Vec<String>, flags: &[&str], valued: &[&str]) -> Result<Args, String> {
-    let mut out = Args { positional: Vec::new(), flags: Vec::new(), values: Vec::new() };
+    let mut out = Args {
+        positional: Vec::new(),
+        flags: Vec::new(),
+        values: Vec::new(),
+    };
     let mut it = args.into_iter();
     while let Some(arg) = it.next() {
         if flags.contains(&arg.as_str()) {
@@ -101,18 +105,27 @@ impl Args {
         self.flags.iter().any(|f| f == name)
     }
     fn value(&self, name: &str) -> Option<&str> {
-        self.values.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+        self.values
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
     }
     /// Exactly `n` positionals, or a usage error.
     fn expect(&self, n: usize) -> Result<&[String], String> {
-        if self.positional.len() == n { Ok(&self.positional) } else { Err(USAGE.into()) }
+        if self.positional.len() == n {
+            Ok(&self.positional)
+        } else {
+            Err(USAGE.into())
+        }
     }
 }
 
 fn read_input(source: &str) -> Result<String, String> {
     if source == "-" {
         let mut text = String::new();
-        stdin().read_to_string(&mut text).map_err(|e| format!("cannot read stdin: {e}"))?;
+        stdin()
+            .read_to_string(&mut text)
+            .map_err(|e| format!("cannot read stdin: {e}"))?;
         Ok(text)
     } else {
         std::fs::read_to_string(source).map_err(|e| format!("cannot read {source}: {e}"))
@@ -146,7 +159,10 @@ fn parse_batch(text: &str) -> Result<Vec<(String, Value)>, String> {
             .ok_or(format!("batch line {}: missing \"tool\"", number + 1))?;
         let arguments = entry.get("arguments").cloned().unwrap_or_else(|| json!({}));
         if !arguments.is_object() {
-            return Err(format!("batch line {}: \"arguments\" must be an object", number + 1));
+            return Err(format!(
+                "batch line {}: \"arguments\" must be an object",
+                number + 1
+            ));
         }
         calls.push((name.to_owned(), arguments));
     }
@@ -160,7 +176,12 @@ fn apply(project: &mut Project, calls: &[(String, Value)]) -> Result<Output, Str
     run_calls(project, calls, true, false)
 }
 
-fn run_calls(project: &mut Project, calls: &[(String, Value)], save: bool, batch: bool) -> Result<Output, String> {
+fn run_calls(
+    project: &mut Project,
+    calls: &[(String, Value)],
+    save: bool,
+    batch: bool,
+) -> Result<Output, String> {
     let (value, ok) = benchup_tools::batch::report(calls, project.run(calls, save)?, batch);
     Ok(Output { value, ok })
 }
@@ -169,12 +190,34 @@ fn run_calls(project: &mut Project, calls: &[(String, Value)], save: bool, batch
 /// failure, then the rest in name order.
 fn pretty(value: &Value) -> String {
     const FIRST: [&str; 6] = ["ok", "error", "hint", "failed_call", "tool", "dry_run"];
-    let Value::Object(map) = value else { return serde_json::to_string_pretty(value).unwrap_or_default() };
-    let keys = FIRST.iter().copied().filter(|k| map.contains_key(*k)).chain(map.keys().map(String::as_str).filter(|k| !FIRST.contains(k)));
+    let Value::Object(map) = value else {
+        return serde_json::to_string_pretty(value).unwrap_or_default();
+    };
+    let keys = FIRST
+        .iter()
+        .copied()
+        .filter(|k| map.contains_key(*k))
+        .chain(
+            map.keys()
+                .map(String::as_str)
+                .filter(|k| !FIRST.contains(k)),
+        );
     let fields: Vec<String> = keys
-        .map(|key| format!("  {}: {}", json!(key), serde_json::to_string_pretty(&map[key]).unwrap_or_default().replace('\n', "\n  ")))
+        .map(|key| {
+            format!(
+                "  {}: {}",
+                json!(key),
+                serde_json::to_string_pretty(&map[key])
+                    .unwrap_or_default()
+                    .replace('\n', "\n  ")
+            )
+        })
         .collect();
-    if fields.is_empty() { "{}".into() } else { format!("{{\n{}\n}}", fields.join(",\n")) }
+    if fields.is_empty() {
+        "{}".into()
+    } else {
+        format!("{{\n{}\n}}", fields.join(",\n"))
+    }
 }
 
 fn tools(args: Args) -> Result<Output, String> {
@@ -238,7 +281,9 @@ fn run(mut argv: Vec<String>) -> Result<Output, String> {
             let args = parse_args(argv, &["--force"], &["--name"])?;
             let path = Path::new(&args.expect(1)?[0]);
             let doc = Project::create(path, args.value("--name"), args.flag("--force"))?;
-            Ok(ok(json!({"ok": true, "created": path.display().to_string(), "name": doc.name})))
+            Ok(ok(
+                json!({"ok": true, "created": path.display().to_string(), "name": doc.name}),
+            ))
         }
         "tools" => tools(parse_args(argv, &["--json", "--names"], &[])?),
         "scene" => {
@@ -254,7 +299,11 @@ fn run(mut argv: Vec<String>) -> Result<Output, String> {
             apply(&mut open(&args)?, &[("get_scene".into(), filter)])
         }
         "render" => {
-            let args = parse_args(argv, &["--allow-shared", "--live"], &["-o", "--output", "--view", "--size"])?;
+            let args = parse_args(
+                argv,
+                &["--allow-shared", "--live"],
+                &["-o", "--output", "--view", "--size"],
+            )?;
             let view = args.value("--view").unwrap_or("iso");
             let (width, height) = match args.value("--size") {
                 None => (1000, 750),
@@ -263,24 +312,34 @@ fn run(mut argv: Vec<String>) -> Result<Output, String> {
                     .and_then(|(w, h)| Some((w.trim().parse().ok()?, h.trim().parse().ok()?)))
                     .ok_or("--size is WIDTHxHEIGHT in pixels, e.g. 1200x900")?,
             };
-            let output = args.value("-o").or(args.value("--output")).map(std::path::PathBuf::from);
+            let output = args
+                .value("-o")
+                .or(args.value("--output"))
+                .map(std::path::PathBuf::from);
             let (png, info, output) = if args.flag("--live") {
                 args.expect(0)?;
-                let answer = live("render_view", json!({"view": view, "width": width, "height": height}))?;
+                let answer = live(
+                    "render_view",
+                    json!({"view": view, "width": width, "height": height}),
+                )?;
                 if !answer.ok {
                     return Ok(answer);
                 }
-                let png = bridge::decode_base64(answer.value["png_base64"].as_str().unwrap_or_default())?;
+                let png =
+                    bridge::decode_base64(answer.value["png_base64"].as_str().unwrap_or_default())?;
                 let output = output.unwrap_or_else(|| format!("benchup-live.{view}.png").into());
                 (png, answer.value["info"].clone(), output)
             } else {
                 let path = &args.expect(1)?[0];
                 let project = open(&args)?;
-                let rendered = benchup_tools::render::render(&project.doc.model, view, width, height)?;
-                let output = output.unwrap_or_else(|| Path::new(path).with_extension(format!("{view}.png")));
+                let rendered =
+                    benchup_tools::render::render(&project.doc.model, view, width, height)?;
+                let output =
+                    output.unwrap_or_else(|| Path::new(path).with_extension(format!("{view}.png")));
                 (rendered.png, rendered.info, output)
             };
-            std::fs::write(&output, &png).map_err(|e| format!("cannot write {}: {e}", output.display()))?;
+            std::fs::write(&output, &png)
+                .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
             let mut value = if info.is_object() { info } else { json!({}) };
             value["ok"] = json!(true);
             value["file"] = json!(output.display().to_string());
@@ -288,24 +347,39 @@ fn run(mut argv: Vec<String>) -> Result<Output, String> {
         }
         "get" => {
             let args = parse_args(argv, &["--allow-shared", "--live"], &[])?;
-            let [id] = after_file(&args)? else { return Err(USAGE.into()) };
-            let id: u64 = id.parse().map_err(|_| "the id must be a number".to_owned())?;
+            let [id] = after_file(&args)? else {
+                return Err(USAGE.into());
+            };
+            let id: u64 = id
+                .parse()
+                .map_err(|_| "the id must be a number".to_owned())?;
             if args.flag("--live") {
                 return live("get_object", json!({"id": id}));
             }
-            apply(&mut open(&args)?, &[("get_object".into(), json!({"id": id}))])
+            apply(
+                &mut open(&args)?,
+                &[("get_object".into(), json!({"id": id}))],
+            )
         }
         "guide" => {
             println!("{}", benchup_tools::GUIDE);
             std::process::exit(0);
         }
         "call" => {
-            let args = parse_args(argv, &["--allow-shared", "--dry-run", "--brief", "--live"], &["--batch"])?;
+            let args = parse_args(
+                argv,
+                &["--allow-shared", "--dry-run", "--brief", "--live"],
+                &["--batch"],
+            )?;
             let calls = match (args.value("--batch"), after_file(&args)?) {
                 (Some(source), []) => parse_batch(&read_input(source)?)?,
                 (None, [tool]) => vec![(tool.clone(), json!({}))],
                 (None, [tool, arguments]) => {
-                    let text = if arguments == "-" { read_input("-")? } else { arguments.clone() };
+                    let text = if arguments == "-" {
+                        read_input("-")?
+                    } else {
+                        arguments.clone()
+                    };
                     vec![(tool.clone(), parse_object(&text, "ARGS")?)]
                 }
                 _ => return Err(USAGE.into()),
@@ -315,10 +389,16 @@ fn run(mut argv: Vec<String>) -> Result<Output, String> {
             let mut output = if !args.flag("--live") {
                 run_calls(&mut open(&args)?, &calls, !dry_run, batch)?
             } else if batch || dry_run {
-                let list: Vec<Value> = calls.iter().map(|(tool, arguments)| json!({"tool": tool, "arguments": arguments})).collect();
+                let list: Vec<Value> = calls
+                    .iter()
+                    .map(|(tool, arguments)| json!({"tool": tool, "arguments": arguments}))
+                    .collect();
                 // `single`: one call takes "$" text as written and answers
                 // with its own result, as without --live.
-                live("run_batch", json!({"calls": list, "dry_run": dry_run, "single": !batch}))?
+                live(
+                    "run_batch",
+                    json!({"calls": list, "dry_run": dry_run, "single": !batch}),
+                )?
             } else {
                 let (tool, arguments) = calls.into_iter().next().ok_or(USAGE)?;
                 live(&tool, arguments)?
@@ -346,7 +426,9 @@ fn run(mut argv: Vec<String>) -> Result<Output, String> {
             let args = parse_args(argv, &[], &["--app"])?;
             let path = &args.expect(1)?[0];
             let app = args.value("--app").map(str::to_owned).or_else(|| {
-                std::env::var("BENCHUP_APP").ok().filter(|app| !app.is_empty())
+                std::env::var("BENCHUP_APP")
+                    .ok()
+                    .filter(|app| !app.is_empty())
             });
             Ok(ok(launch::open(path, app.as_deref())?))
         }
@@ -375,10 +457,16 @@ fn bridge_command(argv: Vec<String>) -> Result<Output, String> {
         let mut value = |name: &str| it.next().ok_or(format!("{name} needs a value"));
         match arg.as_str() {
             "--no-mcp" => no_mcp = true,
-            "--port" => config.port = value("--port")?.parse().map_err(|_| "--port must be a port number")?,
+            "--port" => {
+                config.port = value("--port")?
+                    .parse()
+                    .map_err(|_| "--port must be a port number")?
+            }
             "--allow-origin" => config.extra_origins.push(value("--allow-origin")?),
             "--idle-exit" => {
-                let seconds: u64 = value("--idle-exit")?.parse().map_err(|_| "--idle-exit is a number of seconds")?;
+                let seconds: u64 = value("--idle-exit")?
+                    .parse()
+                    .map_err(|_| "--idle-exit is a number of seconds")?;
                 idle_exit = Some(std::time::Duration::from_secs(seconds.max(1)));
             }
             _ => return Err(format!("unknown option {arg}\n\n{USAGE}")),
@@ -386,7 +474,10 @@ fn bridge_command(argv: Vec<String>) -> Result<Output, String> {
     }
     let target = match bridge::Hub::start(config.clone()) {
         Ok(hub) => {
-            eprintln!("benchup bridge: waiting for BenchUp on ws://127.0.0.1:{}", hub.port());
+            eprintln!(
+                "benchup bridge: waiting for BenchUp on ws://127.0.0.1:{}",
+                hub.port()
+            );
             if let Some(idle) = idle_exit {
                 hub.exit_when_idle(idle);
             }
@@ -395,7 +486,9 @@ fn bridge_command(argv: Vec<String>) -> Result<Output, String> {
         // Another bridge holds the port: serve MCP through it, and take the
         // port over if it exits.
         Err(bridge::StartError::InUse(port)) if !no_mcp => {
-            eprintln!("benchup bridge: another bridge is listening on port {port}; forwarding to it");
+            eprintln!(
+                "benchup bridge: another bridge is listening on port {port}; forwarding to it"
+            );
             let client = bridge::Client::new(port, config.token.clone(), "agent");
             let mut backend = bridge::Live::forwarding(client, config);
             mcp::serve(stdin().lock(), stdout().lock(), &mut backend).map_err(|e| e.to_string())?;
@@ -417,7 +510,11 @@ fn main() -> ExitCode {
     match run(std::env::args().skip(1).collect()) {
         Ok(output) => {
             println!("{}", pretty(&output.value));
-            if output.ok { ExitCode::SUCCESS } else { ExitCode::from(1) }
+            if output.ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }
         }
         Err(message) => {
             eprintln!("benchup: {message}");

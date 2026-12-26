@@ -1,8 +1,8 @@
 //! One currency preference and one price format for catalogs and estimates.
-use benchup_core::tr;
+use super::searchable_selector::{Choice, SearchableSelector};
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
-use super::searchable_selector::{Choice, SearchableSelector};
+use benchup_core::tr;
 use eframe::egui;
 
 pub(super) const DEFAULT: &str = "USD";
@@ -121,11 +121,12 @@ pub(super) fn selector(
     if !currencies().iter().any(|(code, _)| *code == current) {
         choices.push(Choice::new(current.clone(), current));
     }
-    choices.extend(
-        currencies()
-            .iter()
-            .map(|(code, name)| Choice::new((*code).to_owned(), tr!("currency.code_and_name", code = code, name = name))),
-    );
+    choices.extend(currencies().iter().map(|(code, name)| {
+        Choice::new(
+            (*code).to_owned(),
+            tr!("currency.code_and_name", code = code, name = name),
+        )
+    }));
     SearchableSelector {
         id_salt: egui::IdSalt::new("settings_material_currency"),
         scroll_key: RESULTS_SCROLL_KEY,

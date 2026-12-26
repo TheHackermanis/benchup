@@ -23,14 +23,22 @@ fn benchup(args: &[&str], stdin: Option<&str>) -> Output {
 
 fn json_out(output: &Output) -> Value {
     serde_json::from_slice(&output.stdout).unwrap_or_else(|_| {
-        panic!("stdout is not JSON: {}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
+        panic!(
+            "stdout is not JSON: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
     })
 }
 
 fn new_project(dir: &Path) -> String {
     let path = dir.join("shelf.bup").display().to_string();
     let output = benchup(&["new", &path, "--name", "Shelf"], None);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     path
 }
 
@@ -39,7 +47,9 @@ fn board(name: &str, origin: [f64; 3], size: [f64; 3]) -> Value {
 }
 
 fn object_count(path: &str) -> u64 {
-    json_out(&benchup(&["scene", path], None))["object_count"].as_u64().unwrap()
+    json_out(&benchup(&["scene", path], None))["object_count"]
+        .as_u64()
+        .unwrap()
 }
 
 #[test]
@@ -74,18 +84,33 @@ fn mcp_runs_batches_with_dry_runs_undoes_them_and_renders() {
         json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
         call(2, "run_batch", json!({"calls": calls, "dry_run": true})),
         call(3, "run_batch", json!({"calls": calls})),
-        call(4, "run_batch", json!({"calls": [{"tool": "create_board", "arguments": board("Top", [0., 0., 900.], [500., 300., 18.])},
-                                              {"tool": "move", "arguments": {"ids": [999_999], "delta_mm": [1, 0, 0]}}]})),
-        call(5, "render_view", json!({"view": "front", "width": 200, "height": 150})),
+        call(
+            4,
+            "run_batch",
+            json!({"calls": [{"tool": "create_board", "arguments": board("Top", [0., 0., 900.], [500., 300., 18.])},
+                                              {"tool": "move", "arguments": {"ids": [999_999], "delta_mm": [1, 0, 0]}}]}),
+        ),
+        call(
+            5,
+            "render_view",
+            json!({"view": "front", "width": 200, "height": 150}),
+        ),
         call(6, "undo", json!({})),
     ];
     let input: String = messages.iter().map(|m| format!("{m}\n")).collect();
     let output = benchup(&["mcp", &path], Some(&input));
-    let replies: Vec<Value> =
-        String::from_utf8(output.stdout).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let replies: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
     let content = |n: usize| &replies[n]["result"]["structuredContent"];
     assert_eq!(content(1)["dry_run"], true);
-    assert_eq!(content(1)["results"][2]["ok"], true, "references resolve in a dry run");
+    assert_eq!(
+        content(1)["results"][2]["ok"],
+        true,
+        "references resolve in a dry run"
+    );
     assert_eq!(content(2)["results"].as_array().unwrap().len(), 3);
     assert_eq!(replies[3]["result"]["isError"], true);
     assert_eq!(content(3)["failed_call"], 2);
@@ -122,7 +147,11 @@ fn a_batch_is_all_or_nothing() {
     let result = json_out(&output);
     assert_eq!(result["failed_call"], 2);
     assert_eq!(result["tool"], "move");
-    assert_eq!(std::fs::read(&path).unwrap(), before, "a failed batch must not touch the file");
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "a failed batch must not touch the file"
+    );
 }
 
 #[test]
@@ -130,7 +159,10 @@ fn tool_errors_exit_1_and_leave_the_file_alone() {
     let dir = tempfile::tempdir().unwrap();
     let path = new_project(dir.path());
     let before = std::fs::read(&path).unwrap();
-    let output = benchup(&["call", &path, "create_board", r#"{"name": "No size"}"#], None);
+    let output = benchup(
+        &["call", &path, "create_board", r#"{"name": "No size"}"#],
+        None,
+    );
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(json_out(&output)["ok"], false);
     assert_eq!(std::fs::read(&path).unwrap(), before);
@@ -167,23 +199,44 @@ fn new_refuses_to_replace_a_project() {
 #[test]
 fn tools_lists_schemas() {
     let list = json_out(&benchup(&["tools"], None));
-    let names: Vec<_> = list.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    let names: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
     assert!(names.contains(&"create_board") && names.contains(&"get_scene"));
     let one = json_out(&benchup(&["tools", "create_board"], None));
-    assert_eq!(one["inputSchema"]["required"], json!(["name", "origin_mm", "size_mm"]));
+    assert_eq!(
+        one["inputSchema"]["required"],
+        json!(["name", "origin_mm", "size_mm"])
+    );
     assert_eq!(benchup(&["tools", "nope"], None).status.code(), Some(2));
     // The guide asks live agents to call agent_activity, so it is listed and
     // documented too, marked live-only.
-    let activity = list.as_array().unwrap().iter().find(|t| t["name"] == "agent_activity").unwrap();
+    let activity = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "agent_activity")
+        .unwrap();
     assert_eq!(activity["live_only"], json!(true));
     let schemas_output = benchup(&["tools", "--json"], None);
     assert!(schemas_output.status.success());
     let schemas = json_out(&schemas_output);
-    let activity = schemas.as_array().unwrap().iter().find(|t| t["name"] == "agent_activity").unwrap();
+    let activity = schemas
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "agent_activity")
+        .unwrap();
     assert_eq!(activity["live_only"], json!(true));
     assert_eq!(activity["inputSchema"]["required"], json!(["phase"]));
     let one = json_out(&benchup(&["tools", "agent_activity"], None));
-    assert_eq!(one["inputSchema"]["properties"]["phase"]["enum"], json!(["analyzing", "preparing", "finished"]));
+    assert_eq!(
+        one["inputSchema"]["properties"]["phase"]["enum"],
+        json!(["analyzing", "preparing", "finished"])
+    );
     let names = json_out(&benchup(&["tools", "--names"], None));
     assert!(names.as_array().unwrap().contains(&json!("agent_activity")));
 }
@@ -205,8 +258,11 @@ fn mcp_serves_tools_over_stdio() {
     let input: String = messages.iter().map(|m| format!("{m}\n")).collect();
     let output = benchup(&["mcp", &path], Some(&input));
     assert!(output.status.success());
-    let replies: Vec<Value> =
-        String::from_utf8(output.stdout).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let replies: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
     assert_eq!(replies.len(), 4, "notifications get no reply");
     assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
     assert!(replies[1]["result"]["tools"].as_array().unwrap().len() > 20);
@@ -221,8 +277,14 @@ fn fake_app(dir: &Path) -> (String, std::path::PathBuf) {
     use std::os::unix::fs::PermissionsExt;
     let record = dir.join("opened.txt");
     let app = dir.join("fake-benchup-app");
-    std::fs::write(&app, format!("#!/bin/sh\nprintf '%s' \"$1\" > '{}.tmp'\nmv '{0}.tmp' '{0}'\n", record.display()))
-        .unwrap();
+    std::fs::write(
+        &app,
+        format!(
+            "#!/bin/sh\nprintf '%s' \"$1\" > '{}.tmp'\nmv '{0}.tmp' '{0}'\n",
+            record.display()
+        ),
+    )
+    .unwrap();
     std::fs::set_permissions(&app, std::fs::Permissions::from_mode(0o755)).unwrap();
     (app.display().to_string(), record)
 }
@@ -252,8 +314,18 @@ fn open_starts_the_app_with_the_absolute_project_path() {
         .env_remove("BENCHUP_APP")
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let expected = dir.path().canonicalize().unwrap().join("shelf.bup").display().to_string();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let expected = dir
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("shelf.bup")
+        .display()
+        .to_string();
     let result = json_out(&output);
     assert_eq!(result["ok"], true);
     assert_eq!(result["opened"], expected);
@@ -266,8 +338,16 @@ fn open_uses_the_benchup_app_variable() {
     let dir = tempfile::tempdir().unwrap();
     let path = new_project(dir.path());
     let (app, record) = fake_app(dir.path());
-    let output = Command::new(env!("CARGO_BIN_EXE_benchup")).args(["open", &path]).env("BENCHUP_APP", &app).output().unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(env!("CARGO_BIN_EXE_benchup"))
+        .args(["open", &path])
+        .env("BENCHUP_APP", &app)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert_eq!(json_out(&output)["app"], app);
     assert!(opened_by(&record).ends_with("shelf.bup"));
 }
@@ -282,7 +362,15 @@ fn open_refuses_missing_files_and_other_extensions() {
 
     let text = dir.path().join("notes.txt");
     std::fs::write(&text, "not a project").unwrap();
-    let output = benchup(&["open", &text.display().to_string(), "--app", "/nonexistent/app"], None);
+    let output = benchup(
+        &[
+            "open",
+            &text.display().to_string(),
+            "--app",
+            "/nonexistent/app",
+        ],
+        None,
+    );
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("not a .bup project"));
 
@@ -296,7 +384,9 @@ fn open_reports_an_app_that_cannot_start() {
     let path = new_project(dir.path());
     let output = benchup(&["open", &path, "--app", "/nonexistent/benchup-app"], None);
     assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("cannot start /nonexistent/benchup-app"));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("cannot start /nonexistent/benchup-app")
+    );
 }
 
 /// A project with one group "Pair" holding two boards; returns (group, inner board).
@@ -308,8 +398,21 @@ fn grouped_project(dir: &Path) -> (String, u64, u64) {
     ];
     let input: String = batch.iter().map(|c| format!("{c}\n")).collect();
     let created = json_out(&benchup(&["call", &path, "--batch", "-"], Some(&input)));
-    let ids: Vec<u64> = created["results"].as_array().unwrap().iter().map(|r| r["created"][0].as_u64().unwrap()).collect();
-    let grouped = json_out(&benchup(&["call", &path, "group", &json!({"ids": ids, "name": "Pair", "component": false}).to_string()], None));
+    let ids: Vec<u64> = created["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["created"][0].as_u64().unwrap())
+        .collect();
+    let grouped = json_out(&benchup(
+        &[
+            "call",
+            &path,
+            "group",
+            &json!({"ids": ids, "name": "Pair", "component": false}).to_string(),
+        ],
+        None,
+    ));
     let group = grouped["created"][0].as_u64().unwrap();
     let inner = grouped["members"][0]["id"].as_u64().unwrap();
     (path, group, inner)
@@ -321,14 +424,42 @@ fn parts_inside_groups_are_edited_directly_and_an_open_group_lasts_one_command()
     let (path, group, inner) = grouped_project(dir.path());
     // Editing a part inside a group needs no enter_object.
     let rename = json!({"id": inner, "name": "Inner"}).to_string();
-    assert!(benchup(&["call", &path, "rename", &rename], None).status.success());
+    assert!(
+        benchup(&["call", &path, "rename", &rename], None)
+            .status
+            .success()
+    );
     let doc = files::decode(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(doc.model.objects[&inner].name, "Inner");
     // Creating inside a group needs it open, in the same command.
-    assert!(benchup(&["call", &path, "enter_object", &json!({"id": group}).to_string()], None).status.success());
-    let alone = json_out(&benchup(&["call", &path, "create_board", &board("C", [0., 500., 0.], [10., 10., 10.]).to_string()], None));
+    assert!(
+        benchup(
+            &[
+                "call",
+                &path,
+                "enter_object",
+                &json!({"id": group}).to_string()
+            ],
+            None
+        )
+        .status
+        .success()
+    );
+    let alone = json_out(&benchup(
+        &[
+            "call",
+            &path,
+            "create_board",
+            &board("C", [0., 500., 0.], [10., 10., 10.]).to_string(),
+        ],
+        None,
+    ));
     let doc = files::decode(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(doc.model.parent(alone["created"][0].as_u64().unwrap()), None, "the group closed with its command");
+    assert_eq!(
+        doc.model.parent(alone["created"][0].as_u64().unwrap()),
+        None,
+        "the group closed with its command"
+    );
     let batch = format!(
         "{}\n{}\n",
         json!({"tool": "enter_object", "arguments": {"id": group}}),
@@ -336,7 +467,11 @@ fn parts_inside_groups_are_edited_directly_and_an_open_group_lasts_one_command()
     );
     let inside = json_out(&benchup(&["call", &path, "--batch", "-"], Some(&batch)));
     let doc = files::decode(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(doc.model.parent(inside["results"][1]["created"][0].as_u64().unwrap()), Some(group));
+    assert_eq!(
+        doc.model
+            .parent(inside["results"][1]["created"][0].as_u64().unwrap()),
+        Some(group)
+    );
     assert_eq!(doc.model.edit_context, None);
 }
 
@@ -352,18 +487,44 @@ fn batch_calls_can_use_earlier_results() {
     ];
     let input: String = batch.iter().map(|c| format!("{c}\n")).collect();
     let output = benchup(&["call", &path, "--batch", "-"], Some(&input));
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stdout));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
     let doc = files::decode(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(doc.model.connections.len(), 1);
-    assert_eq!(doc.history.labels().last().unwrap(), "Agent edit", "one undo step");
+    assert_eq!(
+        doc.history.labels().last().unwrap(),
+        "Agent edit",
+        "one undo step"
+    );
 
     // A reference to a call that has not run fails the batch and changes nothing.
-    let bad = format!("{}\n", json!({"tool": "move", "arguments": {"ids": ["$3.created[0]"], "delta_mm": [1, 0, 0]}}));
+    let bad = format!(
+        "{}\n",
+        json!({"tool": "move", "arguments": {"ids": ["$3.created[0]"], "delta_mm": [1, 0, 0]}})
+    );
     let before = std::fs::read(&path).unwrap();
-    let output = benchup(&["call", &path, "--batch", "-"], Some(&format!("{}\n{bad}", batch[0])));
+    let output = benchup(
+        &["call", &path, "--batch", "-"],
+        Some(&format!("{}\n{bad}", batch[0])),
+    );
     assert_eq!(output.status.code(), Some(1));
-    assert!(json_out(&output)["result"]["error"].as_str().unwrap().contains("only 1 earlier"));
-    assert_eq!(json_out(&output)["earlier_results"].as_array().unwrap().len(), 1, "what ran before the failure");
+    assert!(
+        json_out(&output)["result"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("only 1 earlier")
+    );
+    assert_eq!(
+        json_out(&output)["earlier_results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1,
+        "what ran before the failure"
+    );
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
@@ -377,15 +538,29 @@ fn dry_run_and_brief_output() {
     assert!(output.status.success());
     let result = json_out(&output);
     assert_eq!(result["dry_run"], true);
-    assert!(result["objects"].is_array(), "a dry run reports the full result");
-    assert_eq!(std::fs::read(&path).unwrap(), before, "and leaves the file alone");
+    assert!(
+        result["objects"].is_array(),
+        "a dry run reports the full result"
+    );
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "and leaves the file alone"
+    );
 
-    let result = json_out(&benchup(&["call", &path, "create_board", &args, "--brief"], None));
+    let result = json_out(&benchup(
+        &["call", &path, "create_board", &args, "--brief"],
+        None,
+    ));
     assert!(result["objects"].is_null(), "no object summaries");
     assert!(result["bounds_mm"].is_object(), "bounds stay");
     assert_eq!(result["created"].as_array().unwrap().len(), 1);
     let scene = json_out(&benchup(&["call", &path, "get_scene", "--brief"], None));
-    assert_eq!(scene["objects"].as_array().unwrap().len(), 1, "a brief scene keeps its objects");
+    assert_eq!(
+        scene["objects"].as_array().unwrap().len(),
+        1,
+        "a brief scene keeps its objects"
+    );
 }
 
 #[test]
@@ -423,10 +598,20 @@ fn projects_saved_with_a_preview_can_be_edited_and_keep_it() {
     std::fs::write(&path, files::encode(&value.to_string()).unwrap()).unwrap();
     let path = path.display().to_string();
 
-    assert_eq!(json_out(&benchup(&["scene", &path], None))["project"]["name"], "Preview");
+    assert_eq!(
+        json_out(&benchup(&["scene", &path], None))["project"]["name"],
+        "Preview"
+    );
     let args = board("Side", [0., 0., 0.], [18., 300., 900.]).to_string();
-    assert!(benchup(&["call", &path, "create_board", &args], None).status.success());
+    assert!(
+        benchup(&["call", &path, "create_board", &args], None)
+            .status
+            .success()
+    );
     let bytes = std::fs::read(&path).unwrap();
-    assert!(files::has_preview(&bytes), "the file is still a PNG preview");
+    assert!(
+        files::has_preview(&bytes),
+        "the file is still a PNG preview"
+    );
     assert_eq!(files::decode(&bytes).unwrap().model.objects.len(), 1);
 }

@@ -1,7 +1,7 @@
 //! Shared searchable dropdown with a fixed search row and persisted results scroll.
-use benchup_core::tr;
-use crate::natural_text::TextUi as _;
 use super::sidebar;
+use crate::natural_text::TextUi as _;
+use benchup_core::tr;
 use eframe::egui;
 
 pub(super) struct Choice<T> {
@@ -83,7 +83,8 @@ impl SearchableSelector<'_> {
                             if ui
                                 .add_enabled(
                                     !filter.is_empty(),
-                                    egui::Button::new(tr!("common.clear")).min_size(egui::vec2(48., height)),
+                                    egui::Button::new(tr!("common.clear"))
+                                        .min_size(egui::vec2(48., height)),
                                 )
                                 .clicked()
                             {

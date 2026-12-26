@@ -79,12 +79,14 @@ impl GpuBuffers {
                         wgpu::BufferUsages::INDEX,
                         "BenchUp indices",
                     ),
-                    materials: (!materials.is_empty()).then(|| upload(
-                        bytemuck::cast_slice(materials),
-                        old_materials,
-                        wgpu::BufferUsages::VERTEX,
-                        "BenchUp procedural face attributes",
-                    )),
+                    materials: (!materials.is_empty()).then(|| {
+                        upload(
+                            bytemuck::cast_slice(materials),
+                            old_materials,
+                            wgpu::BufferUsages::VERTEX,
+                            "BenchUp procedural face attributes",
+                        )
+                    }),
                     index_range: index_start..index_start + indices.len() as u32,
                 });
             },
@@ -147,7 +149,12 @@ fn for_each_batch(
         if batch_vertices.len() + new_vertices > max_vertices
             || batch_indices.len() + triangle.len() > max_indices
         {
-            emit(index_start, &batch_vertices, &batch_materials, &batch_indices);
+            emit(
+                index_start,
+                &batch_vertices,
+                &batch_materials,
+                &batch_indices,
+            );
             index_start += batch_indices.len() as u32;
             batch_vertices.clear();
             batch_indices.clear();
@@ -167,7 +174,12 @@ fn for_each_batch(
         }
     }
     if !batch_indices.is_empty() {
-        emit(index_start, &batch_vertices, &batch_materials, &batch_indices);
+        emit(
+            index_start,
+            &batch_vertices,
+            &batch_materials,
+            &batch_indices,
+        );
     }
 }
 
@@ -275,16 +287,25 @@ mod tests {
     #[test]
     fn split_meshes_keep_procedural_attributes_with_their_vertices() {
         let vertices = vertices(6);
-        let materials: Vec<_> = vertices.iter().map(|vertex| MaterialVertex {
-            grain: [vertex.position[0], 0., 0., 1.],
-            finish: [128, 0, 0, 0],
-        }).collect();
-        for_each_batch(&vertices, &materials, &[5, 1, 2, 4, 3, 0], 84, |_, vertices, materials, _| {
-            assert_eq!(vertices.len(), materials.len());
-            for (vertex, material) in vertices.iter().zip(materials) {
-                assert_eq!(vertex.position[0], material.grain[0]);
-            }
-        });
+        let materials: Vec<_> = vertices
+            .iter()
+            .map(|vertex| MaterialVertex {
+                grain: [vertex.position[0], 0., 0., 1.],
+                finish: [128, 0, 0, 0],
+            })
+            .collect();
+        for_each_batch(
+            &vertices,
+            &materials,
+            &[5, 1, 2, 4, 3, 0],
+            84,
+            |_, vertices, materials, _| {
+                assert_eq!(vertices.len(), materials.len());
+                for (vertex, material) in vertices.iter().zip(materials) {
+                    assert_eq!(vertex.position[0], material.grain[0]);
+                }
+            },
+        );
     }
 
     #[test]

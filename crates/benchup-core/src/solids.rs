@@ -119,7 +119,9 @@ fn indexed(
         pool.add(point);
     }
     if pool.points.len() > 4096 {
-        return Err(tr!("core.solids.these_solids_have_too_many_vertices_for_this"));
+        return Err(tr!(
+            "core.solids.these_solids_have_too_many_vertices_for_this"
+        ));
     }
     // Split T-junctions introduced by clipping or by collinear triangulation vertices.
     for (ring, _) in &mut rings {
@@ -182,9 +184,7 @@ fn edges(mesh: &Indexed) -> EdgeMap {
 fn components(mesh: &Indexed) -> Result<Vec<Vec<usize>>, &'static str> {
     let edges = edges(mesh);
     if edges.values().any(|v| v.len() != 2) {
-        return Err(
-            tr!("core.solids.each_body_must_be_a_closed_solid_fill"),
-        );
+        return Err(tr!("core.solids.each_body_must_be_a_closed_solid_fill"));
     }
     let mut adjacency = vec![vec![]; mesh.polygons.len()];
     for pair in edges.values() {
@@ -249,7 +249,9 @@ fn import_surfaces(model: &Model, frame: Frame) -> Result<Vec<Polygon>, &'static
         .values()
         .any(|e| !boundary.contains(&(e.a.min(e.b), e.a.max(e.b))))
     {
-        return Err(tr!("core.solids.remove_stray_edges_before_using_a_solid_tool"));
+        return Err(tr!(
+            "core.solids.remove_stray_edges_before_using_a_solid_tool"
+        ));
     }
     let surfaces: Vec<_> = model
         .faces
@@ -326,7 +328,9 @@ fn import_mesh(model: &Model, frame: Frame) -> Result<Vec<Polygon>, &'static str
                 let flip = flips[a].unwrap() ^ opposite;
                 match flips[b] {
                     Some(previous) if previous != flip => {
-                        return Err(tr!("core.solids.the_solid_has_inconsistent_surface_topology"));
+                        return Err(tr!(
+                            "core.solids.the_solid_has_inconsistent_surface_topology"
+                        ));
                     }
                     Some(_) => {}
                     None => {
@@ -433,7 +437,9 @@ fn planar_prism(mut surfaces: Vec<Polygon>, epsilon: f64) -> Result<Vec<Polygon>
                 result.push(side);
             }
         } else if adjacent.len() != 2 {
-            return Err(tr!("core.solids.remove_overlapping_faces_inside_the_planar_body"));
+            return Err(tr!(
+                "core.solids.remove_overlapping_faces_inside_the_planar_body"
+            ));
         }
     }
     Ok(result)
@@ -590,7 +596,8 @@ pub(crate) fn output(
     }
     let mut mesh = indexed(&surfaces, [], frame.epsilon)?;
     let groups = if closed {
-        components(&mesh).map_err(|_| tr!("core.solids.the_result_cannot_form_a_closed_solid_at"))?
+        components(&mesh)
+            .map_err(|_| tr!("core.solids.the_result_cannot_form_a_closed_solid_at"))?
     } else {
         vec![]
     };
@@ -654,7 +661,9 @@ pub(crate) fn output(
             holes: rings,
         };
         if model.face_area(&face) <= crate::document::EPS {
-            return Err(tr!("core.solids.the_result_contains_details_smaller_than_the_model"));
+            return Err(tr!(
+                "core.solids.the_result_contains_details_smaller_than_the_model"
+            ));
         }
         model.faces.insert(id, face);
         entities.insert(id);
@@ -700,9 +709,9 @@ impl Model {
     }
     /// Resolve an object, or all connected loose geometry, as one operand.
     pub fn solid_entities(&self, entity: u64) -> Result<BTreeSet<u64>, &'static str> {
-        let entity = self
-            .entity_in_context(entity)
-            .ok_or(tr!("core.solids.choose_a_body_in_the_current_editing_context"))?;
+        let entity = self.entity_in_context(entity).ok_or(tr!(
+            "core.solids.choose_a_body_in_the_current_editing_context"
+        ))?;
         if self.objects.contains_key(&entity) {
             return Ok(BTreeSet::from([entity]));
         }
@@ -719,7 +728,9 @@ impl Model {
             );
         }
         if vertices.is_empty() {
-            return Err(tr!("core.solids.choose_a_closed_solid_group_component_or_connected"));
+            return Err(tr!(
+                "core.solids.choose_a_closed_solid_group_component_or_connected"
+            ));
         }
         let mut adjacency: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
         for e in self
@@ -786,15 +797,17 @@ impl Model {
     ) -> Result<BTreeSet<u64>, &'static str> {
         let (connections, boards) = (self.connections.clone(), self.connected_boards());
         if self.edit_context.is_some() {
-            return self.edit_in_context_before_sync(
-                |model| model.boolean_solids_in_scope(first, second, operation),
-                |model, (_, replacements)| {
-                    // Scoped copies do not replace the document's connections.
-                    // Restore them before peers copy the edited definition.
-                    model.drop_connections_of_removed_boards(&boards);
-                    model.transfer_connections(&connections, replacements);
-                },
-            ).map(|(result, _)| result);
+            return self
+                .edit_in_context_before_sync(
+                    |model| model.boolean_solids_in_scope(first, second, operation),
+                    |model, (_, replacements)| {
+                        // Scoped copies do not replace the document's connections.
+                        // Restore them before peers copy the edited definition.
+                        model.drop_connections_of_removed_boards(&boards);
+                        model.transfer_connections(&connections, replacements);
+                    },
+                )
+                .map(|(result, _)| result);
         }
         let (result, replacements) = self.boolean_solids_in_scope(first, second, operation)?;
         if !connections.is_empty() {
@@ -812,15 +825,22 @@ impl Model {
     ) {
         for (&id, connection) in before {
             if self.connections.contains_key(&id)
-                || !connection.members.iter().any(|m| replacements.contains_key(m))
+                || !connection
+                    .members
+                    .iter()
+                    .any(|m| replacements.contains_key(m))
             {
                 continue;
             }
-            let members = connection.members.map(|m| replacements.get(&m).copied().unwrap_or(m));
+            let members = connection
+                .members
+                .map(|m| replacements.get(&m).copied().unwrap_or(m));
             if members[0] == members[1]
                 || !members.iter().all(|m| self.objects.contains_key(m))
-                || (matches!(connection.operation, crate::connections::ConnectionOperation::Joinery(_))
-                    && self.has_joinery_between(members))
+                || (matches!(
+                    connection.operation,
+                    crate::connections::ConnectionOperation::Joinery(_)
+                ) && self.has_joinery_between(members))
             {
                 continue;
             }
@@ -872,9 +892,7 @@ impl Model {
                             .iter()
                             .any(|v| (plane.normal.dot(*v) - plane.w).abs() > frame.epsilon)
                     }) {
-                        return Err(
-                            tr!("core.solids.open_bodies_must_lie_in_the_same_plane"),
-                        );
+                        return Err(tr!("core.solids.open_bodies_must_lie_in_the_same_plane"));
                     }
                     let prism = planar_prism(other, frame.epsilon)?;
                     csg::intersect_surface(surfaces, prism, frame.epsilon)?
@@ -887,11 +905,22 @@ impl Model {
             let mut next = self.clone();
             let removed = a_ids.union(&b_ids).copied().collect();
             next.erase(&removed);
-            let result = output(&mut next, overlap, frame, tr!("core.solids.intersection"), false, false)?
-                .into_iter()
-                .collect();
+            let result = output(
+                &mut next,
+                overlap,
+                frame,
+                tr!("core.solids.intersection"),
+                false,
+                false,
+            )?
+            .into_iter()
+            .collect();
             if !self.wood_glue.is_empty() {
-                next.transfer_glue_from(self, &self.expand_entities(&removed), next.expand_entities(&result));
+                next.transfer_glue_from(
+                    self,
+                    &self.expand_entities(&removed),
+                    next.expand_entities(&result),
+                );
             }
             next.validate()
                 .map_err(|_| tr!("core.solids.the_result_cannot_be_represented_as_valid_planar"))?;
@@ -916,7 +945,9 @@ impl Model {
             SolidOperation::Trim | SolidOperation::Split => {
                 let overlap = csg::apply(a.clone(), b.clone(), Boolean::Intersect, frame.epsilon)?;
                 if overlap.is_empty() || csg::volume(&overlap).abs() < 1e-15 {
-                    return Err(tr!("core.solids.choose_overlapping_solids_for_this_operation"));
+                    return Err(tr!(
+                        "core.solids.choose_overlapping_solids_for_this_operation"
+                    ));
                 }
                 let remainder_b =
                     csg::apply(b.clone(), a.clone(), Boolean::Difference, frame.epsilon)?;
@@ -940,7 +971,10 @@ impl Model {
             }
         }
         let boards = |ids: &BTreeSet<u64>| -> Vec<u64> {
-            ids.iter().copied().filter(|id| self.objects.contains_key(id)).collect()
+            ids.iter()
+                .copied()
+                .filter(|id| self.objects.contains_key(id))
+                .collect()
         };
         let sources = [boards(&a_ids), boards(&b_ids)];
         let mut next = self.clone();
@@ -961,13 +995,21 @@ impl Model {
                 true,
             )? {
                 result.insert(id);
-                for (source, _) in sources.iter().zip(inherits).filter(|(_, inherits)| *inherits) {
+                for (source, _) in sources
+                    .iter()
+                    .zip(inherits)
+                    .filter(|(_, inherits)| *inherits)
+                {
                     replacements.extend(source.iter().map(|board| (*board, id)));
                 }
             }
         }
         if !self.wood_glue.is_empty() {
-            next.transfer_glue_from(self, &self.expand_entities(&removed), next.expand_entities(&result));
+            next.transfer_glue_from(
+                self,
+                &self.expand_entities(&removed),
+                next.expand_entities(&result),
+            );
         }
         next.validate()
             .map_err(|_| tr!("core.solids.the_result_cannot_be_represented_as_valid_planar"))?;

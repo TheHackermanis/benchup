@@ -1,7 +1,7 @@
 //! Small perimeter handles share the viewport's input routing, so planes never
 //! cover the model with an interactive surface or steal a tool's existing drag.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 #[derive(Clone)]
 pub(super) struct SectionDrag {
@@ -341,7 +341,10 @@ impl BenchUpApp {
                     egui::CursorIcon::Grab
                 });
                 if hovered {
-                    response.clone().on_hover_text(tr!("section_gizmo.drag_section_along_its_axis_esc_to_cancel", ["X", "Y", "Z"][handle.axis]));
+                    response.clone().on_hover_text(tr!(
+                        "section_gizmo.drag_section_along_its_axis_esc_to_cancel",
+                        ["X", "Y", "Z"][handle.axis]
+                    ));
                 }
             }
         }

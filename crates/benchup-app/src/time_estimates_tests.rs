@@ -1,6 +1,6 @@
+use super::*;
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
-use super::*;
 use benchup_core::DVec3;
 
 fn rectangle(model: &mut Model, offset: DVec3) -> u64 {
@@ -51,19 +51,40 @@ fn wood_area(model: &Model, selected: &BTreeSet<u64>) -> f64 {
 fn pocket_joints_are_counted_and_use_their_saved_workshop_allowances() {
     use benchup_core::{connections::Connection, joinery::JointSettings};
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
-    let kinds = [JointKind::Biscuit, JointKind::Domino, JointKind::Groove, JointKind::LooseTongue];
+    let kinds = [
+        JointKind::Biscuit,
+        JointKind::Domino,
+        JointKind::Groove,
+        JointKind::LooseTongue,
+    ];
     // Reporting counts saved relations without requiring valid machining stock.
     for (i, kind) in kinds.into_iter().enumerate() {
-        app.doc.model.connections.insert(1000 + i as u64, Connection {
-            members: [10 + i as u64, 20 + i as u64], entry_face: None,
-            operation: ConnectionOperation::Joinery(JointSettings { kind, pocket_count: 3, ..Default::default() }),
-        });
+        app.doc.model.connections.insert(
+            1000 + i as u64,
+            Connection {
+                members: [10 + i as u64, 20 + i as u64],
+                entry_face: None,
+                operation: ConnectionOperation::Joinery(JointSettings {
+                    kind,
+                    pocket_count: 3,
+                    ..Default::default()
+                }),
+            },
+        );
         app.joinery_rates.set_minutes(kind, 7.);
     }
     let report = app.time_estimate_report();
     assert_eq!(report.joinery.len(), kinds.len());
     for (row, kind) in report.joinery.iter().zip(kinds) {
-        assert_eq!(row, &[kind.label().to_owned(), "1".to_owned(), "7".to_owned(), "0 h 7 min".to_owned()]);
+        assert_eq!(
+            row,
+            &[
+                kind.label().to_owned(),
+                "1".to_owned(),
+                "7".to_owned(),
+                "0 h 7 min".to_owned()
+            ]
+        );
     }
 }
 
@@ -184,11 +205,16 @@ fn cost_table_keeps_long_cells_inside_columns_and_wrapped_rows_apart() {
                     let bounds = cell.max_rect();
                     if column == 0 {
                         cell.add(
-                            crate::natural_text::Label::new("Long material name with details and dimensions")
-                                .wrap(),
+                            crate::natural_text::Label::new(
+                                "Long material name with details and dimensions",
+                            )
+                            .wrap(),
                         );
                         cell.add(
-                            crate::natural_text::Label::new("12 cuts do not fit · Excluded from cost").wrap(),
+                            crate::natural_text::Label::new(
+                                "12 cuts do not fit · Excluded from cost",
+                            )
+                            .wrap(),
                         );
                     } else {
                         cell.add(crate::natural_text::Label::new("CAD 1234567890.00").truncate());
@@ -266,10 +292,22 @@ fn scope_expands_nested_objects_deduplicates_faces_and_excludes_hidden_surfaces(
 fn area_subtracts_holes_and_does_not_double_front_and_back() {
     let mut model = Model::default();
     for ring in [
-        [DVec3::new(0.,0.,0.), DVec3::new(4.,0.,0.), DVec3::new(4.,4.,0.), DVec3::new(0.,4.,0.)],
-        [DVec3::new(1.,1.,0.), DVec3::new(2.,1.,0.), DVec3::new(2.,2.,0.), DVec3::new(1.,2.,0.)],
+        [
+            DVec3::new(0., 0., 0.),
+            DVec3::new(4., 0., 0.),
+            DVec3::new(4., 4., 0.),
+            DVec3::new(0., 4., 0.),
+        ],
+        [
+            DVec3::new(1., 1., 0.),
+            DVec3::new(2., 1., 0.),
+            DVec3::new(2., 2., 0.),
+            DVec3::new(1., 2., 0.),
+        ],
     ] {
-        for i in 0..4 { model.add_edge(ring[i], ring[(i+1)%4]).unwrap(); }
+        for i in 0..4 {
+            model.add_edge(ring[i], ring[(i + 1) % 4]).unwrap();
+        }
     }
     model.faces.retain(|_, face| !face.holes.is_empty());
     assert_eq!(model.faces.len(), 1);
@@ -1447,8 +1485,16 @@ fn apply_materials_to_descendants_preserves_nested_selection_and_supports_undo()
         .model
         .make_object(&BTreeSet::from([child]), false, "Parent")
         .unwrap();
-    let child = *doc.model.objects[&root].entities.iter().find(|id| doc.model.objects.contains_key(id)).unwrap();
-    let leaf = *doc.model.objects[&child].entities.iter().find(|id| doc.model.objects.contains_key(id)).unwrap();
+    let child = *doc.model.objects[&root]
+        .entities
+        .iter()
+        .find(|id| doc.model.objects.contains_key(id))
+        .unwrap();
+    let leaf = *doc.model.objects[&child]
+        .entities
+        .iter()
+        .find(|id| doc.model.objects.contains_key(id))
+        .unwrap();
     let other_edge = doc
         .model
         .add_edge(DVec3::Y * 10., DVec3::Y * 10. + DVec3::X)
@@ -1523,7 +1569,11 @@ fn background_pdf_snapshot_preserves_report_settings_without_editing_the_project
     let mut app = BenchUpApp::with_document(Document::default(), None, false);
     app.doc.name = "Background estimate".into();
     let face = rectangle(&mut app.doc.model, DVec3::ZERO);
-    let object = app.doc.model.make_object(&BTreeSet::from([face]), false, "Report board").unwrap();
+    let object = app
+        .doc
+        .model
+        .make_object(&BTreeSet::from([face]), false, "Report board")
+        .unwrap();
     assign_wood(&mut app.doc.model, object);
     app.selected.insert(object);
     app.general_settings.stock = wood_catalog();
@@ -1533,9 +1583,15 @@ fn background_pdf_snapshot_preserves_report_settings_without_editing_the_project
     app.project.cutting_plan_layout.kerf_mm = 4.;
     app.project.cutting_plan_layout.allow_rotation = false;
     app.joinery_rates.set_minutes(JointKind::MortiseTenon, 23.);
-    app.router_rates = RouterRates { setup_minutes: 7.25, minutes_per_meter: 3.5 };
+    app.router_rates = RouterRates {
+        setup_minutes: 7.25,
+        minutes_per_meter: 3.5,
+    };
     let edge = *app.doc.model.edges.keys().next().unwrap();
-    app.doc.model.routes.insert(edge, benchup_core::router::Settings::default());
+    app.doc
+        .model
+        .routes
+        .insert(edge, benchup_core::router::Settings::default());
     let before = app.doc.clone();
     let expected = crate::estimate_pdf::render(&app.time_estimate_report()).unwrap();
     let input = app.estimate_pdf_input(&ctx);
@@ -1551,13 +1607,22 @@ fn wood_glue_area_appears_in_the_estimate_report_independent_of_selection() {
     let second = rectangle(&mut model, DVec3::X * 3.);
     assert!(model.glue_face(first));
     let mut app = BenchUpApp::with_document(
-        benchup_core::Document { model, ..Default::default() }, None, true,
+        benchup_core::Document {
+            model,
+            ..Default::default()
+        },
+        None,
+        true,
     );
     app.selected = BTreeSet::from([second]);
     let report = app.time_estimate_report();
-    assert!(report.notes.iter().any(|note| note == "Wood glue coverage (whole project): 6.0000 m²"));
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note == "Wood glue coverage (whole project): 6.0000 m²")
+    );
 }
-
 
 #[test]
 fn router_time_counts_saved_source_lengths_and_adds_work_without_waiting() {
@@ -1721,9 +1786,19 @@ fn wood_glue_estimate_counts_touching_coated_faces_once() {
     model.paste_entities(&stock, DVec3::ZERO);
     model.paste_entities(&stock, DVec3::X);
     let mut app = BenchUpApp::with_document(
-        benchup_core::Document { model, ..Default::default() }, None, true,
+        benchup_core::Document {
+            model,
+            ..Default::default()
+        },
+        None,
+        true,
     );
     // Each face is 6 m², with a 3 m² matching patch between them.
     let report = app.time_estimate_report();
-    assert!(report.notes.iter().any(|note| note == "Wood glue coverage (whole project): 9.0000 m²"));
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|note| note == "Wood glue coverage (whole project): 9.0000 m²")
+    );
 }

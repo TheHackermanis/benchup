@@ -1,7 +1,7 @@
-#[cfg(test)]
-use crate::test_ui::ContextExt as _;
 use super::*;
 use crate::project_files::Outcome;
+#[cfg(test)]
+use crate::test_ui::ContextExt as _;
 
 fn deliver(app: &mut BenchUpApp, result: Result<Outcome, String>, ctx: &egui::Context) {
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -368,7 +368,9 @@ fn opening_a_saved_project_restores_undo_and_redo_in_the_app() {
     let mut doc = Document::default();
     for (y, label) in [(0., "First line"), (2., "Second line")] {
         let before = doc.model.clone();
-        doc.model.add_edge(DVec3::Y * y, DVec3::Y * y + DVec3::X).unwrap();
+        doc.model
+            .add_edge(DVec3::Y * y, DVec3::Y * y + DVec3::X)
+            .unwrap();
         doc.history.record(label, before, &doc.model);
     }
     assert!(doc.history.undo(&mut doc.model));
@@ -491,11 +493,7 @@ fn successful_save_continues_new_only_when_all_current_changes_were_saved() {
                 .add_edge(DVec3::Y, DVec3::Y + DVec3::X)
                 .unwrap();
         }
-        deliver(
-            &mut app,
-            Ok(Outcome::Saved(Some("saved.bup".into()))),
-            &ctx,
-        );
+        deliver(&mut app, Ok(Outcome::Saved(Some("saved.bup".into()))), &ctx);
         assert_eq!(app.doc.model.edges.is_empty(), !edited_during_save);
         assert_eq!(app.project.modified, edited_during_save);
         assert!(app.project.after_save.is_none());
@@ -617,7 +615,10 @@ fn cutting_plan_defaults_to_selection_and_blocks_other_file_actions_until_cancel
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
     assert!(app.project.cutting_plan_layout.allow_rotation);
     app.prepare_cut_report(CutReport::CuttingPlan);
-    assert_eq!(app.project.cut_report, Some((CutReport::CuttingPlan, false)));
+    assert_eq!(
+        app.project.cut_report,
+        Some((CutReport::CuttingPlan, false))
+    );
     assert!(app.project.blocked());
     app.project.cut_report = None;
     let edge = app.doc.model.add_edge(DVec3::ZERO, DVec3::X).unwrap();
@@ -636,7 +637,10 @@ fn cutting_plan_remembers_scope_and_falls_back_when_no_parts_are_selected() {
     let mut app = BenchUpApp::with_document(Document::default(), None, true);
     app.project.cutting_plan_selection_preference = Some(true);
     app.prepare_cut_report(CutReport::CuttingPlan);
-    assert_eq!(app.project.cut_report, Some((CutReport::CuttingPlan, false)));
+    assert_eq!(
+        app.project.cut_report,
+        Some((CutReport::CuttingPlan, false))
+    );
     assert_eq!(app.project.cutting_plan_selection_preference, Some(true));
     app.project.cut_report = None;
     let edge = app.doc.model.add_edge(DVec3::ZERO, DVec3::X).unwrap();
@@ -646,7 +650,10 @@ fn cutting_plan_remembers_scope_and_falls_back_when_no_parts_are_selected() {
     app.project.cut_report = None;
     app.project.cutting_plan_selection_preference = Some(false);
     app.prepare_cut_report(CutReport::CuttingPlan);
-    assert_eq!(app.project.cut_report, Some((CutReport::CuttingPlan, false)));
+    assert_eq!(
+        app.project.cut_report,
+        Some((CutReport::CuttingPlan, false))
+    );
     app.project.cut_report = None;
     app.new_model(&ctx);
     assert_eq!(app.project.cutting_plan_selection_preference, Some(false));
@@ -661,7 +668,10 @@ fn cutting_plan_export_failure_preserves_project_selection_and_history() {
     app.project.path = Some("original.bup".into());
     app.project.modified = true;
     let before = app.doc.model.clone();
-    app.queue_pdf_export(&ctx, pdf_export::Kind::CutReport(CutReport::CuttingPlan, true));
+    app.queue_pdf_export(
+        &ctx,
+        pdf_export::Kind::CutReport(CutReport::CuttingPlan, true),
+    );
     for _ in 0..100 {
         app.poll_project(&ctx);
         if app.project.pending.is_none() {
@@ -728,7 +738,10 @@ fn recent_project_uses_unsaved_changes_protection() {
     app.remember_recent_project(None);
     app.project.modified = true;
     app.request_project(projects::Action::Recent(0), &ctx);
-    assert!(matches!(app.project.confirm, Some(projects::Action::Recent(0))));
+    assert!(matches!(
+        app.project.confirm,
+        Some(projects::Action::Recent(0))
+    ));
     assert!(app.project.pending.is_none());
 }
 
@@ -740,11 +753,22 @@ fn tools_pdf_loading_precedes_validation_and_blocks_duplicate_requests() {
         let before = app.doc.clone();
         app.queue_pdf_export(&ctx, pdf_export::Kind::CutReport(report, false));
         assert!(app.project.blocked());
-        assert!(app.project.error.is_none(), "validation must happen after entering loading state");
+        assert!(
+            app.project.error.is_none(),
+            "validation must happen after entering loading state"
+        );
         app.export_time_estimates(&ctx);
         app.queue_pdf_export(&ctx, pdf_export::Kind::CutReport(report, false));
-        assert!(matches!(app.project.operation, projects::Operation::CutReport(value) if value == report));
-        let result = app.project.pending.as_ref().unwrap().recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(
+            matches!(app.project.operation, projects::Operation::CutReport(value) if value == report)
+        );
+        let result = app
+            .project
+            .pending
+            .as_ref()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap();
         assert!(result.is_err(), "empty projects produce a report warning");
         deliver(&mut app, result, &ctx);
         assert!(app.project.pending.is_none());

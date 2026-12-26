@@ -76,7 +76,10 @@ impl Socket {
                     use tungstenite::{Message, client::IntoClientRequest, stream::MaybeTlsStream};
                     let _ = rustls::crypto::ring::default_provider().install_default();
                     let request = url.into_client_request().map_err(|e| e.to_string())?;
-                    let host = request.uri().host().ok_or(tr!("realtime.websocket_host_missing"))?;
+                    let host = request
+                        .uri()
+                        .host()
+                        .ok_or(tr!("realtime.websocket_host_missing"))?;
                     let port = request.uri().port_u16().unwrap_or(
                         if request.uri().scheme_str() == Some("wss") {
                             443
@@ -147,7 +150,9 @@ impl Socket {
                                 }
                                 ctx.request_repaint();
                             }
-                            Ok(Message::Close(_)) => return Err(tr!("realtime.websocket_disconnected").into()),
+                            Ok(Message::Close(_)) => {
+                                return Err(tr!("realtime.websocket_disconnected").into());
+                            }
                             Ok(_) => {
                                 let _ = socket.flush();
                             }

@@ -1,7 +1,7 @@
-use benchup_core::tr;
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
 use crate::{icons, theme::Palette};
+use benchup_core::tr;
 use eframe::egui::{self, Color32, Margin, Stroke};
 
 const RESIZE_OUTSET: f32 = 6.;

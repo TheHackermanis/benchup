@@ -165,11 +165,17 @@ pub fn apply(ctx: &egui::Context) {
     );
     fonts.font_data.insert(
         "benchup.chinese".into(),
-        egui::FontData::from_static(include_bytes!("../../../assets/fonts/NotoSansSC-Regular.otf")).into(),
+        egui::FontData::from_static(include_bytes!(
+            "../../../assets/fonts/NotoSansSC-Regular.otf"
+        ))
+        .into(),
     );
     fonts.font_data.insert(
         "benchup.roboto".into(),
-        egui::FontData::from_static(include_bytes!("../../../assets/fonts/Roboto[wdth,wght].ttf")).into(),
+        egui::FontData::from_static(include_bytes!(
+            "../../../assets/fonts/Roboto[wdth,wght].ttf"
+        ))
+        .into(),
     );
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
         fonts
@@ -189,7 +195,8 @@ pub fn apply(ctx: &egui::Context) {
 }
 
 pub fn restore_preference(ctx: &egui::Context, storage: Option<&dyn eframe::Storage>) {
-    let saved = storage.and_then(|storage| crate::identity::preference_string(storage, PREFERENCE_KEY));
+    let saved =
+        storage.and_then(|storage| crate::identity::preference_string(storage, PREFERENCE_KEY));
     let preference = match saved.as_deref() {
         Some("light") => egui::ThemePreference::Light,
         Some("dark") => egui::ThemePreference::Dark,

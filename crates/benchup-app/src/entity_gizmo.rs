@@ -1,7 +1,7 @@
-use benchup_core::tr;
+use super::*;
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
-use super::*;
+use benchup_core::tr;
 
 const AXES: [Axis; 3] = [Axis::X, Axis::Y, Axis::Z];
 const AXIS_NAMES: [&str; 3] = ["X", "Y", "Z"];
@@ -161,7 +161,9 @@ impl BenchUpApp {
             egui::WidgetInfo::labeled(egui::Role::Label, ui.is_enabled(), &summary)
         });
         response.on_hover_ui(|ui| {
-            ui.text_label(tr!("entity_gizmo.solid_lengths_along_world_axes_orientation_follows_the"));
+            ui.text_label(tr!(
+                "entity_gizmo.solid_lengths_along_world_axes_orientation_follows_the"
+            ));
             for label in &labels {
                 ui.text_monospace(label);
             }

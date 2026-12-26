@@ -7,7 +7,11 @@ pub(super) fn fits(stock: &JointStock, settings: &JointSettings) -> bool {
     fits_bounds(stock.geometry, stock.bounds, settings)
 }
 
-pub(super) fn fits_bounds(geometry: JoineryOverlap, bounds: [(DVec3, DVec3); 2], settings: &JointSettings) -> bool {
+pub(super) fn fits_bounds(
+    geometry: JoineryOverlap,
+    bounds: [(DVec3, DVec3); 2],
+    settings: &JointSettings,
+) -> bool {
     if !settings.valid() {
         return false;
     }
@@ -35,9 +39,8 @@ pub(super) fn fits_bounds(geometry: JoineryOverlap, bounds: [(DVec3, DVec3); 2],
             return false;
         }
     }
-    let forward = joint_direction(bounds[0], bounds[1], lo, hi, d).unwrap_or(
-        bounds[0].0[d] + bounds[0].1[d] <= bounds[1].0[d] + bounds[1].1[d],
-    );
+    let forward = joint_direction(bounds[0], bounds[1], lo, hi, d)
+        .unwrap_or(bounds[0].0[d] + bounds[0].1[d] <= bounds[1].0[d] + bounds[1].1[d]);
     bounds.iter().enumerate().all(|(i, bounds)| {
         if settings.kind == JointKind::Groove && i == 0 {
             return true;
@@ -179,40 +182,93 @@ fn pocket(
 /// subtraction otherwise splits every previous rounded wall for every insert.
 /// Angled intersections, previously machined stock and multi-colored planes
 /// retain the general solid-boolean path below.
-fn cut_box(stock: &JointStock, settings: &JointSettings, incoming: &[Polygon], member: usize,
-    tools: &[Vec<Polygon>], lower: bool) -> Option<Vec<Polygon>> {
+fn cut_box(
+    stock: &JointStock,
+    settings: &JointSettings,
+    incoming: &[Polygon],
+    member: usize,
+    tools: &[Vec<Polygon>],
+    lower: bool,
+) -> Option<Vec<Polygon>> {
     let (lo, hi) = stock.geometry.bounds;
     let (d, u) = (settings.depth_axis, settings.width_axis);
     let v = 3 - d - u;
     let (mut a, mut b) = stock.bounds[member];
-    if [u, v].into_iter().any(|axis| a[axis] < lo[axis] - EPS || b[axis] > hi[axis] + EPS)
-        || (lower && b[d] > hi[d] + EPS) || (!lower && a[d] < lo[d] - EPS) { return None; }
+    if [u, v]
+        .into_iter()
+        .any(|axis| a[axis] < lo[axis] - EPS || b[axis] > hi[axis] + EPS)
+        || (lower && b[d] > hi[d] + EPS)
+        || (!lower && a[d] < lo[d] - EPS)
+    {
+        return None;
+    }
     let local = |p| stock.geometry.frame.local(stock.frame.world(p));
     let mut colors = [None; 6];
     let mut seen = [false; 6];
     for polygon in incoming {
         let points: Vec<_> = polygon.vertices.iter().copied().map(local).collect();
-        let plane = (0..6).find(|&plane| points.iter().all(|p|
-            (p[plane / 2] - if plane % 2 == 0 { a[plane / 2] } else { b[plane / 2] }).abs() <= EPS))?;
-        if seen[plane] && colors[plane] != polygon.color { return None; }
+        let plane = (0..6).find(|&plane| {
+            points.iter().all(|p| {
+                (p[plane / 2]
+                    - if plane % 2 == 0 {
+                        a[plane / 2]
+                    } else {
+                        b[plane / 2]
+                    })
+                .abs()
+                    <= EPS
+            })
+        })?;
+        if seen[plane] && colors[plane] != polygon.color {
+            return None;
+        }
         seen[plane] = true;
         colors[plane] = polygon.color;
     }
-    if !seen.into_iter().all(|seen| seen) { return None; }
+    if !seen.into_iter().all(|seen| seen) {
+        return None;
+    }
     let expected = (b - a).element_product();
     // Confirm the incoming shell is still the complete rectangular stock.
-    let frame_scale = stock.frame.world(DVec3::X).distance(stock.frame.world(DVec3::ZERO));
-    if (csg::volume(incoming).abs() * frame_scale.powi(3) - expected).abs() > expected * 1e-8 { return None; }
+    let frame_scale = stock
+        .frame
+        .world(DVec3::X)
+        .distance(stock.frame.world(DVec3::ZERO));
+    if (csg::volume(incoming).abs() * frame_scale.powi(3) - expected).abs() > expected * 1e-8 {
+        return None;
+    }
     let seam = (lo[d] + hi[d]) * 0.5;
-    if lower { b[d] = seam; } else { a[d] = seam; }
-    let mut shell = prism(box_points(a, b).map(|p| stock.geometry.frame.world(p)), stock.frame).ok()?;
-    let face_index = shell.iter().position(|face| face.vertices.iter().all(|p| (local(*p)[d] - seam).abs() <= EPS))?;
+    if lower {
+        b[d] = seam;
+    } else {
+        a[d] = seam;
+    }
+    let mut shell = prism(
+        box_points(a, b).map(|p| stock.geometry.frame.world(p)),
+        stock.frame,
+    )
+    .ok()?;
+    let face_index = shell.iter().position(|face| {
+        face.vertices
+            .iter()
+            .all(|p| (local(*p)[d] - seam).abs() <= EPS)
+    })?;
     let opening_face = shell.remove(face_index);
     for face in &mut shell {
         let points: Vec<_> = face.vertices.iter().copied().map(local).collect();
         let (original_a, original_b) = stock.bounds[member];
-        if let Some(plane) = (0..6).find(|&plane| points.iter().all(|p|
-            (p[plane / 2] - if plane % 2 == 0 { original_a[plane / 2] } else { original_b[plane / 2] }).abs() <= EPS)) {
+        if let Some(plane) = (0..6).find(|&plane| {
+            points.iter().all(|p| {
+                (p[plane / 2]
+                    - if plane % 2 == 0 {
+                        original_a[plane / 2]
+                    } else {
+                        original_b[plane / 2]
+                    })
+                .abs()
+                    <= EPS
+            })
+        }) {
             face.color = colors[plane];
         }
     }
@@ -224,7 +280,9 @@ fn cut_box(stock: &JointStock, settings: &JointSettings, incoming: &[Polygon], m
             let mut clipped = Vec::new();
             for (&p, &q) in points.iter().zip(points.iter().cycle().skip(1)) {
                 let side = |p: DVec3| if lower { seam - p[d] } else { p[d] - seam };
-                if side(p) >= -EPS { clipped.push(p); }
+                if side(p) >= -EPS {
+                    clipped.push(p);
+                }
                 if (side(p) > 0. && side(q) < 0.) || (side(p) < 0. && side(q) > 0.) {
                     clipped.push(p.lerp(q, side(p) / (side(p) - side(q))));
                 }
@@ -232,44 +290,90 @@ fn cut_box(stock: &JointStock, settings: &JointSettings, incoming: &[Polygon], m
             for p in &mut clipped {
                 if (p[d] - seam).abs() <= EPS {
                     p[d] = seam;
-                    if !opening.iter().any(|q| q.distance(*p) <= EPS) { opening.push(*p); }
+                    if !opening.iter().any(|q| q.distance(*p) <= EPS) {
+                        opening.push(*p);
+                    }
                 }
             }
-            if clipped.len() < 3 || clipped.iter().all(|p| (p[d] - seam).abs() <= EPS) { continue; }
-            let mut wall = Polygon::new(clipped.into_iter().map(|p|
-                stock.frame.local(stock.geometry.frame.world(p))).collect(), face.color, stock.frame.epsilon)?;
+            if clipped.len() < 3 || clipped.iter().all(|p| (p[d] - seam).abs() <= EPS) {
+                continue;
+            }
+            let mut wall = Polygon::new(
+                clipped
+                    .into_iter()
+                    .map(|p| stock.frame.local(stock.geometry.frame.world(p)))
+                    .collect(),
+                face.color,
+                stock.frame.epsilon,
+            )?;
             wall.flip();
             shell.push(wall);
         }
-        if opening.len() < 3 { return None; }
+        if opening.len() < 3 {
+            return None;
+        }
         let center = opening.iter().copied().sum::<DVec3>() / opening.len() as f64;
-        opening.sort_by(|a, b| (a[v] - center[v]).atan2(a[u] - center[u])
-            .total_cmp(&(b[v] - center[v]).atan2(b[u] - center[u])));
-        holes.push(opening.into_iter().map(|p| stock.geometry.frame.world(p)).collect::<Vec<_>>());
+        opening.sort_by(|a, b| {
+            (a[v] - center[v])
+                .atan2(a[u] - center[u])
+                .total_cmp(&(b[v] - center[v]).atan2(b[u] - center[u]))
+        });
+        holes.push(
+            opening
+                .into_iter()
+                .map(|p| stock.geometry.frame.world(p))
+                .collect::<Vec<_>>(),
+        );
     }
     // Triangulate the one planar face with all openings together. The ordinary
     // solid output still merges coplanar triangles and validates the result.
     let mut mesh = Model::default();
     let mut rings = Vec::new();
-    for points in std::iter::once(opening_face.vertices.iter().map(|p| stock.frame.world(*p)).collect()).chain(holes) {
+    for points in std::iter::once(
+        opening_face
+            .vertices
+            .iter()
+            .map(|p| stock.frame.world(*p))
+            .collect(),
+    )
+    .chain(holes)
+    {
         let mut ring = Vec::new();
         for point in points {
             let id = mesh.id();
-            mesh.vertices.insert(id, crate::Vertex { id, position: point });
+            mesh.vertices.insert(
+                id,
+                crate::Vertex {
+                    id,
+                    position: point,
+                },
+            );
             ring.push(id);
         }
         rings.push(ring);
     }
-    let face = crate::Face { id: 0, vertices: rings.remove(0), holes: rings };
+    let face = crate::Face {
+        id: 0,
+        vertices: rings.remove(0),
+        holes: rings,
+    };
     let triangles = mesh.face_triangles(&face);
-    if triangles.is_empty() { return None; }
+    if triangles.is_empty() {
+        return None;
+    }
     for triangle in triangles {
         // Aligned openings can produce collapsed triangulation fragments from
         // floating-point roundoff. Discard them as the solid importer does.
-        let Some(mut polygon) = Polygon::new(triangle.map(|p| stock.frame.local(p)).to_vec(), opening_face.color, stock.frame.epsilon) else {
+        let Some(mut polygon) = Polygon::new(
+            triangle.map(|p| stock.frame.local(p)).to_vec(),
+            opening_face.color,
+            stock.frame.epsilon,
+        ) else {
             continue;
         };
-        if polygon.normal.dot(opening_face.normal) < 0. { polygon.flip(); }
+        if polygon.normal.dot(opening_face.normal) < 0. {
+            polygon.flip();
+        }
         shell.push(polygon);
     }
     Some(shell)
@@ -292,9 +396,19 @@ pub(super) fn cut(
     for (i, solid) in solids.iter_mut().enumerate() {
         let rounded = matches!(settings.kind, JointKind::Biscuit | JointKind::Domino);
         let count = if rounded { settings.pocket_count } else { 1 };
-        let tools = (0..count).map(|index| pocket(stock, settings, index,
-            if i == 1 { settings.clearance } else { 0. })).collect::<Result<Vec<_>, _>>()?;
-        if rounded && let Some(result) = cut_box(stock, settings, solid, i, &tools, (i == 0) == forward) {
+        let tools = (0..count)
+            .map(|index| {
+                pocket(
+                    stock,
+                    settings,
+                    index,
+                    if i == 1 { settings.clearance } else { 0. },
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if rounded
+            && let Some(result) = cut_box(stock, settings, solid, i, &tools, (i == 0) == forward)
+        {
             *solid = result;
             continue;
         }
@@ -359,34 +473,101 @@ mod tests {
             for count in [1, 4, 16] {
                 let mut model = Model::default();
                 let members = [
-                    super::super::tests::board_at(&mut model, DVec3::ZERO, DVec3::new(0.3, 0.8, 0.04), false),
-                    super::super::tests::board_at(&mut model, DVec3::new(0.25, 0., 0.), DVec3::new(0.55, 0.8, 0.04), false),
+                    super::super::tests::board_at(
+                        &mut model,
+                        DVec3::ZERO,
+                        DVec3::new(0.3, 0.8, 0.04),
+                        false,
+                    ),
+                    super::super::tests::board_at(
+                        &mut model,
+                        DVec3::new(0.25, 0., 0.),
+                        DVec3::new(0.55, 0.8, 0.04),
+                        false,
+                    ),
                 ];
                 let stock = JointStock::new(&model, members).unwrap();
-                let settings = JointSettings { kind, pocket_count: count, ..Default::default() };
+                let settings = JointSettings {
+                    kind,
+                    pocket_count: count,
+                    ..Default::default()
+                };
                 let (lo, hi) = stock.geometry.bounds;
                 let seam = (lo.x + hi.x) * 0.5;
                 for member in 0..2 {
-                    let tools = (0..count).map(|index| pocket(&stock, &settings, index,
-                        if member == 1 { settings.clearance } else { 0. }).unwrap()).collect::<Vec<_>>();
-                    let fast = cut_box(&stock, &settings, &stock.solids[member], member, &tools, member == 0)
-                        .unwrap_or_else(|| panic!("direct pocket cut failed: {kind:?}, count={count}, member={member}"));
+                    let tools = (0..count)
+                        .map(|index| {
+                            pocket(
+                                &stock,
+                                &settings,
+                                index,
+                                if member == 1 { settings.clearance } else { 0. },
+                            )
+                            .unwrap()
+                        })
+                        .collect::<Vec<_>>();
+                    let fast = cut_box(
+                        &stock,
+                        &settings,
+                        &stock.solids[member],
+                        member,
+                        &tools,
+                        member == 0,
+                    )
+                    .unwrap_or_else(|| {
+                        panic!("direct pocket cut failed: {kind:?}, count={count}, member={member}")
+                    });
                     let (mut l, mut h) = (lo, hi);
-                    if member == 0 { l.x = seam; } else { h.x = seam; }
-                    let half = prism(box_points(l, h).map(|p| stock.geometry.frame.world(p)), stock.frame).unwrap();
-                    let waste = csg::apply(stock.overlap.clone(), half, Boolean::Intersect, stock.frame.epsilon).unwrap();
-                    let mut reference = csg::apply(stock.solids[member].clone(), waste, Boolean::Difference, stock.frame.epsilon).unwrap();
-                    for tool in tools {
-                        reference = csg::apply(reference, tool, Boolean::Difference, stock.frame.epsilon).unwrap();
+                    if member == 0 {
+                        l.x = seam;
+                    } else {
+                        h.x = seam;
                     }
-                    assert!((csg::volume(&fast) - csg::volume(&reference)).abs() < 1e-9,
-                        "{kind:?}, count={count}, member={member}");
+                    let half = prism(
+                        box_points(l, h).map(|p| stock.geometry.frame.world(p)),
+                        stock.frame,
+                    )
+                    .unwrap();
+                    let waste = csg::apply(
+                        stock.overlap.clone(),
+                        half,
+                        Boolean::Intersect,
+                        stock.frame.epsilon,
+                    )
+                    .unwrap();
+                    let mut reference = csg::apply(
+                        stock.solids[member].clone(),
+                        waste,
+                        Boolean::Difference,
+                        stock.frame.epsilon,
+                    )
+                    .unwrap();
+                    for tool in tools {
+                        reference =
+                            csg::apply(reference, tool, Boolean::Difference, stock.frame.epsilon)
+                                .unwrap();
+                    }
+                    assert!(
+                        (csg::volume(&fast) - csg::volume(&reference)).abs() < 1e-9,
+                        "{kind:?}, count={count}, member={member}"
+                    );
                     let mut result = Model::default();
-                    let id = solids::output(&mut result, fast.clone(), stock.frame, "Pocket result", false, true).unwrap().unwrap();
+                    let id = solids::output(
+                        &mut result,
+                        fast.clone(),
+                        stock.frame,
+                        "Pocket result",
+                        false,
+                        true,
+                    )
+                    .unwrap()
+                    .unwrap();
                     result.validate().unwrap();
                     assert!(result.solid_volume(id).unwrap() > 0.);
-                    assert!(cut_box(&stock, &settings, &fast, member, &[], member == 0).is_none(),
-                        "previously machined boards must keep their existing cuts");
+                    assert!(
+                        cut_box(&stock, &settings, &fast, member, &[], member == 0).is_none(),
+                        "previously machined boards must keep their existing cuts"
+                    );
                 }
             }
         }

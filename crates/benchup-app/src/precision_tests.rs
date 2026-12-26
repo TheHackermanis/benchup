@@ -84,7 +84,10 @@ fn space_inside_a_typed_dimension_separates_number_and_unit() {
         type_dimension(&mut h, "2 cm");
         assert_eq!(h.app.length_input, "2 cm", "{tool:?}");
         assert_eq!(h.app.tool, tool, "{tool:?}");
-        assert!(h.app.line_start.is_some() || h.app.drawing.is_some(), "{tool:?}");
+        assert!(
+            h.app.line_start.is_some() || h.app.drawing.is_some(),
+            "{tool:?}"
+        );
         // Esc still cancels a dimension that contains spaces.
         h.key(Key::Escape);
         assert!(h.app.length_input.is_empty(), "{tool:?}");
@@ -574,14 +577,20 @@ fn rectangle_keeps_the_cursor_size_for_an_untyped_side() {
     h.app.set_tool(Tool::Rectangle);
     h.click(h.at(DVec3::ZERO));
     let corner = h.at(DVec3::new(0.3, 0.4, 0.));
-    h.frame(vec![egui::Event::PointerMoved(corner)], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(corner)],
+        egui::Modifiers::NONE,
+    );
     type_dimension(&mut h, "50cm");
     let points = h.app.precise_drawing_points().unwrap();
     let width = points[0].distance(points[1]);
     let height = points[1].distance(points[2]);
     assert!((width - 0.5).abs() < 1e-9, "{width}");
     assert!(height > 1e-3, "{height}");
-    assert!((height - h.app.raw_drawing_points()[1].distance(h.app.raw_drawing_points()[2])).abs() < 1e-9);
+    assert!(
+        (height - h.app.raw_drawing_points()[1].distance(h.app.raw_drawing_points()[2])).abs()
+            < 1e-9
+    );
 }
 
 #[test]
@@ -637,7 +646,10 @@ fn invalid_rectangle_side_is_reported_and_blocks_the_commit() {
     h.app.set_tool(Tool::Rectangle);
     h.click(h.at(DVec3::ZERO));
     let corner = h.at(DVec3::new(0.3, 0.4, 0.));
-    h.frame(vec![egui::Event::PointerMoved(corner)], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(corner)],
+        egui::Modifiers::NONE,
+    );
     for input in ["5kg", "5kg,20cm", "20cm,5kg", "0m"] {
         h.app.length_input = input.into();
         assert!(h.app.precise_drawing_points().is_err(), "{input}");

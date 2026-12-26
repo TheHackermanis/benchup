@@ -206,7 +206,12 @@ fn rotation_acquires_its_own_reference_then_excludes_its_moving_geometry() {
     h.app.update_modeling(h.at(DVec3::X * 2.2));
     let edit = h.app.modeling.as_ref().unwrap();
     assert_eq!(edit.snap.unwrap().kind, Inference::Plane);
-    assert!((edit.value).abs() < 1e-4, "angle {}, snap {:?}", edit.value, edit.snap);
+    assert!(
+        (edit.value).abs() < 1e-4,
+        "angle {}, snap {:?}",
+        edit.value,
+        edit.snap
+    );
     assert!(edit.error.is_none());
 }
 
@@ -255,13 +260,16 @@ fn rotation_infers_a_tilted_surface_and_keeps_grid_targets_in_that_plane() {
     assert_eq!(h.app.doc.model, preview);
 }
 
-
 #[test]
 fn rotation_projects_external_corner_into_locked_plane_and_respects_edge_toggle() {
     let mut h = Harness::new();
     let pivot = DVec3::new(-0.7, -0.5, 0.4);
     let target = pivot + DVec3::new(0., 2., 1.);
-    h.app.doc.model.add_edge(target, target + DVec3::new(0.3, 0.2, 0.4)).unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(target, target + DVec3::new(0.3, 0.2, 0.4))
+        .unwrap();
     start(&mut h, pivot, DVec3::X, &[Key::ArrowUp]);
     h.app.snap_to_grid = false;
     h.app.update_modeling(h.at(target));

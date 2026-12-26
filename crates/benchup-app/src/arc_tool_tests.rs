@@ -122,7 +122,11 @@ fn arc_height_box_measures_the_sagitta_on_the_pointer_side() {
     snap.point = start + (end - start) * 0.25 + across * 0.3;
     h.app.snap = Some(snap);
     let (_, _, height) = h.app.arc_height_segment().unwrap();
-    let sagitta = h.app.arc_points(false).unwrap().iter()
+    let sagitta = h
+        .app
+        .arc_points(false)
+        .unwrap()
+        .iter()
         .map(|p| (*p - start).dot(across))
         .fold(0., f64::max);
     assert!((height - sagitta).abs() < 1e-2, "{height} vs {sagitta}");

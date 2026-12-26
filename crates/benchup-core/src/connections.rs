@@ -126,7 +126,9 @@ impl Member {
         model
             .copy_entities(&BTreeSet::from([id]))
             .solid_volume(id)?;
-        let geometry = model.object_contents(id).ok_or(tr!("core.connections.part_is_missing"))?;
+        let geometry = model
+            .object_contents(id)
+            .ok_or(tr!("core.connections.part_is_missing"))?;
         let entities = model.expand_entities(&BTreeSet::from([id]));
         let mut edges = BTreeMap::new();
         let mut planes = Vec::new();
@@ -270,15 +272,18 @@ impl Member {
 }
 impl Model {
     pub fn has_joinery_between(&self, members: [u64; 2]) -> bool {
-        self.connections.values().any(|connection|
+        self.connections.values().any(|connection| {
             matches!(connection.operation, ConnectionOperation::Joinery(_))
-                && (connection.members == members || connection.members == [members[1], members[0]]))
+                && (connection.members == members || connection.members == [members[1], members[0]])
+        })
     }
 
     pub fn add_connection(&mut self, mut connection: Connection) -> Result<u64, String> {
         if matches!(connection.operation, ConnectionOperation::Joinery(_)) {
             if self.has_joinery_between(connection.members) {
-                return Err(tr!("core.connections.these_pieces_already_have_a_wood_joint_edit").into());
+                return Err(
+                    tr!("core.connections.these_pieces_already_have_a_wood_joint_edit").into(),
+                );
             }
             let pair = BTreeSet::from(connection.members);
             if pair.len() != 2
@@ -288,7 +293,10 @@ impl Model {
                     .iter()
                     .any(|id| self.is_hidden(*id) || self.entity_in_context(*id) != Some(*id))
             {
-                return Err(tr!("core.connections.select_two_visible_editable_boards_in_the_current").into());
+                return Err(tr!(
+                    "core.connections.select_two_visible_editable_boards_in_the_current"
+                )
+                .into());
             }
         }
         let evaluation = connection.evaluate(self);
@@ -302,8 +310,8 @@ impl Model {
         // Projects saved by older versions can hold relations to boards that no
         // longer exist. They cannot be evaluated or selected, so clear them here.
         let objects = &self.objects;
-        self.connections.retain(|_, connection|
-            connection.members.iter().all(|id| objects.contains_key(id)));
+        self.connections
+            .retain(|_, connection| connection.members.iter().all(|id| objects.contains_key(id)));
         let id = self.id();
         self.connections.insert(id, connection);
         Ok(id)
@@ -398,7 +406,9 @@ impl Connection {
             .find(|d| d.length() > TOL)
             .map(|d| d.normalize())
         else {
-            result.errors.push(tr!("core.connections.degenerate_face").into());
+            result
+                .errors
+                .push(tr!("core.connections.degenerate_face").into());
             return result;
         };
         let v = face.normal.cross(u).normalize();
@@ -430,7 +440,9 @@ impl Connection {
         };
         let (ur, vr) = (overlap(u), overlap(v));
         if ur.1 - ur.0 <= TOL || vr.1 - vr.0 <= TOL {
-            result.errors.push(tr!("core.connections.no_shared_area_on_this_face").into());
+            result
+                .errors
+                .push(tr!("core.connections.no_shared_area_on_this_face").into());
             return result;
         }
         let (columns, rows) = match settings.pattern {
@@ -456,9 +468,9 @@ impl Connection {
                 available / (n.max(2) - 1) as f64
             };
             if n > 1 && step < settings.diameter - TOL {
-                result
-                    .errors
-                    .push(tr!("core.connections.fasteners_overlap_or_there_is_not_enough_space").into());
+                result.errors.push(
+                    tr!("core.connections.fasteners_overlap_or_there_is_not_enough_space").into(),
+                );
                 return result;
             }
         }
@@ -491,9 +503,9 @@ impl Connection {
                     continue;
                 };
                 if entry.abs() > TOL || exit <= TOL || start > exit + TOL || end <= exit + TOL {
-                    result
-                        .errors
-                        .push(tr!("core.connections.the_parts_have_no_usable_contact_in_this").into());
+                    result.errors.push(
+                        tr!("core.connections.the_parts_have_no_usable_contact_in_this").into(),
+                    );
                     continue;
                 }
                 let length = if settings.length > 0. {
@@ -503,10 +515,13 @@ impl Connection {
                 };
                 let mut warnings = Vec::new();
                 if length <= exit + TOL {
-                    warnings.push(tr!("core.connections.no_penetration_into_the_second_part").into());
+                    warnings
+                        .push(tr!("core.connections.no_penetration_into_the_second_part").into());
                 }
                 if length > end + TOL {
-                    warnings.push(tr!("core.connections.the_tip_protrudes_beyond_the_second_part").into());
+                    warnings.push(
+                        tr!("core.connections.the_tip_protrudes_beyond_the_second_part").into(),
+                    );
                 }
                 let interface = head + direction * exit;
                 let tip = head + direction * length;

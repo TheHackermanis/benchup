@@ -1,6 +1,6 @@
-use benchup_core::tr;
 use super::*;
 use benchup_core::ConstructionGuide;
+use benchup_core::tr;
 
 const GUIDE_COLOR: Color32 = Color32::from_rgb(0, 174, 214);
 /// Matches the eraser's pending highlight for faces and edges.
@@ -60,9 +60,17 @@ impl BenchUpApp {
             self.plane_lock()
                 .map_or(AxisConstraint::Axis(axis), AxisConstraint::Plane)
         });
-        let visible = |point| !self.snap_only_visible || self.picking_cache.marker_visible(
-            &self.face_cache, &self.entity_cache, &self.doc.camera, size, point, &BTreeSet::new(),
-        );
+        let visible = |point| {
+            !self.snap_only_visible
+                || self.picking_cache.marker_visible(
+                    &self.face_cache,
+                    &self.entity_cache,
+                    &self.doc.camera,
+                    size,
+                    point,
+                    &BTreeSet::new(),
+                )
+        };
         let mut nearby = vec![];
         for (_, guide) in self.doc.model.guides.iter().filter(|(id, _)| {
             !self.doc.model.is_hidden(**id)
@@ -237,21 +245,25 @@ impl BenchUpApp {
             .unwrap_or(&self.doc.model);
         let colors = Palette::for_painter(p);
         let erasing = match &self.gesture {
-            Some(Gesture { kind: GestureKind::Erase { ids }, .. }) => Some(ids),
+            Some(Gesture {
+                kind: GestureKind::Erase { ids },
+                ..
+            }) => Some(ids),
             _ => None,
         };
         for (id, guide) in model.guides.iter().filter(|(id, _)| !model.is_hidden(**id)) {
             let root = model.entity_in_context(*id);
             let hovered = self.hover.is_some() && self.hover == root;
-            let (color, width) = if erasing.is_some_and(|ids| root.is_some_and(|id| ids.contains(&id))) {
-                (ERASING_COLOR, 2.)
-            } else if self.entity_cache.selected(model, *id, &self.selected) {
-                (colors.accent, 2.5)
-            } else if hovered {
-                (colors.green, 2.)
-            } else {
-                (GUIDE_COLOR, 1.5)
-            };
+            let (color, width) =
+                if erasing.is_some_and(|ids| root.is_some_and(|id| ids.contains(&id))) {
+                    (ERASING_COLOR, 2.)
+                } else if self.entity_cache.selected(model, *id, &self.selected) {
+                    (colors.accent, 2.5)
+                } else if hovered {
+                    (colors.green, 2.)
+                } else {
+                    (GUIDE_COLOR, 1.5)
+                };
             self.paint_construction_guide(p, rect, guide, color, width);
         }
         if let Some(preview) = &self.paste_preview {

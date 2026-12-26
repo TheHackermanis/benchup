@@ -46,7 +46,11 @@ fn view_axes(view: &str) -> Option<(DVec3, DVec3, DVec3)> {
         "bottom" => DVec3::Z,
         _ => return None,
     };
-    let up_hint = if forward.z.abs() > 0.99 { DVec3::Y * -forward.z.signum() } else { DVec3::Z };
+    let up_hint = if forward.z.abs() > 0.99 {
+        DVec3::Y * -forward.z.signum()
+    } else {
+        DVec3::Z
+    };
     let right = forward.cross(up_hint).normalize();
     let up = right.cross(forward).normalize();
     Some((forward, right, up))
@@ -61,17 +65,43 @@ struct Canvas {
 impl Canvas {
     fn new(width: usize, height: usize) -> Self {
         let background = BACKGROUND.map(f64::from);
-        Self { width, height, color: vec![background; width * height], depth: vec![f64::INFINITY; width * height] }
+        Self {
+            width,
+            height,
+            color: vec![background; width * height],
+            depth: vec![f64::INFINITY; width * height],
+        }
     }
     fn triangle(&mut self, p: [[f64; 3]; 3], color: [f64; 3]) {
-        let min_x = p.iter().map(|v| v[0]).fold(f64::INFINITY, f64::min).floor().max(0.) as usize;
-        let max_x = p.iter().map(|v| v[0]).fold(f64::NEG_INFINITY, f64::max).ceil().min(self.width as f64 - 1.);
-        let min_y = p.iter().map(|v| v[1]).fold(f64::INFINITY, f64::min).floor().max(0.) as usize;
-        let max_y = p.iter().map(|v| v[1]).fold(f64::NEG_INFINITY, f64::max).ceil().min(self.height as f64 - 1.);
+        let min_x = p
+            .iter()
+            .map(|v| v[0])
+            .fold(f64::INFINITY, f64::min)
+            .floor()
+            .max(0.) as usize;
+        let max_x = p
+            .iter()
+            .map(|v| v[0])
+            .fold(f64::NEG_INFINITY, f64::max)
+            .ceil()
+            .min(self.width as f64 - 1.);
+        let min_y = p
+            .iter()
+            .map(|v| v[1])
+            .fold(f64::INFINITY, f64::min)
+            .floor()
+            .max(0.) as usize;
+        let max_y = p
+            .iter()
+            .map(|v| v[1])
+            .fold(f64::NEG_INFINITY, f64::max)
+            .ceil()
+            .min(self.height as f64 - 1.);
         if max_x < 0. || max_y < 0. {
             return;
         }
-        let area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
+        let area =
+            (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
         if area.abs() < 1e-12 {
             return;
         }
@@ -95,14 +125,25 @@ impl Canvas {
     }
     /// A line, hidden where something is in front of it by more than `bias`
     /// (`None` draws it on top of everything).
-    fn line(&mut self, a: [f64; 3], b: [f64; 3], color: [f64; 3], thickness: f64, bias: Option<f64>) {
+    fn line(
+        &mut self,
+        a: [f64; 3],
+        b: [f64; 3],
+        color: [f64; 3],
+        thickness: f64,
+        bias: Option<f64>,
+    ) {
         let length = (b[0] - a[0]).hypot(b[1] - a[1]);
         let steps = (length * 1.5).ceil().max(1.) as usize;
         let radius = (thickness / 2.).max(0.5);
         let reach = radius.ceil() as i64;
         for k in 0..=steps {
             let t = k as f64 / steps as f64;
-            let (x, y, z) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+            let (x, y, z) = (
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t,
+                a[2] + (b[2] - a[2]) * t,
+            );
             for dy in -reach..=reach {
                 for dx in -reach..=reach {
                     if ((dx * dx + dy * dy) as f64).sqrt() > radius {
@@ -124,12 +165,19 @@ impl Canvas {
         let glyphs: Vec<&[u8; GLYPH_H]> = text.chars().filter_map(glyph).collect();
         let advance = (GLYPH_W + 1) as f64 * scale;
         let width = advance * glyphs.len() as f64 - scale;
-        let (left, top) = (center[0] - width / 2., center[1] - GLYPH_H as f64 * scale / 2.);
+        let (left, top) = (
+            center[0] - width / 2.,
+            center[1] - GLYPH_H as f64 * scale / 2.,
+        );
         // A light plate behind the label keeps it readable over the model.
         let pad = scale * 1.5;
         let plate = BACKGROUND.map(f64::from);
-        for y in (top - pad).max(0.) as usize..((top + GLYPH_H as f64 * scale + pad).max(0.) as usize).min(self.height) {
-            for x in (left - pad).max(0.) as usize..((left + width + pad).max(0.) as usize).min(self.width) {
+        for y in (top - pad).max(0.) as usize
+            ..((top + GLYPH_H as f64 * scale + pad).max(0.) as usize).min(self.height)
+        {
+            for x in (left - pad).max(0.) as usize
+                ..((left + width + pad).max(0.) as usize).min(self.width)
+            {
                 self.color[y * self.width + x] = plate;
             }
         }
@@ -142,7 +190,9 @@ impl Canvas {
                     let x0 = left + n as f64 * advance + column as f64 * scale;
                     let y0 = top + row as f64 * scale;
                     for y in y0.max(0.) as usize..((y0 + scale).max(0.) as usize).min(self.height) {
-                        for x in x0.max(0.) as usize..((x0 + scale).max(0.) as usize).min(self.width) {
+                        for x in
+                            x0.max(0.) as usize..((x0 + scale).max(0.) as usize).min(self.width)
+                        {
                             self.color[y * self.width + x] = color;
                         }
                     }
@@ -175,53 +225,131 @@ impl Canvas {
 
 fn glyph(c: char) -> Option<&'static [u8; GLYPH_H]> {
     const DIGITS: [[u8; GLYPH_H]; 10] = [
-        [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
-        [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111],
-        [0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110],
-        [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-        [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-        [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
-        [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-        [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-        [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+        [
+            0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110,
+        ],
+        [
+            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        [
+            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111,
+        ],
+        [
+            0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110,
+        ],
+        [
+            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+        ],
+        [
+            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
+        ],
+        [
+            0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110,
+        ],
+        [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
+        ],
+        [
+            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
+        ],
+        [
+            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100,
+        ],
     ];
     const LETTERS: [[u8; GLYPH_H]; 26] = [
-        [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
-        [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
-        [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
-        [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
-        [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
-        [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01111],
-        [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        [0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100],
-        [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
-        [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
-        [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
-        [0b10001, 0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001],
-        [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
-        [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
-        [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
-        [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
-        [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
-        [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b10101, 0b01010],
-        [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
-        [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
-        [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
+        [
+            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110,
+        ],
+        [
+            0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110,
+        ],
+        [
+            0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110,
+        ],
+        [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
+        ],
+        [
+            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        [
+            0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01111,
+        ],
+        [
+            0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
+        ],
+        [
+            0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        [
+            0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100,
+        ],
+        [
+            0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001,
+        ],
+        [
+            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
+        ],
+        [
+            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
+        ],
+        [
+            0b10001, 0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001,
+        ],
+        [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000,
+        ],
+        [
+            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
+        ],
+        [
+            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
+        ],
+        [
+            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        [
+            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
+        ],
+        [
+            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100,
+        ],
+        [
+            0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b10101, 0b01010,
+        ],
+        [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001,
+        ],
+        [
+            0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100,
+        ],
+        [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111,
+        ],
     ];
     const DOT: [u8; GLYPH_H] = [0, 0, 0, 0, 0, 0b01100, 0b01100];
     const MINUS: [u8; GLYPH_H] = [0, 0, 0, 0b11111, 0, 0, 0];
     const SPACE: [u8; GLYPH_H] = [0; GLYPH_H];
     const COMMA: [u8; GLYPH_H] = [0, 0, 0, 0, 0b00110, 0b00100, 0b01000];
     const COLON: [u8; GLYPH_H] = [0, 0b01100, 0b01100, 0, 0b01100, 0b01100, 0];
-    const SLASH: [u8; GLYPH_H] = [0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000];
-    const OPEN: [u8; GLYPH_H] = [0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010];
-    const CLOSE: [u8; GLYPH_H] = [0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000];
+    const SLASH: [u8; GLYPH_H] = [
+        0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000,
+    ];
+    const OPEN: [u8; GLYPH_H] = [
+        0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010,
+    ];
+    const CLOSE: [u8; GLYPH_H] = [
+        0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000,
+    ];
     const PLUS: [u8; GLYPH_H] = [0, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0];
     const EQUALS: [u8; GLYPH_H] = [0, 0, 0b11111, 0, 0b11111, 0, 0];
     const QUESTION: [u8; GLYPH_H] = [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0, 0b00100];
@@ -229,7 +357,9 @@ fn glyph(c: char) -> Option<&'static [u8; GLYPH_H]> {
     const QUOTE: [u8; GLYPH_H] = [0b01010, 0b01010, 0, 0, 0, 0, 0];
     const APOSTROPHE: [u8; GLYPH_H] = [0b00100, 0b00100, 0, 0, 0, 0, 0];
     const DEGREE: [u8; GLYPH_H] = [0b01100, 0b10010, 0b10010, 0b01100, 0, 0, 0];
-    const HASH: [u8; GLYPH_H] = [0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010];
+    const HASH: [u8; GLYPH_H] = [
+        0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010,
+    ];
     match c {
         '0'..='9' => Some(&DIGITS[c as usize - '0' as usize]),
         'A'..='Z' => Some(&LETTERS[c as usize - 'A' as usize]),
@@ -303,17 +433,28 @@ fn png(width: u32, height: u32, rgb: &[u8]) -> Result<Vec<u8>, String> {
 
 fn label(length_mm: f64) -> String {
     let rounded = (length_mm * 10.).round() / 10.;
-    if (rounded - rounded.round()).abs() < 1e-9 { format!("{}", rounded.round() as i64) } else { format!("{rounded:.1}") }
+    if (rounded - rounded.round()).abs() < 1e-9 {
+        format!("{}", rounded.round() as i64)
+    } else {
+        format!("{rounded:.1}")
+    }
 }
 
 /// Render `model` from `view` at `width` x `height` pixels.
 pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rendered, String> {
-    let (forward, right, up) = view_axes(view).ok_or_else(|| format!("unknown view {view}; use one of {}", VIEWS.join(", ")))?;
+    let (forward, right, up) = view_axes(view)
+        .ok_or_else(|| format!("unknown view {view}; use one of {}", VIEWS.join(", ")))?;
     if !(MIN_SIZE..=MAX_SIZE).contains(&width) || !(MIN_SIZE..=MAX_SIZE).contains(&height) {
-        return Err(format!("the image must be between {MIN_SIZE} and {MAX_SIZE} pixels on each side"));
+        return Err(format!(
+            "the image must be between {MIN_SIZE} and {MAX_SIZE} pixels on each side"
+        ));
     }
     // Show the boards as they will be built: joints and profiles cut.
-    let evaluated = if model.has_machining() { model.evaluate_joinery().model } else { model.clone() };
+    let evaluated = if model.has_machining() {
+        model.evaluate_joinery().model
+    } else {
+        model.clone()
+    };
     let shown = |m: &Model, id: u64| !m.is_hidden(id);
     let faces: Vec<(u64, Vec<[DVec3; 3]>)> = evaluated
         .faces
@@ -323,13 +464,19 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         .collect();
     // An edge between two faces that meet almost flat is a facet of a curve,
     // not a corner: leave it out so curves read smooth.
-    let mut normals: std::collections::BTreeMap<(u64, u64), Vec<DVec3>> = std::collections::BTreeMap::new();
+    let mut normals: std::collections::BTreeMap<(u64, u64), Vec<DVec3>> =
+        std::collections::BTreeMap::new();
     for face in evaluated.faces.values().filter(|f| shown(&evaluated, f.id)) {
-        let Some(plane) = benchup_core::faces::plane(&evaluated, &face.vertices) else { continue };
+        let Some(plane) = benchup_core::faces::plane(&evaluated, &face.vertices) else {
+            continue;
+        };
         for ring in std::iter::once(&face.vertices).chain(&face.holes) {
             for (i, a) in ring.iter().enumerate() {
                 let b = ring[(i + 1) % ring.len()];
-                normals.entry(((*a).min(b), (*a).max(b))).or_default().push(plane.normal);
+                normals
+                    .entry(((*a).min(b), (*a).max(b)))
+                    .or_default()
+                    .push(plane.normal);
             }
         }
     }
@@ -355,7 +502,13 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         .filter(|(id, _)| shown(model, **id))
         .map(|(id, d)| {
             let [_, _, c, e] = d.layout(model);
-            Shown { id: *id, segments: d.segments(model), line: (c, e), label: d.label_position(model), length: d.length(model) }
+            Shown {
+                id: *id,
+                segments: d.segments(model),
+                line: (c, e),
+                label: d.label_position(model),
+                length: d.length(model),
+            }
         })
         .collect();
     let texts: Vec<(u64, DVec3, DVec3, String)> = model
@@ -365,7 +518,10 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         .map(|(id, t)| (*id, t.anchor.position(model), t.offset, t.text.clone()))
         .collect();
     // Fit everything drawn, with a margin.
-    let mut points: Vec<DVec3> = faces.iter().flat_map(|(_, t)| t.iter().flatten().copied()).collect();
+    let mut points: Vec<DVec3> = faces
+        .iter()
+        .flat_map(|(_, t)| t.iter().flatten().copied())
+        .collect();
     points.extend(edges.iter().flat_map(|(a, b)| [*a, *b]));
     for d in &dimensions {
         points.extend(d.segments.iter().flat_map(|(a, b)| [*a, *b]));
@@ -377,7 +533,10 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
     let mut canvas = Canvas::new(w, h);
     let empty = points.is_empty();
     let project_2d = |p: DVec3| (p.dot(right), p.dot(up));
-    let (mut lo, mut hi) = ((f64::INFINITY, f64::INFINITY), (f64::NEG_INFINITY, f64::NEG_INFINITY));
+    let (mut lo, mut hi) = (
+        (f64::INFINITY, f64::INFINITY),
+        (f64::NEG_INFINITY, f64::NEG_INFINITY),
+    );
     let mut depth_range = (f64::INFINITY, f64::NEG_INFINITY);
     for p in &points {
         let (x, y) = project_2d(*p);
@@ -392,15 +551,24 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         depth_range = (0., 1.);
     }
     let margin = 0.06;
-    let span = ((hi.0 - lo.0) / (1. - 2. * margin) / w as f64).max((hi.1 - lo.1) / (1. - 2. * margin) / h as f64).max(1e-9);
+    let span = ((hi.0 - lo.0) / (1. - 2. * margin) / w as f64)
+        .max((hi.1 - lo.1) / (1. - 2. * margin) / h as f64)
+        .max(1e-9);
     let center = ((lo.0 + hi.0) / 2., (lo.1 + hi.1) / 2.);
     let project = |p: DVec3| -> [f64; 3] {
         let (x, y) = project_2d(p);
-        [w as f64 / 2. + (x - center.0) / span, h as f64 / 2. - (y - center.1) / span, p.dot(forward)]
+        [
+            w as f64 / 2. + (x - center.0) / span,
+            h as f64 / 2. - (y - center.1) / span,
+            p.dot(forward),
+        ]
     };
     let light = (-forward + up * 0.6 - right * 0.35).normalize();
     for (id, triangles) in &faces {
-        let base = evaluated.face_colors.get(id).map_or(WOOD, |c| c.map(f64::from));
+        let base = evaluated
+            .face_colors
+            .get(id)
+            .map_or(WOOD, |c| c.map(f64::from));
         for t in triangles {
             let mut normal = (t[1] - t[0]).cross(t[2] - t[0]);
             if normal.length() < 1e-18 {
@@ -411,7 +579,10 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
                 normal = -normal;
             }
             let shade = 0.45 + 0.55 * normal.dot(light).max(0.);
-            canvas.triangle([project(t[0]), project(t[1]), project(t[2])], base.map(|c| c * shade));
+            canvas.triangle(
+                [project(t[0]), project(t[1]), project(t[2])],
+                base.map(|c| c * shade),
+            );
         }
     }
     let bias = (depth_range.1 - depth_range.0).max(1e-3) * 0.004 + span * 2.;
@@ -439,7 +610,12 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         canvas.text(&text, mid, scale, DIMENSION);
         let half_w = ((GLYPH_W + 1) * text.len()) as f64 * scale / 2. + scale;
         let half_h = GLYPH_H as f64 * scale / 2. + scale;
-        let rect = [mid[0] - half_w, mid[1] - half_h, mid[0] + half_w, mid[1] + half_h];
+        let rect = [
+            mid[0] - half_w,
+            mid[1] - half_h,
+            mid[0] + half_w,
+            mid[1] + half_h,
+        ];
         labels.push((*id, rect, [pa[0], pa[1], pb[0], pb[1]]));
     }
     let mut notes = Vec::new();
@@ -448,7 +624,11 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         let (p, q) = (project(*anchor), project(*anchor + *offset));
         canvas.line(p, q, TEXT_MARK, 1., None);
         // One line per line of the note, centred on the label point.
-        let lines: Vec<String> = text.lines().map(fold_text).filter(|l| !l.trim().is_empty()).collect();
+        let lines: Vec<String> = text
+            .lines()
+            .map(fold_text)
+            .filter(|l| !l.trim().is_empty())
+            .collect();
         let step = (GLYPH_H as f64 + 3.) * scale;
         let first = q[1] - step * (lines.len().max(1) - 1) as f64 / 2.;
         for (n, line) in lines.iter().enumerate() {
@@ -461,13 +641,18 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
         let half_w = ((GLYPH_W + 1) * widest) as f64 * scale / 2.;
         let half_h = GLYPH_H as f64 * scale / 2.;
         let last = first + step * (lines.len().max(1) - 1) as f64;
-        if q[0] - half_w < 0. || q[0] + half_w > w as f64 || first - half_h < 0. || last + half_h > h as f64 {
+        if q[0] - half_w < 0.
+            || q[0] + half_w > w as f64
+            || first - half_h < 0.
+            || last + half_h > h as f64
+        {
             note["cut_off"] = json!(true);
             cut_off.push(*id);
         }
         notes.push(note);
     }
-    let overlaps_rect = |r: &[f64; 4], s: &[f64; 4]| r[0] < s[2] && s[0] < r[2] && r[1] < s[3] && s[1] < r[3];
+    let overlaps_rect =
+        |r: &[f64; 4], s: &[f64; 4]| r[0] < s[2] && s[0] < r[2] && r[1] < s[3] && s[1] < r[3];
     let line_hits_rect = |l: &[f64; 4], r: &[f64; 4]| {
         (0..=32).any(|k| {
             let t = k as f64 / 32.;
@@ -496,11 +681,15 @@ pub fn render(model: &Model, view: &str, width: u32, height: u32) -> Result<Rend
     });
     if !cut_off.is_empty() {
         info["texts_cut_off"] = json!(cut_off);
-        info["texts_hint"] = json!("Part of these notes falls outside the image: shorten them, break them into lines, or render a larger image.");
+        info["texts_hint"] = json!(
+            "Part of these notes falls outside the image: shorten them, break them into lines, or render a larger image."
+        );
     }
     if !end_on.is_empty() {
         info["dimensions_end_on"] = json!(end_on);
-        info["note"] = json!("These dimensions point along the view direction and cannot be read in this view.");
+        info["note"] = json!(
+            "These dimensions point along the view direction and cannot be read in this view."
+        );
     }
     if empty {
         info["note"] = json!("The model is empty.");
@@ -517,11 +706,21 @@ pub fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
         out.push(TABLE[(n >> 18) as usize & 63] as char);
         out.push(TABLE[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -535,10 +734,22 @@ mod tests {
         let mut model = Model::default();
         let mut env = ToolEnv::default();
         for (name, args) in [
-            ("create_board", json!({"name": "Side", "origin_mm": [0, 0, 0], "size_mm": [18, 300, 900]})),
-            ("create_board", json!({"name": "Shelf", "origin_mm": [9, 0, 400], "size_mm": [500, 290, 18]})),
-            ("add_dimension", json!({"start_mm": [0, 0, 0], "end_mm": [0, 0, 900], "offset_mm": [-100, 0, 0], "axis": "z"})),
-            ("add_dimension", json!({"start_mm": [0, 0, 0], "end_mm": [0, 0, 900], "offset_mm": [-110, 0, 0], "axis": "z"})),
+            (
+                "create_board",
+                json!({"name": "Side", "origin_mm": [0, 0, 0], "size_mm": [18, 300, 900]}),
+            ),
+            (
+                "create_board",
+                json!({"name": "Shelf", "origin_mm": [9, 0, 400], "size_mm": [500, 290, 18]}),
+            ),
+            (
+                "add_dimension",
+                json!({"start_mm": [0, 0, 0], "end_mm": [0, 0, 900], "offset_mm": [-100, 0, 0], "axis": "z"}),
+            ),
+            (
+                "add_dimension",
+                json!({"start_mm": [0, 0, 0], "end_mm": [0, 0, 900], "offset_mm": [-110, 0, 0], "axis": "z"}),
+            ),
         ] {
             assert!(execute(&mut model, &Call::new("t", name, args), &mut env).ok);
         }
@@ -562,12 +773,23 @@ mod tests {
     fn long_notes_that_run_off_the_image_are_reported() {
         let mut model = shelf_with_dimensions();
         let mut env = ToolEnv::default();
-        for (name, text) in [("short", "Shelf"), ("long", "A NOTE FAR TOO LONG TO FIT ACROSS THIS SMALL IMAGE, WHICHEVER WAY IT IS DRAWN")] {
+        for (name, text) in [
+            ("short", "Shelf"),
+            (
+                "long",
+                "A NOTE FAR TOO LONG TO FIT ACROSS THIS SMALL IMAGE, WHICHEVER WAY IT IS DRAWN",
+            ),
+        ] {
             let args = json!({"text": text, "point_mm": [9, 0, 900], "offset_mm": [0, 0, 100]});
             assert!(execute(&mut model, &Call::new(name, "add_text", args), &mut env).ok);
         }
         let rendered = render(&model, "front", 300, 300).unwrap();
-        let cut: Vec<&Value> = rendered.info["texts"].as_array().unwrap().iter().filter(|n| n["cut_off"] == true).collect();
+        let cut: Vec<&Value> = rendered.info["texts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["cut_off"] == true)
+            .collect();
         assert_eq!(cut.len(), 1, "{}", rendered.info);
         assert!(cut[0]["text"].as_str().unwrap().starts_with("A NOTE"));
         assert_eq!(rendered.info["texts_cut_off"].as_array().unwrap().len(), 1);
@@ -580,10 +802,14 @@ mod tests {
         let overlaps = rendered.info["dimension_overlaps"].as_array().unwrap();
         assert_eq!(overlaps.len(), 1, "{}", rendered.info);
         // Something other than the background was drawn.
-        let mut decoder = flate2::read::ZlibDecoder::new(&rendered.png[41..rendered.png.len() - 16]);
+        let mut decoder =
+            flate2::read::ZlibDecoder::new(&rendered.png[41..rendered.png.len() - 16]);
         let mut raw = Vec::new();
         std::io::Read::read_to_end(&mut decoder, &mut raw).unwrap();
-        assert!(raw.chunks(3).any(|p| p.len() == 3 && p != BACKGROUND), "the image is blank");
+        assert!(
+            raw.chunks(3).any(|p| p.len() == 3 && p != BACKGROUND),
+            "the image is blank"
+        );
         // Seen from the side, the vertical dimensions read; from the top they are end-on.
         let top = render(&model, "top", 200, 200).unwrap();
         assert_eq!(top.info["dimensions_end_on"].as_array().unwrap().len(), 2);

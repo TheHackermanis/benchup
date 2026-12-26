@@ -1,6 +1,6 @@
 //! Image placement uses the same rectangle inference and locks as drawing.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 use benchup_core::{ImageAsset, ImageSettings, ReferenceImage};
 use std::{
     io::Cursor,
@@ -88,7 +88,9 @@ fn decode_image(
         .write_to(&mut png, image::ImageFormat::Png)
         .map_err(|e| e.to_string())?;
     if png.get_ref().len() > 32 * 1024 * 1024 {
-        return Err(tr!("image_tools.the_decoded_image_is_too_large_choose_a_smaller_image").into());
+        return Err(
+            tr!("image_tools.the_decoded_image_is_too_large_choose_a_smaller_image").into(),
+        );
     }
     Ok(ImportedImage {
         image: ReferenceImage {
@@ -251,7 +253,10 @@ impl BenchUpApp {
         replace: Option<u64>,
     ) -> bool {
         if self.images.pending.is_some() {
-            self.say(ctx, tr!("image_tools.finish_or_cancel_the_current_image_picker_first"));
+            self.say(
+                ctx,
+                tr!("image_tools.finish_or_cancel_the_current_image_picker_first"),
+            );
             return false;
         }
         let (sender, result) = mpsc::channel();
@@ -269,7 +274,10 @@ impl BenchUpApp {
             let result = (|| {
                 let Some(path) = rfd::FileDialog::new()
                     .set_title(tr!("image_tools.choose_reference_image"))
-                    .add_filter(tr!("image_tools.images_png_jpeg_webp"), &["png", "jpg", "jpeg", "webp"])
+                    .add_filter(
+                        tr!("image_tools.images_png_jpeg_webp"),
+                        &["png", "jpg", "jpeg", "webp"],
+                    )
                     .pick_file()
                 else {
                     return Ok(None);
@@ -296,7 +304,10 @@ impl BenchUpApp {
         wasm_bindgen_futures::spawn_local(async move {
             let result = if let Some(file) = rfd::AsyncFileDialog::new()
                 .set_title(tr!("image_tools.choose_reference_image"))
-                .add_filter(tr!("image_tools.images_png_jpeg_webp"), &["png", "jpg", "jpeg", "webp"])
+                .add_filter(
+                    tr!("image_tools.images_png_jpeg_webp"),
+                    &["png", "jpg", "jpeg", "webp"],
+                )
                 .pick_file()
                 .await
             {
@@ -349,7 +360,11 @@ impl BenchUpApp {
                         image.placement_offset = old.placement_offset;
                         self.doc.model.image_assets.insert(image.asset, asset);
                         self.doc.model.reference_images.insert(face, image);
-                        self.finish_context_state_edit(tr!("image_tools.replace_reference_image"), before, ctx);
+                        self.finish_context_state_edit(
+                            tr!("image_tools.replace_reference_image"),
+                            before,
+                            ctx,
+                        );
                     }
                 } else {
                     let points = pending.points.map(|p| p + image.placement_offset);
@@ -412,11 +427,21 @@ impl BenchUpApp {
             ui.heading(tr!("image_tools.reference_image"));
             Self::property_row(ui, tr!("app.file"), &source.name);
             let pixels = self.doc.model.image_assets[&source.asset].pixels;
-            Self::property_row(ui, tr!("screenshot_dialog.resolution"), &format!("{} × {}", pixels[0], pixels[1]));
+            Self::property_row(
+                ui,
+                tr!("screenshot_dialog.resolution"),
+                &format!("{} × {}", pixels[0], pixels[1]),
+            );
             ui.add_enabled_ui(!locked, |ui| {
-                sidebar::inspector_section(ui, tr!("image_tools.image"), "reference_image_appearance", true, |ui| {
-                    active = appearance_fields(ui, &mut edited.settings);
-                });
+                sidebar::inspector_section(
+                    ui,
+                    tr!("image_tools.image"),
+                    "reference_image_appearance",
+                    true,
+                    |ui| {
+                        active = appearance_fields(ui, &mut edited.settings);
+                    },
+                );
             });
             if locked {
                 ui.label(tr!("image_tools.unlock_the_image_to_edit_its_properties"));
@@ -494,9 +519,21 @@ fn appearance_fields(
         active = active.or(response);
     }
     for (key, label, value) in [
-        ("Flip horizontal", tr!("image_tools.flip_horizontal"), &mut settings.flip_horizontal),
-        ("Flip vertical", tr!("image_tools.flip_vertical"), &mut settings.flip_vertical),
-        ("Grayscale", tr!("image_tools.grayscale"), &mut settings.grayscale),
+        (
+            "Flip horizontal",
+            tr!("image_tools.flip_horizontal"),
+            &mut settings.flip_horizontal,
+        ),
+        (
+            "Flip vertical",
+            tr!("image_tools.flip_vertical"),
+            &mut settings.flip_vertical,
+        ),
+        (
+            "Grayscale",
+            tr!("image_tools.grayscale"),
+            &mut settings.grayscale,
+        ),
     ] {
         field(ui, key, label, |ui| ui.checkbox(value, ""));
     }

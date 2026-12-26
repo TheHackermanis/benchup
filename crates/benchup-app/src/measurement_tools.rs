@@ -1,5 +1,5 @@
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 use benchup_core::{Dimension, DimensionAnchor, angle_arc, angle_degrees};
 
 #[derive(Clone, Default)]
@@ -22,10 +22,9 @@ impl BenchUpApp {
         let (origin, direction) = match (self.tool, points.as_slice()) {
             // Like SketchUp, a tape started on an edge offsets a guide parallel
             // to that edge; from a point it extends along the tape.
-            (Tool::TapeMeasure, [start, end]) => (
-                *end,
-                reference.or_else(|| (*end - *start).try_normalize())?,
-            ),
+            (Tool::TapeMeasure, [start, end]) => {
+                (*end, reference.or_else(|| (*end - *start).try_normalize())?)
+            }
             (Tool::Protractor, [center, _, end]) => (*center, (*end - *center).try_normalize()?),
             _ => return None,
         };
@@ -44,25 +43,41 @@ impl BenchUpApp {
     }
 
     fn finish_measurement(&mut self, ctx: &egui::Context) {
-        let Some(mut m) = self.measurement.clone().filter(|m| m.complete) else { return; };
+        let Some(mut m) = self.measurement.clone().filter(|m| m.complete) else {
+            return;
+        };
         let angular = self.tool == Tool::Protractor;
-        if !angular && !self.create_guides { return; }
-        if let Some(normal) = self.plane_lock() { m.normal = normal.vector(); }
-        let guide = self.create_guides.then(|| self.measurement_guide()).flatten();
+        if !angular && !self.create_guides {
+            return;
+        }
+        if let Some(normal) = self.plane_lock() {
+            m.normal = normal.vector();
+        }
+        let guide = self
+            .create_guides
+            .then(|| self.measurement_guide())
+            .flatten();
         let before = self.doc.model.clone();
         let mut next = before.clone();
-        let adjusting = if angular { m.dimension_id.is_some() } else { m.guide_id.is_some() };
+        let adjusting = if angular {
+            m.dimension_id.is_some()
+        } else {
+            m.guide_id.is_some()
+        };
         let result = (|| -> Result<(), &'static str> {
             if angular {
                 if let Some(id) = m.dimension_id.filter(|id| next.dimensions.contains_key(id)) {
                     next.update_angular_dimension(id, m.points[0], m.points[1], m.points[2])?;
                 } else {
-                    m.dimension_id = Some(next.add_angular_dimension(m.points[0], m.points[1], m.points[2])?);
+                    m.dimension_id =
+                        Some(next.add_angular_dimension(m.points[0], m.points[1], m.points[2])?);
                 }
             }
             if let Some(guide) = guide {
                 let id = next.add_guide(guide.origin, guide.direction)?;
-                if let Some(previous) = m.guide_id { next.erase(&BTreeSet::from([previous])); }
+                if let Some(previous) = m.guide_id {
+                    next.erase(&BTreeSet::from([previous]));
+                }
                 m.guide_id = Some(id);
             }
             Ok(())
@@ -72,20 +87,38 @@ impl BenchUpApp {
             return;
         }
         self.doc.model = next;
-        self.finish_edit(if angular {
-            if adjusting { tr!("measurement_tools.adjust_angle_dimension") }
-            else { tr!("measurement_tools.add_angle_dimension") }
-        } else if adjusting { tr!("measurement_tools.adjust_guide") }
-        else { tr!("measurement_tools.add_guide") }, before, ctx);
+        self.finish_edit(
+            if angular {
+                if adjusting {
+                    tr!("measurement_tools.adjust_angle_dimension")
+                } else {
+                    tr!("measurement_tools.add_angle_dimension")
+                }
+            } else if adjusting {
+                tr!("measurement_tools.adjust_guide")
+            } else {
+                tr!("measurement_tools.add_guide")
+            },
+            before,
+            ctx,
+        );
         // Retain the completed measurement for exact-value adjustments. The
         // persistent annotation is painted by the dimension renderer only.
-        if m.dimension_id.is_some_and(|id| self.doc.model.dimensions.contains_key(&id)) {
+        if m.dimension_id
+            .is_some_and(|id| self.doc.model.dimensions.contains_key(&id))
+        {
             self.doc.display.dimensions = true;
             self.selected = BTreeSet::from([m.dimension_id.unwrap()]);
-        } else if angular { return; }
-        if m.guide_id.is_some_and(|id| self.doc.model.guides.contains_key(&id)) {
+        } else if angular {
+            return;
+        }
+        if m.guide_id
+            .is_some_and(|id| self.doc.model.guides.contains_key(&id))
+        {
             self.doc.display.guides = true;
-        } else if self.create_guides { return; }
+        } else if self.create_guides {
+            return;
+        }
         self.measurement = Some(m);
     }
 
@@ -134,7 +167,9 @@ impl BenchUpApp {
                 .get(1)
                 .copied()
                 .or(self.snap.map(|s| s.point))
-                .ok_or(tr!("measurement_tools.move_the_pointer_to_choose_a_direction_first"))?;
+                .ok_or(tr!(
+                    "measurement_tools.move_the_pointer_to_choose_a_direction_first"
+                ))?;
             let mut tape = endpoint - origin;
             // An edge-parallel guide is placed at the typed perpendicular offset.
             if let Some(reference) = m.reference_direction {
@@ -143,9 +178,9 @@ impl BenchUpApp {
                     tape = offset;
                 }
             }
-            let direction = tape
-                .try_normalize()
-                .ok_or(tr!("measurement_tools.move_the_pointer_to_choose_a_direction_first"))?;
+            let direction = tape.try_normalize().ok_or(tr!(
+                "measurement_tools.move_the_pointer_to_choose_a_direction_first"
+            ))?;
             Ok(origin + direction * length)
         }
     }
@@ -174,45 +209,87 @@ impl BenchUpApp {
     /// Place adjacent dimensions on the same annotation line, including its
     /// continuation beyond the measured span. Measurement endpoints stay fixed.
     fn dimension_placement_snap(
-        &self, pos: Pos2, center: DVec3, direction: DVec3, span: DVec3,
+        &self,
+        pos: Pos2,
+        center: DVec3,
+        direction: DVec3,
+        span: DVec3,
     ) -> Option<Snap> {
-        if !self.snap_to_measurements || !self.doc.snap_to_geometry { return None; }
+        if !self.snap_to_measurements || !self.doc.snap_to_geometry {
+            return None;
+        }
         let offset_allowed = |point: DVec3| {
             let delta = point - center;
             let offset = delta - direction * delta.dot(direction);
-            self.plane_lock().is_none_or(|axis| offset.dot(axis.vector()).abs() < 1e-6)
-                && self.single_axis_lock()
+            self.plane_lock()
+                .is_none_or(|axis| offset.dot(axis.vector()).abs() < 1e-6)
+                && self
+                    .single_axis_lock()
                     .filter(|axis| span.dot(axis.vector()).abs() < 1e-7)
                     .is_none_or(|axis| offset.cross(axis.vector()).length() < 1e-6)
         };
         if let Some(snap) = self.snap.filter(|snap| {
             matches!(snap.kind, Inference::GuidePoint | Inference::OnGuide)
                 && offset_allowed(snap.point)
-        }) { return Some(snap); }
-        if !self.doc.display.dimensions { return None; }
+        }) {
+            return Some(snap);
+        }
+        if !self.doc.display.dimensions {
+            return None;
+        }
         let size = dv(self.viewport.size());
         let cursor = dv(pos - self.viewport.min);
         let view = self.doc.camera.view(size);
         let ray = view.ray(cursor);
-        self.doc.model.dimensions.values()
-            .filter(|dimension| dimension.vertex.is_none()
-                && !self.entity_cache.get(dimension.id).hidden
-                && self.measurement.as_ref().and_then(|m| m.dimension_id) != Some(dimension.id)
-                && dimension.line_direction(&self.doc.model).cross(direction).length() < 1e-6)
+        self.doc
+            .model
+            .dimensions
+            .values()
+            .filter(|dimension| {
+                dimension.vertex.is_none()
+                    && !self.entity_cache.get(dimension.id).hidden
+                    && self.measurement.as_ref().and_then(|m| m.dimension_id) != Some(dimension.id)
+                    && dimension
+                        .line_direction(&self.doc.model)
+                        .cross(direction)
+                        .length()
+                        < 1e-6
+            })
             .filter_map(|dimension| {
                 let [_, _, a, _] = dimension.layout(&self.doc.model);
                 let point = ray.axis(a, direction)?;
-                if !offset_allowed(point) { return None; }
+                if !offset_allowed(point) {
+                    return None;
+                }
                 let distance = view.project(point)?.distance(cursor);
-                if distance >= 10. { return None; }
+                if distance >= 10. {
+                    return None;
+                }
                 let visible = if self.snap_only_visible {
-                    self.picking_cache.marker_visible(&self.face_cache, &self.entity_cache,
-                        &self.doc.camera, size, point, &BTreeSet::new())
+                    self.picking_cache.marker_visible(
+                        &self.face_cache,
+                        &self.entity_cache,
+                        &self.doc.camera,
+                        size,
+                        point,
+                        &BTreeSet::new(),
+                    )
                 } else {
-                    self.picking_cache.visible(&self.face_cache, &self.entity_cache,
-                        &self.doc.camera, size, point)
+                    self.picking_cache.visible(
+                        &self.face_cache,
+                        &self.entity_cache,
+                        &self.doc.camera,
+                        size,
+                        point,
+                    )
                 };
-                visible.then_some((distance, Snap { point, kind: Inference::OnGuide }))
+                visible.then_some((
+                    distance,
+                    Snap {
+                        point,
+                        kind: Inference::OnGuide,
+                    },
+                ))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, snap)| snap)
@@ -299,7 +376,8 @@ impl BenchUpApp {
             }
             if let Some(snap) = placement_snap {
                 let delta = snap.point - center;
-                self.measurement.as_mut().unwrap().offset = delta - direction * delta.dot(direction);
+                self.measurement.as_mut().unwrap().offset =
+                    delta - direction * delta.dot(direction);
                 self.snap = Some(snap);
             }
         }
@@ -508,7 +586,9 @@ impl BenchUpApp {
                     tr!("measurement_tools.guide_created_type_a_value_enter_to_adjust")
                 }
                 (false, Some((true, _))) => {
-                    tr!("measurement_tools.measurement_complete_click_to_start_another_ctrl_command")
+                    tr!(
+                        "measurement_tools.measurement_complete_click_to_start_another_ctrl_command"
+                    )
                 }
                 (true, Some((false, 1))) if self.tool == Tool::TapeMeasure => {
                     tr!("measurement_tools.create_guide_click_to_place_or_type_distance")
@@ -520,7 +600,9 @@ impl BenchUpApp {
                     tr!("measurement_tools.create_guides_click_a_reference_edge_or_point")
                 }
                 (false, _) => {
-                    tr!("measurement_tools.measure_only_click_measurement_points_ctrl_command_toggles")
+                    tr!(
+                        "measurement_tools.measure_only_click_measurement_points_ctrl_command_toggles"
+                    )
                 }
             };
         }
@@ -540,7 +622,9 @@ impl BenchUpApp {
             (Tool::Protractor, 1) => {
                 tr!("measurement_tools.click_a_baseline_point_arrow_keys_lock_axes")
             }
-            (Tool::Protractor, 2) => tr!("measurement_tools.click_the_angle_point_arrow_keys_lock_axes"),
+            (Tool::Protractor, 2) => {
+                tr!("measurement_tools.click_the_angle_point_arrow_keys_lock_axes")
+            }
             (Tool::Dimensions, 1) => {
                 tr!("measurement_tools.click_the_second_endpoint_arrow_keys_align_x")
             }
@@ -670,26 +754,49 @@ impl BenchUpApp {
     /// Egui glyphs require screen layout. Keep this fallback bounded to one
     /// label and one cached BVH query per dimension; arcs stay on the GPU.
     pub(super) fn paint_resident_angle_labels(&self, p: &egui::Painter, rect: Rect, model: &Model) {
-        if !self.doc.display.dimensions { return; }
+        if !self.doc.display.dimensions {
+            return;
+        }
         let colors = Palette::for_painter(p);
         for dimension in model.dimensions.values().filter(|d| {
             d.vertex.is_some() && self.entity_cache.get(d.id).displayed(&self.doc.display)
         }) {
             let anchor = dimension.label_position(model);
-            if !self.picking_cache.visible(&self.face_cache, &self.entity_cache,
-                &self.doc.camera, dv(rect.size()), anchor) { continue; }
-            let Some(at) = self.doc.camera.project(anchor, dv(rect.size())) else { continue; };
-            let color = if self.entity_cache.selected(model, dimension.id, &self.selected) {
+            if !self.picking_cache.visible(
+                &self.face_cache,
+                &self.entity_cache,
+                &self.doc.camera,
+                dv(rect.size()),
+                anchor,
+            ) {
+                continue;
+            }
+            let Some(at) = self.doc.camera.project(anchor, dv(rect.size())) else {
+                continue;
+            };
+            let color = if self
+                .entity_cache
+                .selected(model, dimension.id, &self.selected)
+            {
                 colors.accent
             } else if self.outliner_hover.contains(&dimension.id)
-                || self.hover.is_some() && self.hover == model.entity_in_context(dimension.id) {
+                || self.hover.is_some() && self.hover == model.entity_in_context(dimension.id)
+            {
                 colors.green
             } else if model.entity_in_context(dimension.id).is_none() {
                 colors.muted
-            } else { colors.ink };
-            measurement_label(p, rect.min + pv(at), dimension.angle(model)
-                .map(|angle| self.doc.display.units.format_angle(angle))
-                .unwrap_or_else(|| tr!("measurement_tools.undefined_angle").into()), color);
+            } else {
+                colors.ink
+            };
+            measurement_label(
+                p,
+                rect.min + pv(at),
+                dimension
+                    .angle(model)
+                    .map(|angle| self.doc.display.units.format_angle(angle))
+                    .unwrap_or_else(|| tr!("measurement_tools.undefined_angle").into()),
+                color,
+            );
         }
     }
 
@@ -703,7 +810,10 @@ impl BenchUpApp {
         if !self.tool.is_measuring() || self.tool == Tool::Text {
             return;
         }
-        if self.measurement.as_ref().is_some_and(|m| m.complete && m.dimension_id.is_some())
+        if self
+            .measurement
+            .as_ref()
+            .is_some_and(|m| m.complete && m.dimension_id.is_some())
             && self.length_input.trim().is_empty()
         {
             return;
@@ -796,7 +906,9 @@ fn dimension_shapes(
         }
         let center = d.label_position(model);
         if let Some(at) = camera.project(center, dv(rect.size())) {
-            let text = d.angle(model).map(|angle| units.format_angle(angle))
+            let text = d
+                .angle(model)
+                .map(|angle| units.format_angle(angle))
                 .unwrap_or_else(|| tr!("measurement_tools.undefined_angle").into());
             let (bounds, label) = measurement_label_shape(p, rect.min + pv(at), text, color);
             shapes.extend(mesh.annotation_label(p, rect, center, bounds, label));

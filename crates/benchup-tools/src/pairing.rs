@@ -105,7 +105,10 @@ pub fn proofs_match(a: &str, b: &str) -> bool {
 
 /// A nonce is exactly 64 lowercase hex characters.
 pub fn valid_nonce(nonce: &str) -> bool {
-    nonce.len() == 64 && nonce.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    nonce.len() == 64
+        && nonce
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 #[cfg(test)]
@@ -137,8 +140,14 @@ mod tests {
         let m = "b".repeat(64);
         assert_ne!(app_proof("t", &n, &m), bridge_proof("t", &n, &m));
         assert_ne!(app_proof("t", &n, &m), client_proof("t", &n, &m));
-        assert!(proofs_match(&app_proof("t", &n, &m), &app_proof("t", &n, &m)));
-        assert!(!proofs_match(&app_proof("t", &n, &m), &app_proof("u", &n, &m)));
+        assert!(proofs_match(
+            &app_proof("t", &n, &m),
+            &app_proof("t", &n, &m)
+        ));
+        assert!(!proofs_match(
+            &app_proof("t", &n, &m),
+            &app_proof("u", &n, &m)
+        ));
         assert!(!proofs_match("ab", "abc"));
         // Lengths that differ by a multiple of 256, padded with NULs.
         let proof = app_proof("t", &n, &m);

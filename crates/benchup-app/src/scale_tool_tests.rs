@@ -639,7 +639,12 @@ fn scale_preview_reuses_model_allocations_and_unchanged_factors() {
 fn large_object_scale_uses_uniforms_until_commit_and_preserves_undo() {
     let mut h = Harness::new();
     h.app.doc.model = crate::picking::tests::triangle_grid(1024);
-    let object = h.app.doc.model.make_object(&h.app.doc.model.root_entities(), false, "Large object").unwrap();
+    let object = h
+        .app
+        .doc
+        .model
+        .make_object(&h.app.doc.model.root_entities(), false, "Large object")
+        .unwrap();
     h.app.selected = BTreeSet::from([object]);
     h.app.fit(&h.ctx);
     h.app.set_tool(Tool::Scale);
@@ -653,12 +658,24 @@ fn large_object_scale_uses_uniforms_until_commit_and_preserves_undo() {
         h.app.length_input = factor.into();
         h.app.update_modeling(pos);
         let edit = h.app.modeling.as_ref().unwrap();
-        assert!(edit.gpu_scale.is_some(), "Large complete objects must use GPU preview");
-        assert!(edit.preview.is_none(), "GPU scaling must not rebuild CPU geometry");
+        assert!(
+            edit.gpu_scale.is_some(),
+            "Large complete objects must use GPU preview"
+        );
+        assert!(
+            edit.preview.is_none(),
+            "GPU scaling must not rebuild CPU geometry"
+        );
         assert_eq!(h.app.doc.model, before);
         expected = before.clone();
-        expected.scale_selection_constrained(&edit.entities, edit.center,
-            factor.parse().unwrap(), edit.scale_constraint).unwrap();
+        expected
+            .scale_selection_constrained(
+                &edit.entities,
+                edit.center,
+                factor.parse().unwrap(),
+                edit.scale_constraint,
+            )
+            .unwrap();
     }
     h.key(Key::Enter);
     assert_eq!(h.app.doc.model, expected);

@@ -1,7 +1,7 @@
 //! A shared document with independently framed cameras. Tools use the active
 //! document camera while every view shares the model, selection and history.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 use std::collections::BTreeMap;
 
 /// Tool options share Orbit's fixed top-right overlay in each visible pane.
@@ -99,7 +99,9 @@ struct TouchZoom {
 
 impl TouchZoom {
     fn pair(&self) -> Option<(f32, Pos2)> {
-        if self.contacts.len() != 2 { return None; }
+        if self.contacts.len() != 2 {
+            return None;
+        }
         let mut contacts = self.contacts.iter();
         let (a_id, a) = contacts.next()?;
         let (b_id, b) = contacts.next()?;
@@ -118,13 +120,25 @@ impl TouchZoom {
         // Compare complete contact snapshots, never individual finger events:
         // otherwise parallel movement briefly looks like a pinch. Accumulate
         // sub-threshold movement so slow deliberate gestures still work.
-        let zooming = old_distance > 1. && distance > 1.
-            && separation > 2.0_f32.max(old_distance * 0.01).max(translation.length() * 0.3);
+        let zooming = old_distance > 1.
+            && distance > 1.
+            && separation
+                > 2.0_f32
+                    .max(old_distance * 0.01)
+                    .max(translation.length() * 0.3);
         let panning = translation.length() > 2.0_f32.max(separation * 0.35);
-        if zooming || panning { self.baseline = Some((distance, center)); }
-        (if panning { translation } else { Vec2::ZERO },
-            if zooming { (distance as f64 / old_distance as f64).ln() / 0.002 } else { 0. },
-            Some(center))
+        if zooming || panning {
+            self.baseline = Some((distance, center));
+        }
+        (
+            if panning { translation } else { Vec2::ZERO },
+            if zooming {
+                (distance as f64 / old_distance as f64).ln() / 0.002
+            } else {
+                0.
+            },
+            Some(center),
+        )
     }
 }
 
@@ -340,18 +354,29 @@ impl Layout {
 
 impl Workspace {
     pub(super) fn capture_resident(
-        &self, display: &benchup_core::DisplaySettings, model: std::sync::Arc<Model>, revision: u64,
+        &self,
+        display: &benchup_core::DisplaySettings,
+        model: std::sync::Arc<Model>,
+        revision: u64,
     ) -> Option<renderer::CaptureScene> {
-        self.scene_caches.get(&self.active)?.capture_resident(display, model, revision)
+        self.scene_caches
+            .get(&self.active)?
+            .capture_resident(display, model, revision)
     }
 
     #[cfg(target_arch = "wasm32")]
     pub(super) fn resident_builds(&self) -> usize {
-        self.scene_caches.values().map(renderer::SceneCache::resident_builds).sum()
+        self.scene_caches
+            .values()
+            .map(renderer::SceneCache::resident_builds)
+            .sum()
     }
     #[cfg(target_arch = "wasm32")]
     pub(super) fn resident_shadow_builds(&self) -> usize {
-        self.scene_caches.values().map(renderer::SceneCache::resident_shadow_builds).sum()
+        self.scene_caches
+            .values()
+            .map(renderer::SceneCache::resident_shadow_builds)
+            .sum()
     }
     fn name(&self, id: u64) -> String {
         self.names.get(&id).cloned().unwrap_or_else(|| {
@@ -589,36 +614,64 @@ impl BenchUpApp {
         let mut add = false;
         let key = "viewport-tabs";
         let scroll = sidebar::restored_scroll_area(
-            ui, key, egui::ScrollArea::horizontal()
+            ui,
+            key,
+            egui::ScrollArea::horizontal()
                 .id_salt("viewport-tabs")
                 .auto_shrink([false, true])
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden),
-        ).show(ui, |ui| {
+        )
+        .show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 for tab in &tabs {
                     ui.push_id(("viewport-tab", *tab), |ui| {
                         let label = self.viewports.name(*tab);
-                        let response = ui.add(egui::Button::new(label)
-                            .selected(*tab == self.viewports.active)
-                            .sense(Sense::click_and_drag()));
-                        if response.clicked() { activate = Some(*tab); }
-                        if response.drag_started() { self.viewports.dragging = Some(*tab); }
+                        let response = ui.add(
+                            egui::Button::new(label)
+                                .selected(*tab == self.viewports.active)
+                                .sense(Sense::click_and_drag()),
+                        );
+                        if response.clicked() {
+                            activate = Some(*tab);
+                        }
+                        if response.drag_started() {
+                            self.viewports.dragging = Some(*tab);
+                        }
                         response.context_menu(|ui| {
                             Self::menu_style(ui.style_mut());
-                            if ui.add_enabled(self.gesture.is_none(), Self::menu_item_button(ui, tr!("viewports.rename"), None)).clicked() {
+                            if ui
+                                .add_enabled(
+                                    self.gesture.is_none(),
+                                    Self::menu_item_button(ui, tr!("viewports.rename"), None),
+                                )
+                                .clicked()
+                            {
                                 self.viewports.renaming = Some((*tab, self.viewports.name(*tab)));
-                                Self::request_name_input_focus(ui.ctx(), egui::Id::unique("rename_viewport_name"));
+                                Self::request_name_input_focus(
+                                    ui.ctx(),
+                                    egui::Id::unique("rename_viewport_name"),
+                                );
                                 ui.close();
                             }
-                            if ui.add_enabled(tabs.len() > 1 && self.gesture.is_none(), Self::menu_item_button(ui, tr!("common.close"), Some("close"))).clicked() {
+                            if ui
+                                .add_enabled(
+                                    tabs.len() > 1 && self.gesture.is_none(),
+                                    Self::menu_item_button(ui, tr!("common.close"), Some("close")),
+                                )
+                                .clicked()
+                            {
                                 close = Some(*tab);
                                 ui.close();
                             }
                         });
-                        response.on_hover_text(tr!("viewports.drag_to_a_viewport_edge_to_split_or"));
+                        response
+                            .on_hover_text(tr!("viewports.drag_to_a_viewport_edge_to_split_or"));
                     });
                 }
-                add = ui.button("+").on_hover_text(tr!("viewports.create_viewport")).clicked();
+                add = ui
+                    .button("+")
+                    .on_hover_text(tr!("viewports.create_viewport"))
+                    .clicked();
                 ui.separator();
                 self.edit_context_bar(ui);
             });
@@ -628,7 +681,8 @@ impl BenchUpApp {
             if add {
                 // Append to the final pane in tab order, regardless of which
                 // viewport is active (including Current in a split layout).
-                if let Some(pane) = tabs.last()
+                if let Some(pane) = tabs
+                    .last()
                     .and_then(|tab| self.viewports.layout.pane_for_tab(*tab))
                 {
                     activate = Some(self.viewports.add(pane, &self.doc.camera));
@@ -681,14 +735,25 @@ impl BenchUpApp {
 
     // Read raw contacts before synthesized pointer events can reach modeling tools.
     // Capture lasts until every finger lifts, including cancellation and 2 -> 1.
-    fn touch_viewport_zoom(&mut self, ctx: &egui::Context, views: &[(u64, Rect, egui::Response)]) -> bool {
-        if self.tool == Tool::Walk { return false; }
+    fn touch_viewport_zoom(
+        &mut self,
+        ctx: &egui::Context,
+        views: &[(u64, Rect, egui::Response)],
+    ) -> bool {
+        if self.tool == Tool::Walk {
+            return false;
+        }
         let allowed = ctx.input(|i| i.focused)
-            && !self.project.blocked() && !self.screenshot.open
+            && !self.project.blocked()
+            && !self.screenshot.open
             && !self.settings_open
-            && !self.help && !self.about && !self.release_notes.open
-            && self.object_creation.is_none() && self.object_rename.is_none()
-            && self.viewports.renaming.is_none() && self.text_editor.is_none()
+            && !self.help
+            && !self.about
+            && !self.release_notes.open
+            && self.object_creation.is_none()
+            && self.object_rename.is_none()
+            && self.viewports.renaming.is_none()
+            && self.text_editor.is_none()
             && self.viewports.dragging.is_none();
         #[cfg(not(target_arch = "wasm32"))]
         let allowed = allowed && !self.updates.open;
@@ -696,14 +761,26 @@ impl BenchUpApp {
         let mut suppress = state.captured;
 
         for event in ctx.input(|i| i.events.clone()) {
-            let egui::Event::Touch { device_id, id, phase, pos, .. } = event else { continue; };
+            let egui::Event::Touch {
+                device_id,
+                id,
+                phase,
+                pos,
+                ..
+            } = event
+            else {
+                continue;
+            };
             let key = (device_id, id);
             let old_count = state.contacts.len();
             match phase {
                 egui::TouchPhase::Start => {
-                    let view = views.iter().find(|(_, rect, response)|
-                        allowed && response.enabled() && rect.contains(pos)
-                    ).map(|(id, _, _)| *id);
+                    let view = views
+                        .iter()
+                        .find(|(_, rect, response)| {
+                            allowed && response.enabled() && rect.contains(pos)
+                        })
+                        .map(|(id, _, _)| *id);
                     state.contacts.insert(key, (pos, view));
                     if state.contacts.len() >= 2 {
                         state.captured |= state.contacts.values().any(|(_, view)| view.is_some());
@@ -711,12 +788,16 @@ impl BenchUpApp {
                             let mut contacts = state.contacts.values();
                             let a = contacts.next().unwrap();
                             let b = contacts.next().unwrap();
-                            if a.1 == b.1 { state.owner = a.1; }
+                            if a.1 == b.1 {
+                                state.owner = a.1;
+                            }
                         }
                     }
                 }
                 egui::TouchPhase::Move => {
-                    if let Some(contact) = state.contacts.get_mut(&key) { contact.0 = pos; }
+                    if let Some(contact) = state.contacts.get_mut(&key) {
+                        contact.0 = pos;
+                    }
                 }
                 egui::TouchPhase::End | egui::TouchPhase::Cancel => {
                     state.contacts.remove(&key);
@@ -736,7 +817,11 @@ impl BenchUpApp {
                 state.contacts.clear();
             }
         }
-        let (pan, scroll, anchor) = if allowed { state.motion() } else { (Vec2::ZERO, 0., None) };
+        let (pan, scroll, anchor) = if allowed {
+            state.motion()
+        } else {
+            (Vec2::ZERO, 0., None)
+        };
         let owner = state.owner;
         if state.contacts.is_empty() {
             state.owner = None;
@@ -745,7 +830,9 @@ impl BenchUpApp {
         if suppress {
             self.gesture = None;
             self.section_drag = None;
-            if self.tool == Tool::Freehand { self.drawing = None; }
+            if self.tool == Tool::Freehand {
+                self.drawing = None;
+            }
             self.viewport_pointer = None;
             self.hover = None;
             self.flip_hover = None;
@@ -756,7 +843,10 @@ impl BenchUpApp {
                         self.activate_viewport(owner);
                         self.viewport = *rect;
                         // Match Shift+Orbit's direction, sensitivity and viewport scale.
-                        self.doc.camera.pan(dv(pan) * self.general_settings.mouse_pan_speed(), rect.height() as f64);
+                        self.doc.camera.pan(
+                            dv(pan) * self.general_settings.mouse_pan_speed(),
+                            rect.height() as f64,
+                        );
                         self.changed(ctx);
                     }
                 }
@@ -821,48 +911,81 @@ impl BenchUpApp {
                     Tool::Polygon => "polygon-options",
                     _ => "follow-me-options",
                 };
-                viewport_tool_controls(&ctx, rect, egui::Id::unique((control_id, pane.id)), |ui, control_height| {
-                    if self.tool == Tool::FollowMe {
-                        self.follow_me_options(ui, control_height);
-                        return;
-                    }
-                    if self.tool == Tool::Polygon {
-                        ui.add(egui::DragValue::new(&mut self.polygon_sides)
-                            .range(3..=64)
-                            .min_size(egui::vec2(0., control_height))
-                            .prefix(format!("{}: ", tr!("app.polygon_sides"))))
+                viewport_tool_controls(
+                    &ctx,
+                    rect,
+                    egui::Id::unique((control_id, pane.id)),
+                    |ui, control_height| {
+                        if self.tool == Tool::FollowMe {
+                            self.follow_me_options(ui, control_height);
+                            return;
+                        }
+                        if self.tool == Tool::Polygon {
+                            ui.add(
+                                egui::DragValue::new(&mut self.polygon_sides)
+                                    .range(3..=64)
+                                    .min_size(egui::vec2(0., control_height))
+                                    .prefix(format!("{}: ", tr!("app.polygon_sides"))),
+                            )
                             .on_hover_text(tr!("app.polygon_sides"));
-                        return;
-                    }
-                    if ui.add(egui::Button::new(tr!("orbit.set_focus")).selected(self.setting_orbit_focus)
-                        .min_size(egui::vec2(0., control_height)))
-                        .on_hover_text(tr!("orbit.set_focus_hint"))
-                        .clicked()
-                    {
-                        self.setting_orbit_focus = !self.setting_orbit_focus;
-                    }
-                    let colors = Palette::for_ui(ui);
-                    let icon = crate::icons::origin_atom(colors.ink);
-                    egui::ComboBox::from_id_salt("orbit-origin")
-                        .selected_text((icon, self.orbit_origin.label()))
-                        .show_ui(ui, |ui| {
-                            for origin in sidebar::OrbitOrigin::ALL {
-                                ui.selectable_value(&mut self.orbit_origin, origin, origin.label());
-                            }
-                        })
-                        .response
-                        .on_hover_text(tr!("orbit.pivot_hint"));
-                });
+                            return;
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new(tr!("orbit.set_focus"))
+                                    .selected(self.setting_orbit_focus)
+                                    .min_size(egui::vec2(0., control_height)),
+                            )
+                            .on_hover_text(tr!("orbit.set_focus_hint"))
+                            .clicked()
+                        {
+                            self.setting_orbit_focus = !self.setting_orbit_focus;
+                        }
+                        let colors = Palette::for_ui(ui);
+                        let icon = crate::icons::origin_atom(colors.ink);
+                        egui::ComboBox::from_id_salt("orbit-origin")
+                            .selected_text((icon, self.orbit_origin.label()))
+                            .show_ui(ui, |ui| {
+                                for origin in sidebar::OrbitOrigin::ALL {
+                                    ui.selectable_value(
+                                        &mut self.orbit_origin,
+                                        origin,
+                                        origin.label(),
+                                    );
+                                }
+                            })
+                            .response
+                            .on_hover_text(tr!("orbit.pivot_hint"));
+                    },
+                );
             }
             views.push((pane.selected, rect, response));
         }
         #[cfg(target_arch = "wasm32")]
-        if let Some(canvas) = web_sys::window().and_then(|w| w.document())
-            .and_then(|d| d.get_element_by_id("benchup-canvas")) {
-            let scale = ctx.pixels_per_point() / web_sys::window().map(|w| w.device_pixel_ratio() as f32).unwrap_or(1.);
-            let rects: Vec<[f32; 4]> = views.iter().filter(|(_, _, r)| r.enabled())
-                .map(|(_, r, _)| [r.min.x * scale, r.min.y * scale, r.max.x * scale, r.max.y * scale]).collect();
-            let _ = canvas.set_attribute("data-model-viewports", &serde_json::to_string(&rects).unwrap_or_default());
+        if let Some(canvas) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("benchup-canvas"))
+        {
+            let scale = ctx.pixels_per_point()
+                / web_sys::window()
+                    .map(|w| w.device_pixel_ratio() as f32)
+                    .unwrap_or(1.);
+            let rects: Vec<[f32; 4]> = views
+                .iter()
+                .filter(|(_, _, r)| r.enabled())
+                .map(|(_, r, _)| {
+                    [
+                        r.min.x * scale,
+                        r.min.y * scale,
+                        r.max.x * scale,
+                        r.max.y * scale,
+                    ]
+                })
+                .collect();
+            let _ = canvas.set_attribute(
+                "data-model-viewports",
+                &serde_json::to_string(&rects).unwrap_or_default(),
+            );
         }
         let touch_navigation = self.touch_viewport_zoom(&ctx, &views);
         if !touch_navigation && self.gesture.is_none() && self.section_drag.is_none() {
@@ -878,10 +1001,13 @@ impl BenchUpApp {
                 views.iter().find(|(id, _, _)| *id == self.viewports.active)
             {
                 self.viewport = *rect;
-                if !touch_navigation { self.viewport_input(&ctx, response); }
-                if !touch_navigation && !ctx
-                    .input(|i| i.pointer.hover_pos())
-                    .is_some_and(|pos| self.compass_contains(pos))
+                if !touch_navigation {
+                    self.viewport_input(&ctx, response);
+                }
+                if !touch_navigation
+                    && !ctx
+                        .input(|i| i.pointer.hover_pos())
+                        .is_some_and(|pos| self.compass_contains(pos))
                     && self.tool != Tool::Walk
                 {
                     self.context_menu(response);
@@ -934,13 +1060,18 @@ impl BenchUpApp {
                 );
             }
             if *id == self.viewports.active && !touch_navigation {
-                self.fastener_face_handles(ui,*rect);
+                self.fastener_face_handles(ui, *rect);
                 self.joint_marker_handles(ui, *rect);
             }
             self.paint_shared_presence(ui, *rect);
             self.paint_compass(ui, response);
             self.paint_section_handles(ui, response, *id == self.viewports.active);
-            crate::environment::paint_sun_hint(ui.painter(), *rect, &self.doc.camera, &self.doc.display);
+            crate::environment::paint_sun_hint(
+                ui.painter(),
+                *rect,
+                &self.doc.camera,
+                &self.doc.display,
+            );
             if self.general_settings.show_fps {
                 crate::frame_rate::paint(ui, *rect);
             } else {

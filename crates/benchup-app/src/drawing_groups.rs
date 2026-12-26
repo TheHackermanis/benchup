@@ -1,6 +1,6 @@
 //! Optional automatic groups isolate root drawings; drawing inside an object edits it.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 impl BenchUpApp {
     pub(super) fn prompt_drawn_group_name(&mut self, ctx: &egui::Context, group: Option<u64>) {
@@ -106,7 +106,8 @@ mod tests {
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.set_tool(Tool::Line);
         app.doc.model.add_edge(DVec3::ZERO, DVec3::X).unwrap();
-        app.doc.model
+        app.doc
+            .model
             .add_edge(DVec3::X, DVec3::X + DVec3::Y)
             .unwrap();
         for (index, pair) in [DVec3::X + DVec3::Y, DVec3::Y, DVec3::ZERO]
@@ -131,10 +132,20 @@ mod tests {
             let mut app = grouping_app(Tool::Rectangle);
             if nested {
                 let edge = app.doc.model.add_edge(-DVec3::X, -DVec3::Y).unwrap();
-                let group = app.doc.model.make_object(&BTreeSet::from([edge]), false, "Existing").unwrap();
+                let group = app
+                    .doc
+                    .model
+                    .make_object(&BTreeSet::from([edge]), false, "Existing")
+                    .unwrap();
                 assert!(app.doc.model.enter_object(group));
             }
-            let points = [DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y, DVec3::ZERO];
+            let points = [
+                DVec3::ZERO,
+                DVec3::X,
+                DVec3::X + DVec3::Y,
+                DVec3::Y,
+                DVec3::ZERO,
+            ];
             let (model, group, _) = app.drawn_geometry(&points, None).unwrap();
             app.doc.model = model;
             app.prompt_drawn_group_name(&ctx, group);

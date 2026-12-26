@@ -150,15 +150,28 @@ fn new_face_inward_pull_trims_the_body_and_merges_previously_created_layers() {
                 cap = model.push_pull_along_with_new_faces(cap, DVec3::Z).unwrap();
             }
             let start = if layered { 3. } else { 2. };
-            if reverse { model.faces.get_mut(&cap).unwrap().vertices.reverse(); }
+            if reverse {
+                model.faces.get_mut(&cap).unwrap().vertices.reverse();
+            }
             let before = model.clone();
-            let result = model.push_pull_along_with_new_faces(cap, -DVec3::Z).unwrap();
+            let result = model
+                .push_pull_along_with_new_faces(cap, -DVec3::Z)
+                .unwrap();
             assert!(!model.faces.contains_key(&cap));
             assert_eq!(model.faces.len(), 6);
             assert!((model.solid_volume(result).unwrap() - 12. * (start - 1.)).abs() < 1e-6);
-            assert!(model.face_contains(&model.faces[&result], DVec3::new(2., 1.5, start - 1.), false));
+            assert!(model.face_contains(
+                &model.faces[&result],
+                DVec3::new(2., 1.5, start - 1.),
+                false
+            ));
             assert_eq!(model.face_colors.len(), 6);
-            assert!(model.face_colors.values().all(|color| *color == [31, 66, 99]));
+            assert!(
+                model
+                    .face_colors
+                    .values()
+                    .all(|color| *color == [31, 66, 99])
+            );
             model.validate().unwrap();
             let after = model.clone();
             let mut history = History::default();
@@ -167,8 +180,16 @@ fn new_face_inward_pull_trims_the_body_and_merges_previously_created_layers() {
             assert_eq!(model, before);
             assert!(history.redo(&mut model));
             assert_eq!(model, after);
-            let doc = Document { model: model.clone(), ..Default::default() };
-            assert_eq!(Document::from_json(&serde_json::to_string(&doc).unwrap()).unwrap().model, model);
+            let doc = Document {
+                model: model.clone(),
+                ..Default::default()
+            };
+            assert_eq!(
+                Document::from_json(&serde_json::to_string(&doc).unwrap())
+                    .unwrap()
+                    .model,
+                model
+            );
         }
     }
 }
@@ -182,27 +203,57 @@ fn new_face_inward_push_merges_branched_layers_with_four_face_seams() {
         let base = rectangle(&mut model, DVec3::ZERO, DVec3::new(5., 2., 0.));
         let cap = model.push_pull_along(base, DVec3::Z * 4.).unwrap();
         let cap = model.push_pull_along_with_new_faces(cap, DVec3::Z).unwrap();
-        model.push_pull_along_with_new_faces(cap, DVec3::Z * 1.5).unwrap();
+        model
+            .push_pull_along_with_new_faces(cap, DVec3::Z * 1.5)
+            .unwrap();
         let at = |model: &Model, point: DVec3| {
-            model.faces.values().rev().find(|face| model.face_contains(face, point, false)).unwrap().id
+            model
+                .faces
+                .values()
+                .rev()
+                .find(|face| model.face_contains(face, point, false))
+                .unwrap()
+                .id
         };
         let face = at(&model, DVec3::new(2.5, 0., 4.5));
-        model.push_pull_along_with_new_faces(face, -DVec3::Y * 3.).unwrap();
+        model
+            .push_pull_along_with_new_faces(face, -DVec3::Y * 3.)
+            .unwrap();
         let face = at(&model, DVec3::new(5., 1., 4.5));
-        let cap = model.push_pull_along_with_new_faces(face, DVec3::X * 2.).unwrap();
-        model.push_pull_along_with_new_faces(cap, DVec3::X * 0.5).unwrap();
+        let cap = model
+            .push_pull_along_with_new_faces(face, DVec3::X * 2.)
+            .unwrap();
+        model
+            .push_pull_along_with_new_faces(cap, DVec3::X * 0.5)
+            .unwrap();
         let face = at(&model, DVec3::new(7.25, 0., 4.5));
-        let end = model.push_pull_along_with_new_faces(face, -DVec3::Y * 3.).unwrap();
+        let end = model
+            .push_pull_along_with_new_faces(face, -DVec3::Y * 3.)
+            .unwrap();
         let before = model.clone();
-        let cap = model.push_pull_along_with_new_faces(end, DVec3::Y * depth).unwrap();
+        let cap = model
+            .push_pull_along_with_new_faces(end, DVec3::Y * depth)
+            .unwrap();
 
         assert!((model.solid_volume(cap).unwrap() - (86.5 - depth * 0.5)).abs() < 1e-6);
         let removed_top = DVec3::new(7.25, -3. + depth * 0.5, 5.);
-        assert!(model.faces.values().all(|face| !model.face_contains(face, removed_top, false)),
-            "The original top and a reversed extrusion wall must not cover the removed strip");
-        let top_area: f64 = model.faces.values().filter(|face| {
-            face.vertices.iter().all(|id| (model.vertices[id].position.z - 5.).abs() < 1e-7)
-        }).map(|face| model.face_area(face)).sum();
+        assert!(
+            model
+                .faces
+                .values()
+                .all(|face| !model.face_contains(face, removed_top, false)),
+            "The original top and a reversed extrusion wall must not cover the removed strip"
+        );
+        let top_area: f64 = model
+            .faces
+            .values()
+            .filter(|face| {
+                face.vertices
+                    .iter()
+                    .all(|id| (model.vertices[id].position.z - 5.).abs() < 1e-7)
+            })
+            .map(|face| model.face_area(face))
+            .sum();
         assert!((top_area - (21.5 - depth * 0.5)).abs() < 1e-6);
         model.validate().unwrap();
         let after = model.clone();
@@ -223,11 +274,21 @@ fn new_face_inward_insets_open_recesses_and_merge_at_the_opposite_face() {
         let top = model.push_pull_along(face, DVec3::Z * 2.).unwrap();
         model.offset_face(top, 0.5).unwrap();
         let center = DVec3::new(2., 1.5, 2.);
-        let inner = model.faces.values().find(|face| model.face_contains(face, center, false)).unwrap().id;
-        let cut = model.push_pull_along_with_new_faces(inner, -DVec3::Z * depth).unwrap();
+        let inner = model
+            .faces
+            .values()
+            .find(|face| model.face_contains(face, center, false))
+            .unwrap()
+            .id;
+        let cut = model
+            .push_pull_along_with_new_faces(inner, -DVec3::Z * depth)
+            .unwrap();
         assert!(!model.faces.contains_key(&inner));
         assert!((model.solid_volume(cut).unwrap() - (24. - 6. * depth.min(2.))).abs() < 1e-6);
-        let hit = model.nearest_face(crate::Ray { origin: center + DVec3::Z, direction: -DVec3::Z });
+        let hit = model.nearest_face(crate::Ray {
+            origin: center + DVec3::Z,
+            direction: -DVec3::Z,
+        });
         if depth < 2. {
             let (_, _, point) = hit.unwrap();
             assert!(point.distance(center - DVec3::Z * depth) < 1e-7);
@@ -243,17 +304,34 @@ fn new_face_inward_cut_trims_shared_outer_walls_in_a_rotated_component() {
     let mut model = Model::default();
     let face = rectangle(&mut model, DVec3::ZERO, DVec3::new(4., 3., 0.));
     model.push_pull_along(face, DVec3::Z * 2.).unwrap();
-    model.add_edge(DVec3::new(2., 0., 2.), DVec3::new(2., 3., 2.)).unwrap();
+    model
+        .add_edge(DVec3::new(2., 0., 2.), DVec3::new(2., 3., 2.))
+        .unwrap();
     let rotation = glam::DQuat::from_rotation_x(0.8) * glam::DQuat::from_rotation_y(0.4);
-    for vertex in model.vertices.values_mut() { vertex.position = rotation * vertex.position; }
-    let component = model.make_object(&model.root_entities(), true, "Block").unwrap();
+    for vertex in model.vertices.values_mut() {
+        vertex.position = rotation * vertex.position;
+    }
+    let component = model
+        .make_object(&model.root_entities(), true, "Block")
+        .unwrap();
     let clipboard = model.copy_entities(&BTreeSet::from([component]));
-    let peer = *model.paste_entities(&clipboard, DVec3::X * 10.).first().unwrap();
+    let peer = *model
+        .paste_entities(&clipboard, DVec3::X * 10.)
+        .first()
+        .unwrap();
     assert!(model.enter_object(component));
     let point = rotation * DVec3::new(3., 1.5, 2.);
-    let face = model.faces.values().find(|face| model.parent(face.id) == Some(component)
-        && model.face_contains(face, point, false)).unwrap().id;
-    model.push_pull_along_with_new_faces(face, rotation * (-DVec3::Z * 0.5)).unwrap();
+    let face = model
+        .faces
+        .values()
+        .find(|face| {
+            model.parent(face.id) == Some(component) && model.face_contains(face, point, false)
+        })
+        .unwrap()
+        .id;
+    model
+        .push_pull_along_with_new_faces(face, rotation * (-DVec3::Z * 0.5))
+        .unwrap();
     for id in [component, peer] {
         let contents = model.object_contents(id).unwrap();
         let seed = *contents.faces.keys().next().unwrap();
@@ -834,9 +912,14 @@ fn push_pull_joins_a_subdivided_floor_in_rotated_groups_and_components() {
         };
         assert!(model.enter_object(object));
         let contents = model.object_contents(object).unwrap();
-        let upright = contents.faces.values().find(|face| {
-            contents.face_contains(face, rotation * DVec3::new(100., -25., 25.), false)
-        }).unwrap().id;
+        let upright = contents
+            .faces
+            .values()
+            .find(|face| {
+                contents.face_contains(face, rotation * DVec3::new(100., -25., 25.), false)
+            })
+            .unwrap()
+            .id;
         let cap = model
             .push_pull_along(upright, rotation * (-DVec3::X * 100.))
             .unwrap();
@@ -886,17 +969,26 @@ fn push_pull_keeps_cap_holes_when_its_bottom_splits_a_floor() {
         DVec3::new(100., -10., 10.),
     ];
     model.draw_polyline(&opening, true).unwrap();
-    let fill = model.faces.values().find(|face| {
-        model.face_contains(face, DVec3::new(100., -25., 25.), false)
-    }).unwrap().id;
+    let fill = model
+        .faces
+        .values()
+        .find(|face| model.face_contains(face, DVec3::new(100., -25., 25.), false))
+        .unwrap()
+        .id;
     model.erase(&BTreeSet::from([fill]));
     let cap = model.push_pull_along(upright, -DVec3::X * 100.).unwrap();
     assert_eq!(model.faces[&cap].holes.len(), 1);
     assert!(!model.face_contains(&model.faces[&cap], DVec3::new(0., -25., 25.), false));
     assert!((model.face_area(&model.faces[&cap]) - 1600.).abs() < 1e-7);
-    assert!(model.nearest_face(crate::Ray {
-        origin: DVec3::new(-10., -25., 25.), direction: DVec3::X,
-    }).is_none(), "The opening must remain clear through both caps");
+    assert!(
+        model
+            .nearest_face(crate::Ray {
+                origin: DVec3::new(-10., -25., 25.),
+                direction: DVec3::X,
+            })
+            .is_none(),
+        "The opening must remain clear through both caps"
+    );
     model.validate().unwrap();
 }
 
@@ -1142,21 +1234,33 @@ fn rotation_uses_an_offset_pivot_preserves_lengths_and_is_atomic_on_failure() {
     let selected = BTreeSet::from([edge]);
     let pivot = DVec3::new(0., 1., 2.);
     let before = model.clone();
-    model.rotate_selection(&selected, pivot, DVec3::Z * 2., 90.).unwrap();
+    model
+        .rotate_selection(&selected, pivot, DVec3::Z * 2., 90.)
+        .unwrap();
     let (a, b) = model.points(&model.edges[&edge]);
     assert!(a.distance(DVec3::new(1., 2., 0.)) < 1e-7);
     assert!((a.distance(b) - 2.).abs() < 1e-7);
     let rotated = model.clone();
     for (axis, degrees) in [(DVec3::ZERO, 90.), (DVec3::Z, f64::NAN)] {
-        assert!(model.rotate_selection(&selected, pivot, axis, degrees).is_err());
+        assert!(
+            model
+                .rotate_selection(&selected, pivot, axis, degrees)
+                .is_err()
+        );
         assert_eq!(model, rotated);
     }
     model.locked.insert(edge);
     let locked = model.clone();
-    assert!(model.rotate_selection(&selected, pivot, DVec3::Z, -90.).is_err());
+    assert!(
+        model
+            .rotate_selection(&selected, pivot, DVec3::Z, -90.)
+            .is_err()
+    );
     assert_eq!(model, locked);
     model.locked.remove(&edge);
-    model.rotate_selection(&selected, pivot, DVec3::Z, -90.).unwrap();
+    model
+        .rotate_selection(&selected, pivot, DVec3::Z, -90.)
+        .unwrap();
     for (id, vertex) in &before.vertices {
         assert!(model.vertices[id].position.distance(vertex.position) < 1e-7);
     }
@@ -1237,17 +1341,23 @@ fn scale_preview_validates_partial_faces_locks_and_recovers_after_invalid_factor
 
 #[test]
 fn gpu_scale_requires_complete_isolated_geometry_and_safe_numeric_limits() {
-    use crate::{modeling::ScalePreview, inference::AxisConstraint, Axis};
+    use crate::{Axis, inference::AxisConstraint, modeling::ScalePreview};
     let mut model = Model::default();
     let face = rectangle(&mut model, DVec3::ZERO, DVec3::new(4., 3., 0.));
     let partial = ScalePreview::new(&model, &BTreeSet::from([face])).unwrap();
     assert!(partial.gpu_factors(DVec3::ZERO, 2., None).is_none());
     let selected = model.root_entities();
     let complete = ScalePreview::new(&model, &selected).unwrap();
-    for constraint in [None, Some(AxisConstraint::Axis(Axis::X)), Some(AxisConstraint::Plane(Axis::Z))] {
+    for constraint in [
+        None,
+        Some(AxisConstraint::Axis(Axis::X)),
+        Some(AxisConstraint::Plane(Axis::Z)),
+    ] {
         let factors = complete.gpu_factors(DVec3::ZERO, 0.75, constraint).unwrap();
         let mut expected = model.clone();
-        expected.scale_selection_constrained(&selected, DVec3::ZERO, 0.75, constraint).unwrap();
+        expected
+            .scale_selection_constrained(&selected, DVec3::ZERO, 0.75, constraint)
+            .unwrap();
         for (id, vertex) in &model.vertices {
             assert_eq!(vertex.position * factors, expected.vertices[id].position);
         }
@@ -1256,29 +1366,47 @@ fn gpu_scale_requires_complete_isolated_geometry_and_safe_numeric_limits() {
         assert!(complete.gpu_factors(DVec3::ZERO, factor, None).is_none());
     }
     assert!(complete.gpu_factors(DVec3::splat(1e11), 2., None).is_none());
-    model.add_text(DVec3::X, DVec3::Z, "Attached label").unwrap();
-    assert!(ScalePreview::new(&model, &selected).unwrap().gpu_factors(DVec3::ZERO, 2., None).is_none());
+    model
+        .add_text(DVec3::X, DVec3::Z, "Attached label")
+        .unwrap();
+    assert!(
+        ScalePreview::new(&model, &selected)
+            .unwrap()
+            .gpu_factors(DVec3::ZERO, 2., None)
+            .is_none()
+    );
 }
 
 /// A 450 × 350 × 18 mm board inside a group, edited in that group's context.
 fn board_in_group() -> (Model, u64) {
     let mut model = Model::default();
     let base = rectangle(&mut model, DVec3::ZERO, DVec3::new(0.45, 0.35, 0.));
-    let normal = crate::faces::plane(&model, &model.faces[&base].vertices).unwrap().normal;
+    let normal = crate::faces::plane(&model, &model.faces[&base].vertices)
+        .unwrap()
+        .normal;
     model.push_pull(base, 0.018 / normal.z).unwrap();
-    let board = model.make_object(&model.root_entities(), false, "Board").unwrap();
+    let board = model
+        .make_object(&model.root_entities(), false, "Board")
+        .unwrap();
     assert!(model.enter_object(board));
     (model, board)
 }
 
 fn board_face_at(model: &Model, board: u64, point: DVec3) -> u64 {
-    model.faces.values().find(|face| {
-        model.parent(face.id) == Some(board) && model.face_contains(face, point, false)
-    }).unwrap().id
+    model
+        .faces
+        .values()
+        .find(|face| {
+            model.parent(face.id) == Some(board) && model.face_contains(face, point, false)
+        })
+        .unwrap()
+        .id
 }
 
 fn push_through(model: &mut Model, face: u64, depth: f64) -> u64 {
-    let normal = crate::faces::plane(model, &model.faces[&face].vertices).unwrap().normal;
+    let normal = crate::faces::plane(model, &model.faces[&face].vertices)
+        .unwrap()
+        .normal;
     model.push_pull(face, -depth / normal.z).unwrap()
 }
 
@@ -1286,7 +1414,9 @@ fn push_through(model: &mut Model, face: u64, depth: f64) -> u64 {
 fn full_thickness_push_pull_removes_faces_coincident_with_the_far_side() {
     // Cutting off a corner through the whole board (issue #39).
     let (mut model, board) = board_in_group();
-    model.add_edge(DVec3::new(0., 0.01, 0.018), DVec3::new(0.01, 0., 0.018)).unwrap();
+    model
+        .add_edge(DVec3::new(0., 0.01, 0.018), DVec3::new(0.01, 0., 0.018))
+        .unwrap();
     let triangle = board_face_at(&model, board, DVec3::new(0.002, 0.002, 0.018));
     push_through(&mut model, triangle, 0.018);
     for point in [
@@ -1294,14 +1424,27 @@ fn full_thickness_push_pull_removes_faces_coincident_with_the_far_side() {
         DVec3::new(0., 0.004, 0.009),
         DVec3::new(0.004, 0., 0.009),
     ] {
-        assert!(model.faces.values().all(|face| !model.face_contains(face, point, true)),
-            "No face may remain where the corner was removed at {point:?}");
+        assert!(
+            model
+                .faces
+                .values()
+                .all(|face| !model.face_contains(face, point, true)),
+            "No face may remain where the corner was removed at {point:?}"
+        );
     }
-    assert!(model.vertices.values().all(|v| v.position.truncate().length() > 1e-6),
-        "The removed corner must not leave stray vertices or edges");
+    assert!(
+        model
+            .vertices
+            .values()
+            .all(|v| v.position.truncate().length() > 1e-6),
+        "The removed corner must not leave stray vertices or edges"
+    );
     model.edit_context = None;
     let volume = model.solid_volume(board).unwrap();
-    assert!((volume - (0.45 * 0.35 - 0.00005) * 0.018).abs() < 1e-12, "{volume}");
+    assert!(
+        (volume - (0.45 * 0.35 - 0.00005) * 0.018).abs() < 1e-12,
+        "{volume}"
+    );
     model.validate().unwrap();
 
     // An inset pushed through the board opens a hole through the bottom.
@@ -1310,21 +1453,35 @@ fn full_thickness_push_pull_removes_faces_coincident_with_the_far_side() {
     model.offset_face(top, 0.1).unwrap();
     let inner = board_face_at(&model, board, DVec3::new(0.2, 0.2, 0.018));
     push_through(&mut model, inner, 0.018);
-    assert!(model.nearest_face(crate::Ray {
-        origin: DVec3::new(0.2, 0.2, 1.), direction: -DVec3::Z,
-    }).is_none(), "The through hole must stay open at the bottom");
+    assert!(
+        model
+            .nearest_face(crate::Ray {
+                origin: DVec3::new(0.2, 0.2, 1.),
+                direction: -DVec3::Z,
+            })
+            .is_none(),
+        "The through hole must stay open at the bottom"
+    );
     model.edit_context = None;
     let volume = model.solid_volume(board).unwrap();
-    assert!((volume - (0.45 * 0.35 - 0.25 * 0.15) * 0.018).abs() < 1e-12, "{volume}");
+    assert!(
+        (volume - (0.45 * 0.35 - 0.25 * 0.15) * 0.018).abs() < 1e-12,
+        "{volume}"
+    );
     model.validate().unwrap();
 
     // A partial cut keeps its floor and does not touch the far side.
     let (mut model, board) = board_in_group();
-    model.add_edge(DVec3::new(0., 0.01, 0.018), DVec3::new(0.01, 0., 0.018)).unwrap();
+    model
+        .add_edge(DVec3::new(0., 0.01, 0.018), DVec3::new(0.01, 0., 0.018))
+        .unwrap();
     let triangle = board_face_at(&model, board, DVec3::new(0.002, 0.002, 0.018));
     let floor = push_through(&mut model, triangle, 0.009);
     assert!(model.face_contains(&model.faces[&floor], DVec3::new(0.002, 0.002, 0.009), false));
     model.edit_context = None;
     let volume = model.solid_volume(board).unwrap();
-    assert!((volume - (0.45 * 0.35 * 0.018 - 0.00005 * 0.009)).abs() < 1e-12, "{volume}");
+    assert!(
+        (volume - (0.45 * 0.35 * 0.018 - 0.00005 * 0.009)).abs() < 1e-12,
+        "{volume}"
+    );
 }

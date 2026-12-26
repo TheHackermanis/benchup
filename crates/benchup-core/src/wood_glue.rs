@@ -365,15 +365,19 @@ impl Model {
         let mut surfaces: Vec<(faces::Plane, Vec<Vec<DVec2>>)> = Vec::new();
         let mut area = 0.;
         for id in self.wood_glue.keys() {
-            let Some(face) = self.faces.get(id) else { continue };
-            let Some(plane) = faces::plane(self, &face.vertices) else { continue };
+            let Some(face) = self.faces.get(id) else {
+                continue;
+            };
+            let Some(plane) = faces::plane(self, &face.vertices) else {
+                continue;
+            };
             let (_, coated) = self.glue_mesh(*id, &self.face_triangles(face));
             for triangle in coated {
                 let existing = surfaces.iter().position(|(other, _)| {
                     plane.normal.cross(other.normal).length() <= 1e-7
-                        && triangle.iter().all(|p| {
-                            (*p - other.origin).dot(other.normal).abs() <= CONTACT
-                        })
+                        && triangle
+                            .iter()
+                            .all(|p| (*p - other.origin).dot(other.normal).abs() <= CONTACT)
                 });
                 let index = existing.unwrap_or_else(|| {
                     surfaces.push((plane, Vec::new()));

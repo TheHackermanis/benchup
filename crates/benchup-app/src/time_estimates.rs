@@ -1,7 +1,7 @@
 //! Stock, finishing, whole-project joinery and routing estimates.
-use benchup_core::tr;
 use super::*;
 use crate::inspector_table::{Column, InspectorTable, product_cell_text};
+use benchup_core::tr;
 use benchup_core::{Model, router::Profile, surface_treatment::Task};
 use benchup_core::{connections::ConnectionOperation, joinery::JointKind};
 use std::collections::{BTreeMap, BTreeSet};
@@ -173,7 +173,9 @@ struct TimeBreakdown {
 }
 
 impl TimeBreakdown {
-    fn has_routes(&self) -> bool { !self.router.is_empty() }
+    fn has_routes(&self) -> bool {
+        !self.router.is_empty()
+    }
 
     fn has_joints(&self) -> bool {
         self.joinery.iter().any(|row| row.count > 0)
@@ -204,11 +206,19 @@ struct MaterialEstimate {
 
 impl EstimateCache {
     fn validate(&mut self, model: &Model, selected: &BTreeSet<u64>) {
-        let model_changed = self.source.as_ref().is_none_or(|(source, _)| source != model);
+        let model_changed = self
+            .source
+            .as_ref()
+            .is_none_or(|(source, _)| source != model);
         if model_changed {
             self.glue_area = None;
         }
-        if model_changed || self.source.as_ref().is_some_and(|(_, selection)| selection != selected) {
+        if model_changed
+            || self
+                .source
+                .as_ref()
+                .is_some_and(|(_, selection)| selection != selected)
+        {
             self.source = Some((model.clone(), selected.clone()));
             self.area = None;
             self.materials = None;
@@ -244,9 +254,13 @@ impl EstimateCache {
             if model.wood_glue.is_empty() {
                 return 0.;
             }
-            let machined = !model.routes.is_empty() || model.connections.values().any(|connection| {
-                matches!(connection.operation, benchup_core::connections::ConnectionOperation::Joinery(_))
-            });
+            let machined = !model.routes.is_empty()
+                || model.connections.values().any(|connection| {
+                    matches!(
+                        connection.operation,
+                        benchup_core::connections::ConnectionOperation::Joinery(_)
+                    )
+                });
             if machined {
                 model.evaluate_joinery().model.wood_glue_area()
             } else {
@@ -261,7 +275,10 @@ impl EstimateCache {
         selected: &BTreeSet<u64>,
         layout: crate::cutting_layout::Settings,
     ) -> &Result<MaterialEstimate, String> {
-        let layout = crate::cutting_layout::Settings { show_joinery: false, ..layout };
+        let layout = crate::cutting_layout::Settings {
+            show_joinery: false,
+            ..layout
+        };
         self.validate(model, selected);
         if self
             .materials
@@ -274,12 +291,12 @@ impl EstimateCache {
             }
             self.materials = Some((
                 layout,
-                crate::cutting_plan::CuttingPlan::collect_assigned(model, selected, layout).map(|plan| {
-                    MaterialEstimate {
+                crate::cutting_plan::CuttingPlan::collect_assigned(model, selected, layout).map(
+                    |plan| MaterialEstimate {
                         requirements: plan.material_requirements(layout),
                         skipped: plan.skipped,
-                    }
-                }),
+                    },
+                ),
             ));
         }
         &self.materials.as_ref().unwrap().1
@@ -406,15 +423,33 @@ fn apply_treatment_changes(target: &mut Settings, before: &Settings, after: &Set
     // recipe. Keep the positions of extra passes in other selected objects.
     if before.sanding_grits != after.sanding_grits
         && before.sanding_grits.len() == after.sanding_grits.len()
-        && before.sanding_grits.iter().all(|grit| after.sanding_grits.contains(grit))
+        && before
+            .sanding_grits
+            .iter()
+            .all(|grit| after.sanding_grits.contains(grit))
     {
-        let order: std::collections::BTreeMap<_, _> = after.sanding_grits.iter()
-            .enumerate().map(|(i, &grit)| (grit, i)).collect();
-        let slots: Vec<_> = target.sanding_grits.iter().enumerate()
-            .filter_map(|(i, grit)| order.contains_key(grit).then_some(i)).collect();
-        let mut passes: Vec<_> = slots.iter().map(|&i| (
-            target.sanding_grits[i], target.sanding[i].clone(), target.sanding_after_varnish[i],
-        )).collect();
+        let order: std::collections::BTreeMap<_, _> = after
+            .sanding_grits
+            .iter()
+            .enumerate()
+            .map(|(i, &grit)| (grit, i))
+            .collect();
+        let slots: Vec<_> = target
+            .sanding_grits
+            .iter()
+            .enumerate()
+            .filter_map(|(i, grit)| order.contains_key(grit).then_some(i))
+            .collect();
+        let mut passes: Vec<_> = slots
+            .iter()
+            .map(|&i| {
+                (
+                    target.sanding_grits[i],
+                    target.sanding[i].clone(),
+                    target.sanding_after_varnish[i],
+                )
+            })
+            .collect();
         passes.sort_by_key(|(grit, _, _)| order[grit]);
         for (i, (grit, step, between)) in slots.into_iter().zip(passes) {
             target.sanding_grits[i] = grit;
@@ -476,7 +511,10 @@ fn time_breakdown(
     });
     let joinery_work = joinery.iter().map(JoineryRow::work_minutes).sum();
     let router = router_rows(model);
-    let router_work = router.iter().map(|row| row.work_minutes(router_rates)).sum::<f64>();
+    let router_work = router
+        .iter()
+        .map(|row| row.work_minutes(router_rates))
+        .sum::<f64>();
     let finishing = object_tasks(model, areas, settings);
     let duration = finishing.iter().fold(
         Duration {
@@ -548,7 +586,9 @@ fn finishing_costs(
                     containers: None,
                     price: None,
                     amount: None,
-                    issue: Some(tr!("time_estimates.choose_a_product_for_each_enabled_finishing_step")),
+                    issue: Some(tr!(
+                        "time_estimates.choose_a_product_for_each_enabled_finishing_step"
+                    )),
                 };
             };
             // Coverage is specified for the exact configured container, regardless of
@@ -571,9 +611,13 @@ fn finishing_costs(
                 price,
                 amount,
                 issue: if containers.is_none() {
-                    Some(tr!("time_estimates.coverage_missing_set_m2_per_container_per_coat"))
+                    Some(tr!(
+                        "time_estimates.coverage_missing_set_m2_per_container_per_coat"
+                    ))
                 } else if price.is_none() {
-                    Some(tr!("time_estimates.price_missing_set_the_price_per_container_in"))
+                    Some(tr!(
+                        "time_estimates.price_missing_set_the_price_per_container_in"
+                    ))
                 } else if amount.is_none() {
                     Some(tr!("time_estimates.cost_exceeds_estimate_range"))
                 } else {
@@ -593,7 +637,10 @@ fn price_text(ui: &mut egui::Ui, text: RichText) {
 fn cost_group(ui: &mut egui::Ui, label: &str) {
     let colors = Palette::for_ui(ui);
     ui.separator();
-    ui.add(crate::natural_text::Label::new(RichText::new(label).small().strong().color(colors.muted)).truncate());
+    ui.add(
+        crate::natural_text::Label::new(RichText::new(label).small().strong().color(colors.muted))
+            .truncate(),
+    );
 }
 
 fn finishing_cost_rows(
@@ -613,7 +660,10 @@ fn finishing_cost_rows(
         }
         cost_group(
             ui,
-            kind.map_or(tr!("time_estimates.unresolved_finishing_products"), |kind| kind.label()),
+            kind.map_or(
+                tr!("time_estimates.unresolved_finishing_products"),
+                |kind| kind.label(),
+            ),
         );
         for (index, cost) in costs
             .iter()
@@ -693,7 +743,15 @@ fn joinery_controls(ui: &mut egui::Ui, rows: &[JoineryRow], rates: &mut JoineryR
             .striped();
             table.row(ui, "joinery_headers", |column, ui| {
                 ui.text_label(
-                    RichText::new([tr!("time_estimates.joint"), tr!("time_estimates.count"), tr!("time_estimates.min_joint"), tr!("time_estimates.hands_on")][column]).strong(),
+                    RichText::new(
+                        [
+                            tr!("time_estimates.joint"),
+                            tr!("time_estimates.count"),
+                            tr!("time_estimates.min_joint"),
+                            tr!("time_estimates.hands_on"),
+                        ][column],
+                    )
+                    .strong(),
                 );
             });
             for row in rows {
@@ -880,16 +938,23 @@ fn finish_controls(
             });
         }
         if products.is_empty() {
-            ui.text_weak(tr!("time_estimates.add_finishing_products_in_settings_material"));
+            ui.text_weak(tr!(
+                "time_estimates.add_finishing_products_in_settings_material"
+            ));
         } else if step
             .product_id
             .is_some_and(|id| !products.iter().any(|product| product.id == id))
         {
-            ui.text_weak(tr!("time_estimates.the_selected_product_is_no_longer_in_settings"));
+            ui.text_weak(tr!(
+                "time_estimates.the_selected_product_is_no_longer_in_settings"
+            ));
         }
         let mut separate = step.final_drying_hours.is_some();
         if ui
-            .checkbox(&mut separate, tr!("time_estimates.different_wait_after_final_coat"))
+            .checkbox(
+                &mut separate,
+                tr!("time_estimates.different_wait_after_final_coat"),
+            )
             .changed()
         {
             step.final_drying_hours = separate.then_some(step.drying_hours);
@@ -903,22 +968,39 @@ fn finish_controls(
                 }
             });
         }
-        let product = products.iter().find(|product| Some(product.id) == step.product_id);
+        let product = products
+            .iter()
+            .find(|product| Some(product.id) == step.product_id);
         let (tint, strength, sheen) = product.map_or_else(|| stage.preset(), |p| p.visual_preset());
         let visual = product.map_or_else(Default::default, |p| p.appearance);
         for (row, label) in [
             tr!("finish_settings.appearance_color"),
             tr!("finish_settings.coat_strength"),
             tr!("finish_settings.sheen"),
-        ].into_iter().enumerate() {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             table.row(ui, (key, "appearance", row), |column, ui| {
                 if column == 0 {
                     ui.text_label(label);
                 } else {
                     match row {
-                        0 => finish_settings::tint_input(ui, &mut step.appearance.tint, visual.tint.or(tint)),
-                        1 => finish_settings::strength_input(ui, &mut step.appearance.strength, visual.strength.unwrap_or(strength)),
-                        _ => finish_settings::sheen_input(ui, &mut step.appearance.sheen, visual.sheen.unwrap_or(sheen)),
+                        0 => finish_settings::tint_input(
+                            ui,
+                            &mut step.appearance.tint,
+                            visual.tint.or(tint),
+                        ),
+                        1 => finish_settings::strength_input(
+                            ui,
+                            &mut step.appearance.strength,
+                            visual.strength.unwrap_or(strength),
+                        ),
+                        _ => finish_settings::sheen_input(
+                            ui,
+                            &mut step.appearance.sheen,
+                            visual.sheen.unwrap_or(sheen),
+                        ),
                     }
                 }
             });
@@ -965,15 +1047,22 @@ pub(super) fn treatment_controls(
                 &tr!("time_estimates.grit_2", grit = grit),
                 &section_key,
                 |ui| {
-                    ui.checkbox(&mut settings.sanding[i].enabled, tr!("finish_settings.apply_step"));
+                    ui.checkbox(
+                        &mut settings.sanding[i].enabled,
+                        tr!("finish_settings.apply_step"),
+                    );
                     let mut table = InspectorTable::new(
                         ui.available_width(),
                         [Column::flex(0.4), Column::flex(0.6)],
                     )
                     .centered();
-                    for (row, label) in [tr!("time_estimates.grit_3"), tr!("time_estimates.minutes_m2"), tr!("time_estimates.between_coats")]
-                        .into_iter()
-                        .enumerate()
+                    for (row, label) in [
+                        tr!("time_estimates.grit_3"),
+                        tr!("time_estimates.minutes_m2"),
+                        tr!("time_estimates.between_coats"),
+                    ]
+                    .into_iter()
+                    .enumerate()
                     {
                         table.row(ui, ("sanding", row), |column, ui| {
                             if column == 0 {
@@ -1002,13 +1091,20 @@ pub(super) fn treatment_controls(
                     });
                     }
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(i > 0, egui::Button::new("↑"))
-                            .on_hover_text(tr!("finish_settings.move_sanding_up")).clicked()
+                        if ui
+                            .add_enabled(i > 0, egui::Button::new("↑"))
+                            .on_hover_text(tr!("finish_settings.move_sanding_up"))
+                            .clicked()
                         {
                             swap = Some((i, i - 1));
                         }
-                        if ui.add_enabled(i + 1 < settings.sanding_grits.len(), egui::Button::new("↓"))
-                            .on_hover_text(tr!("finish_settings.move_sanding_down")).clicked()
+                        if ui
+                            .add_enabled(
+                                i + 1 < settings.sanding_grits.len(),
+                                egui::Button::new("↓"),
+                            )
+                            .on_hover_text(tr!("finish_settings.move_sanding_down"))
+                            .clicked()
                         {
                             swap = Some((i, i + 1));
                         }
@@ -1070,9 +1166,9 @@ pub(super) fn treatment_controls(
             settings.sanding_after_varnish.push(false);
         }
         ui.text_label(
-            RichText::new(
-                tr!("time_estimates.between_coats_applies_to_varnish_only_enable_varnish"),
-            )
+            RichText::new(tr!(
+                "time_estimates.between_coats_applies_to_varnish_only_enable_varnish"
+            ))
             .small()
             .color(colors.muted),
         );
@@ -1088,8 +1184,20 @@ pub(super) fn treatment_controls(
                 &mut settings.pre_stain,
                 finish_settings::FinishType::PreStain,
             ),
-            (tr!("time_estimates.stain"), wait, keys[3], &mut settings.stain, finish_settings::FinishType::Stain),
-            (tr!("time_estimates.varnish"), wait, keys[4], &mut settings.varnish, finish_settings::FinishType::Varnish),
+            (
+                tr!("time_estimates.stain"),
+                wait,
+                keys[3],
+                &mut settings.stain,
+                finish_settings::FinishType::Stain,
+            ),
+            (
+                tr!("time_estimates.varnish"),
+                wait,
+                keys[4],
+                &mut settings.varnish,
+                finish_settings::FinishType::Varnish,
+            ),
         ] {
             finish_controls(
                 ui,
@@ -1125,10 +1233,16 @@ pub(super) struct PdfInput {
 }
 impl PdfInput {
     pub(super) fn render(self) -> Result<Vec<u8>, String> {
-        let mut app = BenchUpApp::with_document(Document {
-            name: self.name, model: std::sync::Arc::unwrap_or_clone(self.model), display: self.display,
-            ..Default::default()
-        }, None, false);
+        let mut app = BenchUpApp::with_document(
+            Document {
+                name: self.name,
+                model: std::sync::Arc::unwrap_or_clone(self.model),
+                display: self.display,
+                ..Default::default()
+            },
+            None,
+            false,
+        );
         app.selected = self.selected;
         app.time_estimates = self.settings;
         app.joinery_rates = self.joinery_rates;
@@ -1150,11 +1264,15 @@ impl BenchUpApp {
     pub(super) fn estimate_pdf_input(&mut self, ctx: &egui::Context) -> PdfInput {
         self.document_revision(ctx);
         PdfInput {
-            name: self.doc.name.clone(), model: self.document_model.shared(),
-            selected: self.selected.clone(), display: self.doc.display.clone(),
-            settings: self.time_estimates.clone(), joinery_rates: self.joinery_rates.clone(),
+            name: self.doc.name.clone(),
+            model: self.document_model.shared(),
+            selected: self.selected.clone(),
+            display: self.doc.display.clone(),
+            settings: self.time_estimates.clone(),
+            joinery_rates: self.joinery_rates.clone(),
             router_rates: self.router_rates,
-            stock: self.general_settings.stock.clone(), layout: self.project.cutting_plan_layout,
+            stock: self.general_settings.stock.clone(),
+            layout: self.project.cutting_plan_layout,
         }
     }
 
@@ -1196,12 +1314,20 @@ impl BenchUpApp {
                     ]
                 })
                 .into_iter()
-                .chain(time.has_routes().then(|| [
-                    tr!("time_estimates.router_task").into(), format_minutes(time.router_work), format_minutes(0.),
-                ]))
+                .chain(time.has_routes().then(|| {
+                    [
+                        tr!("time_estimates.router_task").into(),
+                        format_minutes(time.router_work),
+                        format_minutes(0.),
+                    ]
+                }))
                 .chain(time.finishing.iter().map(|(task, duration, count)| {
                     [
-                        tr!("time_estimates.objects", count = *count, title = task.label()),
+                        tr!(
+                            "time_estimates.objects",
+                            count = *count,
+                            title = task.label()
+                        ),
                         format_minutes(duration.work),
                         format_minutes(duration.wait),
                     ]
@@ -1227,21 +1353,42 @@ impl BenchUpApp {
             ],
             ..Default::default()
         };
-        report.notes.push(tr!("time_estimates.wood_surfaces_finishing_applies_only_to_objects_assigned",
-            self.doc.display.units.format_area(area), if self.selected.is_empty() { tr!("time_estimates.visible") } else { tr!("time_estimates.selected") }));
+        report.notes.push(tr!(
+            "time_estimates.wood_surfaces_finishing_applies_only_to_objects_assigned",
+            self.doc.display.units.format_area(area),
+            if self.selected.is_empty() {
+                tr!("time_estimates.visible")
+            } else {
+                tr!("time_estimates.selected")
+            }
+        ));
         if time.has_routes() {
-            report.notes.push(tr!("time_estimates.router_report_note",
-                setup = self.router_rates.setup_minutes, rate = self.router_rates.minutes_per_meter));
+            report.notes.push(tr!(
+                "time_estimates.router_report_note",
+                setup = self.router_rates.setup_minutes,
+                rate = self.router_rates.minutes_per_meter
+            ));
         }
         report.notes.push(tr!(
             "time_estimates.joinery_whole_project_3",
             JOINERY_SCOPE = joinery_scope(),
             JOINERY_ALLOWANCE_NOTE = joinery_allowance_note(),
         ));
-        report.notes.push(tr!("time_estimates.kerf_rotation_stock_uses_each_part_s_full",
-            self.doc.display.units.format_length(self.project.cutting_plan_layout.kerf_mm / 1000.),
-            if self.project.cutting_plan_layout.allow_rotation { tr!("time_estimates.rotation_on") } else { tr!("time_estimates.rotation_off") }));
-        report.notes.push(tr!("time_estimates.finishes_whole_containers_purchased_surface_area_and_coats").into());
+        report.notes.push(tr!(
+            "time_estimates.kerf_rotation_stock_uses_each_part_s_full",
+            self.doc
+                .display
+                .units
+                .format_length(self.project.cutting_plan_layout.kerf_mm / 1000.),
+            if self.project.cutting_plan_layout.allow_rotation {
+                tr!("time_estimates.rotation_on")
+            } else {
+                tr!("time_estimates.rotation_off")
+            }
+        ));
+        report.notes.push(
+            tr!("time_estimates.finishes_whole_containers_purchased_surface_area_and_coats").into(),
+        );
         match self.estimate_cache.materials(
             &self.doc.model,
             &self.selected,
@@ -1265,7 +1412,9 @@ impl BenchUpApp {
                     partial |= price.is_none() || required.excluded > 0;
                     let mut item = required.material.name.clone();
                     if price.is_none() {
-                        item.push_str(tr!("time_estimates.price_unavailable_add_a_price_in_settings_material"));
+                        item.push_str(tr!(
+                            "time_estimates.price_unavailable_add_a_price_in_settings_material"
+                        ));
                     }
                     if required.excluded > 0 {
                         item.push_str(&tr!(
@@ -1295,7 +1444,10 @@ impl BenchUpApp {
             }
             Err(message) => {
                 partial = true;
-                report.notes.push(tr!("time_estimates.no_stock_estimate_yet_assign_stock_materials_to", message = message));
+                report.notes.push(tr!(
+                    "time_estimates.no_stock_estimate_yet_assign_stock_materials_to",
+                    message = message
+                ));
             }
         }
         for kind in finish_settings::FinishType::ALL
@@ -1305,7 +1457,10 @@ impl BenchUpApp {
         {
             let mut group = Group {
                 title: kind
-                    .map_or(tr!("time_estimates.unresolved_finishing_products"), |kind| kind.label())
+                    .map_or(
+                        tr!("time_estimates.unresolved_finishing_products"),
+                        |kind| kind.label(),
+                    )
                     .into(),
                 rows: Vec::new(),
             };
@@ -1321,7 +1476,10 @@ impl BenchUpApp {
                         product.container_unit.label()
                     ));
                     if let Some(coverage) = product.coverage_m2_per_container {
-                        item.push_str(&tr!("time_estimates.coverage_m2_per_container_per_coat", coverage = coverage));
+                        item.push_str(&tr!(
+                            "time_estimates.coverage_m2_per_container_per_coat",
+                            coverage = coverage
+                        ));
                     }
                 }
                 if let Some(issue) = cost.issue {
@@ -1344,15 +1502,21 @@ impl BenchUpApp {
                 report.costs.push(group);
             }
         }
-        report.notes.push(tr!("wood_glue.estimate_note", area = glue_area_value(
-            self.estimate_cache.glue_area(&self.doc.model, &self.selected)
-        )));
+        report.notes.push(tr!(
+            "wood_glue.estimate_note",
+            area = glue_area_value(
+                self.estimate_cache
+                    .glue_area(&self.doc.model, &self.selected)
+            )
+        ));
         if area <= 0. {
             report.notes.push(
                 tr!("time_estimates.no_visible_surfaces_with_assigned_wood_materials_in").into(),
             );
         } else if time.finishing.is_empty() {
-            report.notes.push(tr!("time_estimates.no_treatment_tasks_enabled_choose_sanding_grits_or").into());
+            report.notes.push(
+                tr!("time_estimates.no_treatment_tasks_enabled_choose_sanding_grits_or").into(),
+            );
         }
         report.summary = [
             if report.costs.is_empty() && partial {
@@ -1362,14 +1526,22 @@ impl BenchUpApp {
                     "{} {}{}",
                     report.currency,
                     currency::format_value(&catalog.currency, total),
-                    if partial { tr!("time_estimates.partial") } else { "" }
+                    if partial {
+                        tr!("time_estimates.partial")
+                    } else {
+                        ""
+                    }
                 )
             },
             format_minutes(duration.work),
             format_minutes(duration.wait),
         ];
         if partial {
-            report.notes.insert(0, tr!("time_estimates.estimate_incomplete_the_priced_subtotal_excludes_items_with").into());
+            report.notes.insert(
+                0,
+                tr!("time_estimates.estimate_incomplete_the_priced_subtotal_excludes_items_with")
+                    .into(),
+            );
         }
         report
     }
@@ -1424,7 +1596,11 @@ impl BenchUpApp {
             object.surface_treatment_customized = true;
         }
         if self.doc.model != before {
-            self.finish_edit(tr!("time_estimates.apply_materials_to_children"), before, ctx);
+            self.finish_edit(
+                tr!("time_estimates.apply_materials_to_children"),
+                before,
+                ctx,
+            );
         }
     }
 
@@ -1568,30 +1744,64 @@ impl BenchUpApp {
                 .inner_margin(10)
                 .show(ui, |ui| {
                     ui.set_min_width(ui.available_width());
-                    ui.text_label(RichText::new(tr!("time_estimates.estimate_incomplete")).strong().color(colors.accent));
+                    ui.text_label(
+                        RichText::new(tr!("time_estimates.estimate_incomplete"))
+                            .strong()
+                            .color(colors.accent),
+                    );
                     if unpriced > 0 {
-                        ui.text_label(tr!("time_estimates.stock_pieces_without_price", count = unpriced));
+                        ui.text_label(tr!(
+                            "time_estimates.stock_pieces_without_price",
+                            count = unpriced
+                        ));
                     }
                     if excluded > 0 {
-                        ui.text_label(tr!("time_estimates.some_cuts_need_larger_stock_their_cost_is"));
+                        ui.text_label(tr!(
+                            "time_estimates.some_cuts_need_larger_stock_their_cost_is"
+                        ));
                     }
                     if plan.skipped > 0 {
-                        ui.text_label(tr!("time_estimates.assigned_items_omitted", count = plan.skipped));
+                        ui.text_label(tr!(
+                            "time_estimates.assigned_items_omitted",
+                            count = plan.skipped
+                        ));
                     }
                 });
             ui.add_space(6.);
         }
-        ui.text_label(RichText::new(tr!("time_estimates.kerf_rotation",
-            self.doc.display.units.format_length(self.project.cutting_plan_layout.kerf_mm / 1000.),
-            if self.project.cutting_plan_layout.allow_rotation { tr!("time_estimates.rotation_on") } else { tr!("time_estimates.rotation_off") }
-        )).small().color(colors.muted))
-            .on_hover_text(tr!("time_estimates.uses_each_part_s_full_bounding_box_with"));
+        ui.text_label(
+            RichText::new(tr!(
+                "time_estimates.kerf_rotation",
+                self.doc
+                    .display
+                    .units
+                    .format_length(self.project.cutting_plan_layout.kerf_mm / 1000.),
+                if self.project.cutting_plan_layout.allow_rotation {
+                    tr!("time_estimates.rotation_on")
+                } else {
+                    tr!("time_estimates.rotation_off")
+                }
+            ))
+            .small()
+            .color(colors.muted),
+        )
+        .on_hover_text(tr!(
+            "time_estimates.uses_each_part_s_full_bounding_box_with"
+        ));
     }
 
     pub(super) fn surface_treatment_info(&mut self, ui: &mut egui::Ui) {
         // Unassigned imported assemblies have no wood treatment to display.
         // Avoid constructing a parent entry for every piece of mesh geometry.
-        if self.doc.model.objects.values().all(|object| object.stock_material_id.is_none() && object.stock_material.is_none()) {return;}
+        if self
+            .doc
+            .model
+            .objects
+            .values()
+            .all(|object| object.stock_material_id.is_none() && object.stock_material.is_none())
+        {
+            return;
+        }
         let parents: std::collections::BTreeMap<_, _> = self
             .doc
             .model
@@ -1631,7 +1841,9 @@ impl BenchUpApp {
                 .is_none()
         });
         if mixed {
-            ui.text_weak(tr!("time_estimates.mixed_sanding_and_finishing_settings_changes_apply_to"));
+            ui.text_weak(tr!(
+                "time_estimates.mixed_sanding_and_finishing_settings_changes_apply_to"
+            ));
         }
         let mut reset = false;
         let mut apply_children = false;
@@ -1653,14 +1865,26 @@ impl BenchUpApp {
                 &mut self.finish_product_filters,
             );
             apply_children = ui
-                .add_enabled(has_children, egui::Button::new(tr!("time_estimates.apply_to_all_children"))
-                    .min_size(egui::vec2(ui.available_width(), ui.spacing().interact_size.y)))
-                .on_hover_text(tr!("time_estimates.copy_each_selected_object_s_stock_material_sanding"))
+                .add_enabled(
+                    has_children,
+                    egui::Button::new(tr!("time_estimates.apply_to_all_children")).min_size(
+                        egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
+                    ),
+                )
+                .on_hover_text(tr!(
+                    "time_estimates.copy_each_selected_object_s_stock_material_sanding"
+                ))
                 .clicked();
             reset = ui
-                .add_enabled(!all_defaults, egui::Button::new(tr!("time_estimates.revert_to_defaults"))
-                    .min_size(egui::vec2(ui.available_width(), ui.spacing().interact_size.y)))
-                .on_hover_text(tr!("time_estimates.restore_sanding_and_finishing_defaults_from_settings_for"))
+                .add_enabled(
+                    !all_defaults,
+                    egui::Button::new(tr!("time_estimates.revert_to_defaults")).min_size(
+                        egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
+                    ),
+                )
+                .on_hover_text(tr!(
+                    "time_estimates.restore_sanding_and_finishing_defaults_from_settings_for"
+                ))
                 .clicked();
         });
         if reset || settings != original {
@@ -1680,7 +1904,11 @@ impl BenchUpApp {
                     object.surface_treatment_customized = true;
                 }
             }
-            self.finish_edit(tr!("time_estimates.change_sanding_and_finishing"), before, ui.ctx());
+            self.finish_edit(
+                tr!("time_estimates.change_sanding_and_finishing"),
+                before,
+                ui.ctx(),
+            );
         }
         if apply_children {
             self.apply_materials_to_children(ui.ctx());
@@ -1706,11 +1934,19 @@ impl BenchUpApp {
             && self.doc.model.faces.is_empty()
             && self.doc.model.objects.is_empty()
         {
-            crate::empty_state::EmptyState::new(tr!("time_estimates.no_estimates_yet"),
-                tr!("time_estimates.draw_or_import_parts_to_estimate_time_and")).show(ui);
+            crate::empty_state::EmptyState::new(
+                tr!("time_estimates.no_estimates_yet"),
+                tr!("time_estimates.draw_or_import_parts_to_estimate_time_and"),
+            )
+            .show(ui);
             ui.add_space(8.);
             joinery_controls(ui, &time.joinery, &mut self.joinery_rates);
-            router_controls(ui, &time.router, &mut self.router_rates, &self.doc.display.units);
+            router_controls(
+                ui,
+                &time.router,
+                &mut self.router_rates,
+                &self.doc.display.units,
+            );
             return;
         }
         let finish_costs = finishing_costs(
@@ -1740,7 +1976,11 @@ impl BenchUpApp {
                     "{} {}{}",
                     currency::code(&catalog.currency),
                     currency::format_value(&catalog.currency, total),
-                    if partial { tr!("time_estimates.partial") } else { "" },
+                    if partial {
+                        tr!("time_estimates.partial")
+                    } else {
+                        ""
+                    },
                 )
             }
             Err(_) if !finish_costs.is_empty() => tr!(
@@ -1750,15 +1990,21 @@ impl BenchUpApp {
             ),
             Err(_) => tr!("time_estimates.unavailable").to_owned(),
         };
-        let mut summary = InspectorTable::new(
-            ui.available_width(),
-            [Column::flex(1.), Column::flex(1.)],
-        )
-        .striped()
-        .cell_padding(8.);
-        summary.header(ui, [tr!("time_estimates.estimate"), tr!("time_estimates.value")]);
+        let mut summary =
+            InspectorTable::new(ui.available_width(), [Column::flex(1.), Column::flex(1.)])
+                .striped()
+                .cell_padding(8.);
+        summary.header(
+            ui,
+            [tr!("time_estimates.estimate"), tr!("time_estimates.value")],
+        );
         for (key, label, value, accent) in [
-            ("price", tr!("time_estimates.price"), material_summary, colors.green),
+            (
+                "price",
+                tr!("time_estimates.price"),
+                material_summary,
+                colors.green,
+            ),
             (
                 "work",
                 tr!("time_estimates.hands_on_work"),
@@ -1774,7 +2020,10 @@ impl BenchUpApp {
             (
                 "wood_glue",
                 tr!("wood_glue.estimate_label"),
-                glue_area_value(self.estimate_cache.glue_area(&self.doc.model, &self.selected)),
+                glue_area_value(
+                    self.estimate_cache
+                        .glue_area(&self.doc.model, &self.selected),
+                ),
                 colors.muted,
             ),
         ] {
@@ -1817,9 +2066,9 @@ impl BenchUpApp {
         );
         ui.add_space(8.);
         ui.text_label(
-            RichText::new(
-                tr!("time_estimates.time_includes_whole_project_joinery_sanding_finishing_and"),
-            )
+            RichText::new(tr!(
+                "time_estimates.time_includes_whole_project_joinery_sanding_finishing_and"
+            ))
             .small()
             .color(colors.muted),
         );
@@ -1838,7 +2087,13 @@ impl BenchUpApp {
                 .color(colors.muted),
             );
         });
-        ui.text_label(RichText::new(tr!("time_estimates.finishing_applies_only_to_objects_assigned_a_material")).small().color(colors.muted));
+        ui.text_label(
+            RichText::new(tr!(
+                "time_estimates.finishing_applies_only_to_objects_assigned_a_material"
+            ))
+            .small()
+            .color(colors.muted),
+        );
         ui.add_space(6.);
         egui::Frame::new()
             .fill(colors.canvas)
@@ -1941,7 +2196,12 @@ impl BenchUpApp {
         self.material_cost_estimate_contents(ui);
         ui.add_space(8.);
         joinery_controls(ui, &time.joinery, &mut self.joinery_rates);
-        router_controls(ui, &time.router, &mut self.router_rates, &self.doc.display.units);
+        router_controls(
+            ui,
+            &time.router,
+            &mut self.router_rates,
+            &self.doc.display.units,
+        );
     }
 }
 

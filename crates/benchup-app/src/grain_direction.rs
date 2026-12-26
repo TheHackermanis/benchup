@@ -485,7 +485,8 @@ mod tests {
                         for sign in [-1., 1.] {
                             let point = view.project(DVec3::X * (offset * sign)).unwrap();
                             assert_eq!(
-                                contains(&strokes, point), covered,
+                                contains(&strokes, point),
+                                covered,
                                 "face {width} x {height}, axis {axis:?}, preview {preview}, offset {}",
                                 offset * sign
                             );

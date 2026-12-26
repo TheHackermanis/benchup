@@ -1,17 +1,25 @@
 //! Exploded vector schematics of supported profiles, using two contrasting parts.
 //! These describe joint topology; dimensions still come from the settings/model.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 use std::sync::Arc;
 
 fn description(kind: JointKind) -> &'static str {
     match kind {
-        JointKind::MortiseTenon => tr!("joinery_cards.a_tenon_with_shoulders_fits_into_a_rectangular"),
+        JointKind::MortiseTenon => {
+            tr!("joinery_cards.a_tenon_with_shoulders_fits_into_a_rectangular")
+        }
         JointKind::HalfLap => tr!("joinery_cards.opposing_half_depth_cuts_let_the_two_parts"),
-        JointKind::TongueGroove => tr!("joinery_cards.a_continuous_thin_tongue_fits_into_a_matching"),
-        JointKind::Rabbet => tr!("joinery_cards.a_stepped_edge_fits_against_the_complementary_rebate"),
+        JointKind::TongueGroove => {
+            tr!("joinery_cards.a_continuous_thin_tongue_fits_into_a_matching")
+        }
+        JointKind::Rabbet => {
+            tr!("joinery_cards.a_stepped_edge_fits_against_the_complementary_rebate")
+        }
         JointKind::Dovetail => tr!("joinery_cards.a_flared_tail_fits_into_a_matching_tapered"),
-        JointKind::Finger => tr!("joinery_cards.alternating_straight_fingers_interlock_across_the_joint"),
+        JointKind::Finger => {
+            tr!("joinery_cards.alternating_straight_fingers_interlock_across_the_joint")
+        }
         JointKind::Biscuit => tr!("joinery_cards.biscuit"),
         JointKind::Domino => tr!("joinery_cards.domino"),
         JointKind::Groove => tr!("joinery_cards.groove"),
@@ -150,25 +158,47 @@ struct CachedPreview {
 }
 fn cached_preview(ctx: &egui::Context, id: egui::Id, key: PreviewKey) -> Arc<CachedPreview> {
     if let Some(cached) = ctx.data(|data| data.get_temp::<Arc<CachedPreview>>(id)) {
-        if cached.key == key { return cached; }
+        if cached.key == key {
+            return cached;
+        }
     }
     let shapes = build_preview(key.rect, key.kind, key.outline, key.enabled)
-        .into_iter().map(|shape| egui::epaint::ClippedShape::new(Rect::EVERYTHING, shape)).collect();
+        .into_iter()
+        .map(|shape| egui::epaint::ClippedShape::new(Rect::EVERYTHING, shape))
+        .collect();
     let mut mesh = egui::Mesh::default();
     for primitive in ctx.tessellate(shapes, key.pixels_per_point) {
         if let egui::epaint::Primitive::Mesh(part) = primitive.primitive {
             mesh.append(part);
         }
     }
-    let cached = Arc::new(CachedPreview { key, mesh: Arc::new(mesh) });
+    let cached = Arc::new(CachedPreview {
+        key,
+        mesh: Arc::new(mesh),
+    });
     ctx.data_mut(|data| data.insert_temp(id, Arc::clone(&cached)));
     cached
 }
-fn preview(p: &egui::Painter, id: egui::Id, rect: Rect, kind: JointKind, outline: Color32, enabled: bool) {
-    let cached = cached_preview(p.ctx(), id, PreviewKey {
-        rect, kind, outline, enabled, pixels_per_point: p.ctx().pixels_per_point(),
-        atlas_size: p.ctx().fonts(|fonts| fonts.font_image_size()),
-    });
+fn preview(
+    p: &egui::Painter,
+    id: egui::Id,
+    rect: Rect,
+    kind: JointKind,
+    outline: Color32,
+    enabled: bool,
+) {
+    let cached = cached_preview(
+        p.ctx(),
+        id,
+        PreviewKey {
+            rect,
+            kind,
+            outline,
+            enabled,
+            pixels_per_point: p.ctx().pixels_per_point(),
+            atlas_size: p.ctx().fonts(|fonts| fonts.font_image_size()),
+        },
+    );
     p.add(egui::Shape::Mesh(Arc::clone(&cached.mesh)));
 }
 
@@ -262,10 +292,12 @@ fn build_preview(rect: Rect, kind: JointKind, outline: Color32, enabled: bool) -
             if kind != JointKind::Groove {
                 let insert = Color32::from_rgb(153, 184, 114);
                 if kind == JointKind::Biscuit {
-                    let lens: Vec<_> = (0..20).map(|i| {
-                        let angle = std::f32::consts::TAU * i as f32 / 20.;
-                        [1.5 + 0.3 * angle.cos(), 0.5 + 0.25 * angle.sin()]
-                    }).collect();
+                    let lens: Vec<_> = (0..20)
+                        .map(|i| {
+                            let angle = std::f32::consts::TAU * i as f32 / 20.;
+                            [1.5 + 0.3 * angle.cos(), 0.5 + 0.25 * angle.sin()]
+                        })
+                        .collect();
                     prism!(lens, 0.21, 0.34, insert);
                 } else {
                     block!(1.2, 1.8, low, high, 0.21, 0.34, insert);
@@ -480,7 +512,10 @@ fn paint_solids(
                         || (distance2(*a, *y) < 0.00000001 && distance2(*b, *x) < 0.00000001))
             });
             if !seam {
-                shapes.push(egui::Shape::line_segment([project(*a, left), project(*b, left)], edge_stroke));
+                shapes.push(egui::Shape::line_segment(
+                    [project(*a, left), project(*b, left)],
+                    edge_stroke,
+                ));
             }
         }
     }
@@ -542,7 +577,9 @@ mod tests {
                 let id = ui.scope_id().with(("cached_joint_card", kind));
                 let key = PreviewKey {
                     rect: Rect::from_min_size(egui::pos2(10., 20.), egui::vec2(145., 75.)),
-                    kind, outline: Color32::BLACK, enabled: true,
+                    kind,
+                    outline: Color32::BLACK,
+                    enabled: true,
                     pixels_per_point: ctx.pixels_per_point(),
                     atlas_size: ctx.fonts(|fonts| fonts.font_image_size()),
                 };
@@ -557,12 +594,30 @@ mod tests {
                 // Theme, scrolling, resizing, enabled state, DPI and font atlas
                 // changes affect pixels and must replace the cached mesh.
                 for edited in [
-                    PreviewKey { outline: Color32::WHITE, ..key },
-                    PreviewKey { rect: key.rect.translate(egui::vec2(0., -15.)), ..key },
-                    PreviewKey { rect: key.rect.expand(10.), ..key },
-                    PreviewKey { enabled: false, ..key },
-                    PreviewKey { pixels_per_point: 2., ..key },
-                    PreviewKey { atlas_size: [key.atlas_size[0], key.atlas_size[1] * 2], ..key },
+                    PreviewKey {
+                        outline: Color32::WHITE,
+                        ..key
+                    },
+                    PreviewKey {
+                        rect: key.rect.translate(egui::vec2(0., -15.)),
+                        ..key
+                    },
+                    PreviewKey {
+                        rect: key.rect.expand(10.),
+                        ..key
+                    },
+                    PreviewKey {
+                        enabled: false,
+                        ..key
+                    },
+                    PreviewKey {
+                        pixels_per_point: 2.,
+                        ..key
+                    },
+                    PreviewKey {
+                        atlas_size: [key.atlas_size[0], key.atlas_size[1] * 2],
+                        ..key
+                    },
                 ] {
                     let next = cached_preview(&ctx, id, edited);
                     assert!(!Arc::ptr_eq(&first, &next));

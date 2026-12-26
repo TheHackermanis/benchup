@@ -1,7 +1,7 @@
 //! Woodworking cut lists. Geometry is already in world metres, including instances.
 //! Measure blanks, orient them to stock grain, and project joinery onto layouts.
-use benchup_core::tr;
 use crate::cutting_layout::{self, Settings as LayoutSettings};
+use benchup_core::tr;
 use benchup_core::{DVec3, Model};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -63,7 +63,11 @@ impl MaterialSection {
     }
 
     pub fn excluded(&self) -> usize {
-        self.layout.oversized.iter().map(|piece| piece.quantity).sum()
+        self.layout
+            .oversized
+            .iter()
+            .map(|piece| piece.quantity)
+            .sum()
     }
 
     /// Square metres of pieces placed on this material's sheets.
@@ -180,7 +184,15 @@ impl CuttingPlan {
         selected: &BTreeSet<u64>,
         settings: LayoutSettings,
     ) -> Result<Self, String> {
-        Self::collect_parts(model, selected, true, LayoutSettings { show_joinery: false, ..settings })
+        Self::collect_parts(
+            model,
+            selected,
+            true,
+            LayoutSettings {
+                show_joinery: false,
+                ..settings
+            },
+        )
     }
 
     fn collect_parts(
@@ -292,8 +304,11 @@ impl CuttingPlan {
             }
         }
         let (cuts, joinery_omitted) = if settings.show_joinery {
-            let scopes = parts.iter().filter(|(_, _, included, _, _)| *included)
-                .filter_map(|(_, _, _, _, scope)| *scope).collect();
+            let scopes = parts
+                .iter()
+                .filter(|(_, _, included, _, _)| *included)
+                .filter_map(|(_, _, _, _, scope)| *scope)
+                .collect();
             joinery_cuts(model, &scopes)
         } else {
             (BTreeMap::new(), false)
@@ -305,7 +320,9 @@ impl CuttingPlan {
             }
             let mut part = *part;
             if part.rectangular && part.grain == Grain::Unassigned {
-                if let Some(reference) = references.get(&(path.as_str(), part.dimensions[0], material)) {
+                if let Some(reference) =
+                    references.get(&(path.as_str(), part.dimensions[0], material))
+                {
                     if part.axes[0].dot(reference.axes[0]).abs() > 1. - 1e-8
                         && part.axes[1].dot(reference.axes[2]).abs() > 1. - 1e-8
                     {
@@ -316,11 +333,21 @@ impl CuttingPlan {
                     }
                 }
             }
-            let group = groups.entry((part.dimensions, part.rectangular, material.clone(), part.grain))
+            let group = groups
+                .entry((
+                    part.dimensions,
+                    part.rectangular,
+                    material.clone(),
+                    part.grain,
+                ))
                 .or_insert_with(|| CutGroup {
-                    material: material.1.clone(), material_id: material.0,
-                    dimensions: part.dimensions, rectangular: part.rectangular,
-                    parts: Vec::new(), grain: part.grain, joinery: BTreeMap::new(),
+                    material: material.1.clone(),
+                    material_id: material.0,
+                    dimensions: part.dimensions,
+                    rectangular: part.rectangular,
+                    parts: Vec::new(),
+                    grain: part.grain,
+                    joinery: BTreeMap::new(),
                 });
             if let Some(segments) = scope.and_then(|id| cuts.get(&id)) {
                 let lines = project_joinery(part, segments);
@@ -331,7 +358,9 @@ impl CuttingPlan {
             group.parts.push(path.clone());
         }
         if groups.is_empty() {
-            return Err(tr!("cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock").into());
+            return Err(
+                tr!("cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock").into(),
+            );
         }
         Ok(Self {
             groups: groups.into_values().collect(),
@@ -435,13 +464,7 @@ impl CuttingPlan {
             10.,
         );
         if self.skipped > 0 {
-            pdf.paragraph(
-                &tr!(
-                    "cutting_plan.omitted_items",
-                    count = self.skipped
-                ),
-                9.,
-            );
+            pdf.paragraph(&tr!("cutting_plan.omitted_items", count = self.skipped), 9.);
         }
         if settings.show_joinery && self.joinery_omitted {
             pdf.paragraph(tr!("cutting_plan.joinery_omitted"), 9.);
@@ -497,7 +520,10 @@ impl CuttingPlan {
                     pdf.paragraph(&summary, 9.);
                 }
                 if layout.as_ref().is_some_and(|l| !l.oversized.is_empty()) {
-                    pdf.paragraph(tr!("cutting_plan.stock_count_covers_fitting_cuts_only_oversized_cuts"), 9.);
+                    pdf.paragraph(
+                        tr!("cutting_plan.stock_count_covers_fitting_cuts_only_oversized_cuts"),
+                        9.,
+                    );
                 }
                 pdf.table_header();
                 for &(index, group) in &groups {
@@ -556,7 +582,11 @@ impl CuttingPlan {
 
                 // Courier at 10 pt uses 6 pt per character. Keep two lines
                 // for the name and reserve the bottom line for dimensions.
-                let part = if part.is_empty() { tr!("cutting_plan.unnamed_part") } else { part };
+                let part = if part.is_empty() {
+                    tr!("cutting_plan.unnamed_part")
+                } else {
+                    part
+                };
                 let mut chars = part.chars();
                 let first: String = chars.by_ref().take(37).collect();
                 let mut second: String = chars.by_ref().take(37).collect();
@@ -651,11 +681,21 @@ fn cut_row(pdf: &mut Pdf, index: usize, group: &CutGroup, colored: bool) {
         pdf.y -= (count as f64 * 12.).max(14.);
         if !continued {
             if let Some(stock) = nominal_stock(t, w) {
-                pdf.text(330., pdf.y, 8., &tr!("cutting_plan.approx_nominal", stock = stock));
+                pdf.text(
+                    330.,
+                    pdf.y,
+                    8.,
+                    &tr!("cutting_plan.approx_nominal", stock = stock),
+                );
                 pdf.y -= 12.;
             }
             if !group.rectangular {
-                pdf.text(100., pdf.y, 8., tr!("cutting_plan.check_shape_bounding_blank_only"));
+                pdf.text(
+                    100.,
+                    pdf.y,
+                    8.,
+                    tr!("cutting_plan.check_shape_bounding_blank_only"),
+                );
                 pdf.y -= 12.;
             }
             if group.grain == Grain::ThroughThickness {
@@ -668,7 +708,11 @@ fn cut_row(pdf: &mut Pdf, index: usize, group: &CutGroup, colored: bool) {
 }
 
 /// Offset of a joint end from the placed part's top-left corner, in tenths of a millimetre.
-pub(crate) fn joinery_offset(dimensions: [u64; 3], rotated: bool, [length, width]: [u64; 2]) -> [u64; 2] {
+pub(crate) fn joinery_offset(
+    dimensions: [u64; 3],
+    rotated: bool,
+    [length, width]: [u64; 2],
+) -> [u64; 2] {
     if rotated {
         [dimensions[1] - width, length]
     } else {
@@ -681,15 +725,18 @@ pub(crate) fn sheet_legend<'a>(
     stock: &cutting_layout::Stock,
     group: impl Fn(usize) -> Option<(Grain, &'a BTreeMap<usize, Vec<JointLine>>)>,
 ) -> (bool, bool) {
-    stock.placements.iter().fold((false, false), |(grained, joined), placement| {
-        match group(placement.mark) {
-            Some((grain, joinery)) => (
-                grained || grain == Grain::AlongLength,
-                joined || joinery.contains_key(&placement.part_index),
-            ),
-            None => (grained, joined),
-        }
-    })
+    stock
+        .placements
+        .iter()
+        .fold((false, false), |(grained, joined), placement| {
+            match group(placement.mark) {
+                Some((grain, joinery)) => (
+                    grained || grain == Grain::AlongLength,
+                    joined || joinery.contains_key(&placement.part_index),
+                ),
+                None => (grained, joined),
+            }
+        })
 }
 
 /// Golden-angle hues are deterministic across stock groups and pages.
@@ -712,17 +759,25 @@ pub(crate) fn mark_color(mark: usize) -> [f64; 3] {
 
 fn joinery_cuts(model: &Model, scopes: &BTreeSet<u64>) -> (BTreeMap<u64, Vec<[DVec3; 2]>>, bool) {
     use benchup_core::connections::ConnectionOperation;
-    let connections: Vec<_> = model.connections.iter().filter(|(_, connection)| {
-        matches!(connection.operation, ConnectionOperation::Joinery(_))
-            && connection.members.iter().any(|member| scopes.contains(member))
-    }).collect();
+    let connections: Vec<_> = model
+        .connections
+        .iter()
+        .filter(|(_, connection)| {
+            matches!(connection.operation, ConnectionOperation::Joinery(_))
+                && connection
+                    .members
+                    .iter()
+                    .any(|member| scopes.contains(member))
+        })
+        .collect();
     if connections.is_empty() {
         return (BTreeMap::new(), false);
     }
     let evaluated = model.evaluate_joinery();
     let failed: BTreeSet<_> = evaluated.errors.iter().map(|(id, _)| *id).collect();
     let mut omitted = connections.iter().any(|(id, _)| failed.contains(id));
-    let members: BTreeSet<_> = connections.into_iter()
+    let members: BTreeSet<_> = connections
+        .into_iter()
         .filter(|(id, _)| !failed.contains(id))
         .flat_map(|(_, connection)| connection.members)
         .filter(|member| scopes.contains(member))
@@ -730,7 +785,9 @@ fn joinery_cuts(model: &Model, scopes: &BTreeSet<u64>) -> (BTreeMap<u64, Vec<[DV
     let mut cuts = BTreeMap::new();
     for member in members {
         match model.joinery_cut_edges(&evaluated.model, member) {
-            Ok(edges) => { cuts.insert(member, edges); }
+            Ok(edges) => {
+                cuts.insert(member, edges);
+            }
             Err(_) => omitted = true,
         }
     }
@@ -742,11 +799,15 @@ fn project_joinery(part: MeasuredPart, segments: &[[DVec3; 2]]) -> Vec<JointLine
     let mut lines = BTreeSet::new();
     for segment in segments {
         let [a, b] = segment.map(|point| project(point - part.origin, part.axes));
-        let Some(segment) = clip_segment_to_bounds(a, b, lo, hi) else { continue };
+        let Some(segment) = clip_segment_to_bounds(a, b, lo, hi) else {
+            continue;
+        };
         let mut line = segment.map(|point| {
             let point = (point - lo) * 10_000.;
-            [(point.z.round() as u64).min(part.dimensions[2]),
-             (point.y.round() as u64).min(part.dimensions[1])]
+            [
+                (point.z.round() as u64).min(part.dimensions[2]),
+                (point.y.round() as u64).min(part.dimensions[1]),
+            ]
         });
         if line[0] != line[1] {
             line.sort_unstable();
@@ -823,7 +884,11 @@ fn draw_layout(
         pdf.heading(
             &tr!(
                 "cutting_plan.stock_page_heading",
-                if sheet { tr!("cutting_plan.stock") } else { tr!("cutting_plan.board") },
+                if sheet {
+                    tr!("cutting_plan.stock")
+                } else {
+                    tr!("cutting_plan.board")
+                },
                 number + 1,
                 layout.stock.len()
             ),
@@ -911,7 +976,11 @@ fn draw_layout(
                     quantity,
                     metric_length(group.dimensions[1]),
                     metric_length(group.dimensions[2]),
-                    if rotated { tr!("cutting_plan.rotation_used") } else { "" }
+                    if rotated {
+                        tr!("cutting_plan.rotation_used")
+                    } else {
+                        ""
+                    }
                 ),
             );
             pdf.y -= 17.;
@@ -1020,7 +1089,9 @@ fn measure(model: &Model, entities: &BTreeSet<u64>, grain: Option<DVec3>) -> Opt
     }
     let bounds = projected_bounds(&points, axes);
     Some(MeasuredPart {
-        dimensions: (bounds.1 - bounds.0).to_array().map(|extent| (extent * 10_000.).round() as u64),
+        dimensions: (bounds.1 - bounds.0)
+            .to_array()
+            .map(|extent| (extent * 10_000.).round() as u64),
         axes,
         origin,
         bounds,
@@ -1083,7 +1154,10 @@ fn is_box(
 pub(crate) fn metric_length(tenths: u64) -> String {
     if tenths > 1000 {
         let value = format!("{}.{:02}", tenths / 100, tenths % 100);
-        return tr!("cutting_plan.cm", value.trim_end_matches('0').trim_end_matches('.'));
+        return tr!(
+            "cutting_plan.cm",
+            value.trim_end_matches('0').trim_end_matches('.')
+        );
     }
     if tenths.is_multiple_of(10) {
         tr!("cutting_plan.mm", tenths / 10)
@@ -1141,7 +1215,8 @@ impl Pdf {
             name: name.into(),
             title,
             selection,
-            date: crate::estimate_pdf::generation_date().unwrap_or_else(|_| tr!("cutting_plan.date_unavailable").into()),
+            date: crate::estimate_pdf::generation_date()
+                .unwrap_or_else(|_| tr!("cutting_plan.date_unavailable").into()),
         };
         pdf.new_page();
         pdf
@@ -1160,11 +1235,23 @@ impl Pdf {
         self.page.push_str(&header.graphics);
         for text in header.text {
             use std::fmt::Write;
-            let _=writeln!(self.page,"0.15 0.20 0.17 rg BT /F2 {} Tf 1 0 0 1 {:.3} {:.3} Tm ({}) Tj ET",text.size,text.x,text.y,crate::pdf_header::literal(&text.value));
+            let _ = writeln!(
+                self.page,
+                "0.15 0.20 0.17 rg BT /F2 {} Tf 1 0 0 1 {:.3} {:.3} Tm ({}) Tj ET",
+                text.size,
+                text.x,
+                text.y,
+                crate::pdf_header::literal(&text.value)
+            );
         }
-        self.y=header.body_top;
+        self.y = header.body_top;
         if self.selection {
-            self.text(42., self.y, 9., tr!("cutting_plan.selected_parts_visible_only"));
+            self.text(
+                42.,
+                self.y,
+                9.,
+                tr!("cutting_plan.selected_parts_visible_only"),
+            );
             self.y -= 22.;
         }
     }
@@ -1283,12 +1370,16 @@ impl Pdf {
             "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"
                 .to_owned(),
         ];
-        let logo_id=4+count*2;
-        let header_font_id=logo_id+1;
+        let logo_id = 4 + count * 2;
+        let header_font_id = logo_id + 1;
         for (i, page) in self.pages.iter_mut().enumerate() {
             use std::fmt::Write;
             let note = pdf_string(tr!("cutting_plan.footer_note"));
-            let number = pdf_string(&tr!("cutting_plan.page_number", page = i + 1, count = count));
+            let number = pdf_string(&tr!(
+                "cutting_plan.page_number",
+                page = i + 1,
+                count = count
+            ));
             let _ = writeln!(
                 page,
                 "0.4 g BT /F1 8 Tf 42 28 Td ({note}) Tj ET BT /F1 8 Tf 463 28 Td ({number}) Tj ET",
@@ -1300,7 +1391,10 @@ impl Pdf {
             ));
         }
         objects.push(crate::pdf_header::logo_hex_object());
-        objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into());
+        objects.push(
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+                .into(),
+        );
         let mut bytes = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (i, object) in objects.iter().enumerate() {

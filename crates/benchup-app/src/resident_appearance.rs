@@ -52,8 +52,20 @@ impl Hierarchy {
             .chain(model.faces.keys())
             .chain(model.edges.keys())
             .chain(model.dimensions.keys())
-            .chain(model.routing_appearance.edge_controls.keys().filter(|id| !model.contains_entity(*id)))
-            .chain(model.routing_appearance.stock_edge_controls.keys().filter(|id| !model.contains_entity(*id)))
+            .chain(
+                model
+                    .routing_appearance
+                    .edge_controls
+                    .keys()
+                    .filter(|id| !model.contains_entity(*id)),
+            )
+            .chain(
+                model
+                    .routing_appearance
+                    .stock_edge_controls
+                    .keys()
+                    .filter(|id| !model.contains_entity(*id)),
+            )
             .enumerate()
             .map(|(i, id)| (*id, i as u32 + 1))
             .collect();
@@ -71,7 +83,12 @@ impl Hierarchy {
             .collect();
         let mut base = vec![0; (slots.len() + 1).div_ceil(WIDTH) * WIDTH];
         for (&id, &slot) in &slots {
-            if entities.get(id).locked || model.routing_appearance.endpoint_control(id).is_some_and(|c| c.locked) {
+            if entities.get(id).locked
+                || model
+                    .routing_appearance
+                    .endpoint_control(id)
+                    .is_some_and(|c| c.locked)
+            {
                 base[slot as usize] |= LOCKED;
             }
         }
@@ -157,7 +174,12 @@ impl Hierarchy {
         ]
     }
     #[cfg(test)]
-    pub fn update(&self, cache: &mut Cache, key: &SceneKey, removed: &BTreeSet<u64>) -> Arc<Vec<u32>> {
+    pub fn update(
+        &self,
+        cache: &mut Cache,
+        key: &SceneKey,
+        removed: &BTreeSet<u64>,
+    ) -> Arc<Vec<u32>> {
         self.update_with_effects(cache, key, removed, &Default::default())
     }
     pub fn update_with_effects(
@@ -169,19 +191,28 @@ impl Hierarchy {
     ) -> Arc<Vec<u32>> {
         // Primitive hover is already a uniform lookup in the vertex shader.
         // Only assembly hover needs inherited state in the interaction texture.
-        let hover = key.hover.filter(|id| self.objects.iter().any(|(object, _)| object == id));
-        if cache.key.as_ref().is_some_and(|previous|
-            previous.hover == hover && previous.context == key.edit_context
-                && previous.selected == key.selected && previous.outliner == key.outliner_hover
-                && previous.erasing == key.erasing && previous.removed == *removed
-                && previous.assembling == *assembling)
-        {
+        let hover = key
+            .hover
+            .filter(|id| self.objects.iter().any(|(object, _)| object == id));
+        if cache.key.as_ref().is_some_and(|previous| {
+            previous.hover == hover
+                && previous.context == key.edit_context
+                && previous.selected == key.selected
+                && previous.outliner == key.outliner_hover
+                && previous.erasing == key.erasing
+                && previous.removed == *removed
+                && previous.assembling == *assembling
+        }) {
             return Arc::clone(&cache.values);
         }
         let next = Key {
-            selected: key.selected.clone(), hover,
-            outliner: key.outliner_hover.clone(), context: key.edit_context,
-            erasing: key.erasing.clone(), removed: removed.clone(), assembling: assembling.clone(),
+            selected: key.selected.clone(),
+            hover,
+            outliner: key.outliner_hover.clone(),
+            context: key.edit_context,
+            erasing: key.erasing.clone(),
+            removed: removed.clone(),
+            assembling: assembling.clone(),
         };
         if cache.values.len() != self.base.len() {
             cache.values = Arc::new(self.base.clone());

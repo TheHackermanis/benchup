@@ -198,7 +198,10 @@ impl Model {
         let origin = self.vertices.get(face.vertices.first()?)?.position;
         let mut weight = 0.;
         let mut moment = DVec3::ZERO;
-        for (index, ring) in std::iter::once(&face.vertices).chain(&face.holes).enumerate() {
+        for (index, ring) in std::iter::once(&face.vertices)
+            .chain(&face.holes)
+            .enumerate()
+        {
             let mut signed_area = 0.;
             let mut ring_moment = DVec3::ZERO;
             for i in 0..ring.len() {
@@ -208,12 +211,16 @@ impl Model {
                 signed_area += area;
                 ring_moment += (a + b) * (area / 3.);
             }
-            if signed_area.abs() <= 1e-14 { continue; }
+            if signed_area.abs() <= 1e-14 {
+                continue;
+            }
             let area = signed_area.abs() * if index == 0 { 1. } else { -1. };
             moment += (ring_moment / signed_area) * area;
             weight += area;
         }
-        if weight <= 1e-14 { return None; }
+        if weight <= 1e-14 {
+            return None;
+        }
         let center = origin + moment / weight;
         self.face_contains(face, center, false).then_some(center)
     }
@@ -481,7 +488,9 @@ impl Model {
                 (
                     parent.and_then(|id| self.face_colors.get(id)).copied(),
                     parent.and_then(|id| self.entity_tags.get(id)).copied(),
-                    parent.map(|&id| self.glued_polygons(id)).unwrap_or_default(),
+                    parent
+                        .map(|&id| self.glued_polygons(id))
+                        .unwrap_or_default(),
                 )
             })
             .collect();

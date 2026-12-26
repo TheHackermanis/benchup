@@ -56,10 +56,9 @@ struct Budget {
 }
 impl Budget {
     fn charge(&mut self, n: usize) -> Result<(), &'static str> {
-        self.left = self
-            .left
-            .checked_sub(n)
-            .ok_or(tr!("core.csg.these_solids_are_too_complex_for_this_operation"))?;
+        self.left = self.left.checked_sub(n).ok_or(tr!(
+            "core.csg.these_solids_are_too_complex_for_this_operation"
+        ))?;
         Ok(())
     }
 }

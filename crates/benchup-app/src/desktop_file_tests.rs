@@ -9,35 +9,60 @@ fn linux_thumbnails_prefer_sandbox_visible_image_decoders() {
     let quoted = "\"/home/user/BenchUp AppImage\"";
     let gdk = directory.path().join("gdk-pixbuf-thumbnailer");
     let glycin = directory.path().join("glycin-thumbnailer");
-    let fallback = format!("[Thumbnailer Entry]\nExec={quoted} --thumbnail %i %o\nMimeType=application/x-benchup;\n");
+    let fallback = format!(
+        "[Thumbnailer Entry]\nExec={quoted} --thumbnail %i %o\nMimeType=application/x-benchup;\n"
+    );
     assert_eq!(linux_thumbnailer(quoted, directory.path()), fallback);
     std::fs::write(&gdk, b"").unwrap();
     std::fs::set_permissions(&gdk, std::fs::Permissions::from_mode(0o644)).unwrap();
-    assert_eq!(linux_thumbnailer(quoted, directory.path()), fallback, "ignore non-executables");
+    assert_eq!(
+        linux_thumbnailer(quoted, directory.path()),
+        fallback,
+        "ignore non-executables"
+    );
     std::fs::set_permissions(&gdk, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(linux_thumbnailer(quoted, directory.path()), format!(
-        "[Thumbnailer Entry]\nTryExec={}\nExec={} -s %s %u %o\nMimeType=application/x-benchup;\n", gdk.display(), gdk.display(),
-    ));
+    assert_eq!(
+        linux_thumbnailer(quoted, directory.path()),
+        format!(
+            "[Thumbnailer Entry]\nTryExec={}\nExec={} -s %s %u %o\nMimeType=application/x-benchup;\n",
+            gdk.display(),
+            gdk.display(),
+        )
+    );
     std::fs::write(&glycin, b"").unwrap();
     std::fs::set_permissions(&glycin, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(linux_thumbnailer(quoted, directory.path()), format!(
-        "[Thumbnailer Entry]\nTryExec={}\nExec={} --input %u --output %o --size %s\nMimeType=application/x-benchup;\n", glycin.display(), glycin.display(),
-    ));
+    assert_eq!(
+        linux_thumbnailer(quoted, directory.path()),
+        format!(
+            "[Thumbnailer Entry]\nTryExec={}\nExec={} --input %u --output %o --size %s\nMimeType=application/x-benchup;\n",
+            glycin.display(),
+            glycin.display(),
+        )
+    );
 }
 
 #[test]
 fn skp_conversion_writes_the_same_document_as_import_then_save() {
     let directory = tempfile::tempdir().unwrap();
     for (fixture, bytes) in [
-        ("placed-window", include_bytes!("../../benchup-io/tests/fixtures/placed-window.skp").as_slice()),
-        ("modern-triangle", include_bytes!("../../benchup-io/tests/fixtures/modern-triangle.skp").as_slice()),
+        (
+            "placed-window",
+            include_bytes!("../../benchup-io/tests/fixtures/placed-window.skp").as_slice(),
+        ),
+        (
+            "modern-triangle",
+            include_bytes!("../../benchup-io/tests/fixtures/modern-triangle.skp").as_slice(),
+        ),
     ] {
         let input = directory.path().join(format!("{fixture}.skp"));
         let output = directory.path().join(format!("{fixture}-converted.bup"));
         std::fs::write(&input, bytes).unwrap();
         convert_skp(&input, &output).unwrap();
         let written = std::fs::read(&output).unwrap();
-        assert!(written.starts_with(&[0x1f, 0x8b]), "conversion must not embed a preview");
+        assert!(
+            written.starts_with(&[0x1f, 0x8b]),
+            "conversion must not embed a preview"
+        );
         let mut doc = crate::project_files::decode(&written).unwrap();
         assert_eq!(doc.name, format!("{fixture}-converted"));
         doc.model.validate().unwrap();
@@ -46,7 +71,10 @@ fn skp_conversion_writes_the_same_document_as_import_then_save() {
         assert_eq!(doc.model.objects.len(), imported.objects.len());
         assert_eq!(doc.model.objects.last_key_value().unwrap().1.name, fixture);
         assert!(!doc.selection.is_empty());
-        assert_eq!(doc.history.undo_label(), Some(tr!("projects.import_sketchup")));
+        assert_eq!(
+            doc.history.undo_label(),
+            Some(tr!("projects.import_sketchup"))
+        );
         assert!(doc.history.undo(&mut doc.model));
         assert_eq!(doc.model, Model::default());
     }

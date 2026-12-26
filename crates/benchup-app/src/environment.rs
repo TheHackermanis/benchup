@@ -1,8 +1,8 @@
-use benchup_core::tr;
-use crate::natural_text::TextUi as _;
 use crate::inspector_table::{Column, InspectorTable};
-use eframe::egui::{self, Color32, Rect};
+use crate::natural_text::TextUi as _;
+use benchup_core::tr;
 use benchup_core::{Camera, DisplaySettings, Projection};
+use eframe::egui::{self, Color32, Rect};
 
 /// Adapt the default environment without changing saved or custom project colors.
 pub fn for_theme(display: &DisplaySettings, dark: bool) -> DisplaySettings {
@@ -43,13 +43,15 @@ pub fn paint(
 ) {
     painter.add(backdrop(rect, camera, display, dark));
     // Editing emphasis can suppress face shadows without hiding the user's sun.
-    if sun_visible
-        && let Some(center) = sun_center(rect, camera, display)
-    {
+    if sun_visible && let Some(center) = sun_center(rect, camera, display) {
         let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
         // A fixed angular marker belongs to the distant sky, behind the model.
         for (radius, alpha) in [(24., 8), (19., 14), (14., 26)] {
-            painter.circle_filled(center, radius, Color32::from_rgba_unmultiplied(255, 207, 90, alpha));
+            painter.circle_filled(
+                center,
+                radius,
+                Color32::from_rgba_unmultiplied(255, 207, 90, alpha),
+            );
         }
         painter.circle_filled(center, 9., Color32::from_rgb(255, 222, 115));
         painter.circle_filled(center, 6., Color32::from_rgb(255, 245, 194));
@@ -81,12 +83,15 @@ fn sun_center(rect: Rect, camera: &Camera, display: &DisplaySettings) -> Option<
         -camera.pitch.sin(),
     );
     let depth = light.dot(forward);
-    if depth <= 1e-6 { return None; }
+    if depth <= 1e-6 {
+        return None;
+    }
     let scale = rect.height() as f64 / (2. * (camera.fov * 0.5).tan());
-    let center = rect.center() + egui::vec2(
-        (light.dot(camera.right()) * scale / depth) as f32,
-        (-light.dot(camera.up()) * scale / depth) as f32,
-    );
+    let center = rect.center()
+        + egui::vec2(
+            (light.dot(camera.right()) * scale / depth) as f32,
+            (-light.dot(camera.up()) * scale / depth) as f32,
+        );
     (center.is_finite() && rect.expand(24.).contains(center)).then_some(center)
 }
 
@@ -178,9 +183,14 @@ pub fn controls(ui: &mut egui::Ui, display: &mut DisplaySettings) -> bool {
     ui.separator();
     let mut table =
         InspectorTable::new(ui.available_width(), [Column::flex(1.), Column::flex(1.)]).centered();
-    for (row, label) in [tr!("environment.sky"), tr!("environment.ground"), tr!("environment.horizon"), tr!("environment.background")]
-        .into_iter()
-        .enumerate()
+    for (row, label) in [
+        tr!("environment.sky"),
+        tr!("environment.ground"),
+        tr!("environment.horizon"),
+        tr!("environment.background"),
+    ]
+    .into_iter()
+    .enumerate()
     {
         table.row(ui, ("environment_colors", row), |column, ui| {
             if column == 0 {
@@ -266,8 +276,17 @@ mod tests {
     #[test]
     fn sun_tracks_light_direction_and_camera_rotation_but_not_pan_or_distance() {
         let rect = Rect::from_min_size(egui::pos2(20., 50.), egui::vec2(900., 600.));
-        let display = DisplaySettings { shadows: true, sun_angle: 0., sun_elevation: 45., ..Default::default() };
-        let camera = Camera { yaw: std::f64::consts::PI, pitch: -45_f64.to_radians(), ..Default::default() };
+        let display = DisplaySettings {
+            shadows: true,
+            sun_angle: 0.,
+            sun_elevation: 45.,
+            ..Default::default()
+        };
+        let camera = Camera {
+            yaw: std::f64::consts::PI,
+            pitch: -45_f64.to_radians(),
+            ..Default::default()
+        };
         let center = sun_center(rect, &camera, &display).unwrap();
         assert!(center.distance(rect.center()) < 0.01);
         let mut moved = camera.clone();
@@ -410,23 +429,49 @@ mod tests {
 }
 
 /// Keep the sun's direction discoverable when the sky itself is outside the view.
-pub(crate) fn paint_sun_hint(painter: &egui::Painter, rect: Rect, camera: &Camera, display: &DisplaySettings) {
-    let Some((center, direction)) = sun_hint_position(rect, camera, display) else { return; };
+pub(crate) fn paint_sun_hint(
+    painter: &egui::Painter,
+    rect: Rect,
+    camera: &Camera,
+    display: &DisplaySettings,
+) {
+    let Some((center, direction)) = sun_hint_position(rect, camera, display) else {
+        return;
+    };
     let painter = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
     painter.circle_filled(center, 14., Color32::from_black_alpha(120));
     crate::icons::line_icon(&painter, center, "sun", Color32::from_rgb(255, 222, 115));
-    painter.arrow(center + direction * 15., direction * 7., egui::Stroke::new(1.5, Color32::from_rgb(255, 222, 115)));
+    painter.arrow(
+        center + direction * 15.,
+        direction * 7.,
+        egui::Stroke::new(1.5, Color32::from_rgb(255, 222, 115)),
+    );
 }
 
-fn sun_hint_position(rect: Rect, camera: &Camera, display: &DisplaySettings) -> Option<(egui::Pos2, egui::Vec2)> {
-    if !display.shadows || sun_center(rect, camera, display).is_some_and(|center| rect.contains(center)) {
+fn sun_hint_position(
+    rect: Rect,
+    camera: &Camera,
+    display: &DisplaySettings,
+) -> Option<(egui::Pos2, egui::Vec2)> {
+    if !display.shadows
+        || sun_center(rect, camera, display).is_some_and(|center| rect.contains(center))
+    {
         return None;
     }
     let angle = display.sun_angle.to_radians();
     let elevation = display.sun_elevation.to_radians();
-    let light = benchup_core::DVec3::new(angle.cos() * elevation.cos(), angle.sin() * elevation.cos(), elevation.sin());
-    let mut direction = egui::vec2(light.dot(camera.right()) as f32, -light.dot(camera.up()) as f32);
-    if direction.length_sq() < 1e-8 { direction = egui::vec2(0., -1.); }
+    let light = benchup_core::DVec3::new(
+        angle.cos() * elevation.cos(),
+        angle.sin() * elevation.cos(),
+        elevation.sin(),
+    );
+    let mut direction = egui::vec2(
+        light.dot(camera.right()) as f32,
+        -light.dot(camera.up()) as f32,
+    );
+    if direction.length_sq() < 1e-8 {
+        direction = egui::vec2(0., -1.);
+    }
     direction = direction.normalized();
     let half = (rect.size() * 0.5 - egui::Vec2::splat(26.)).max(egui::Vec2::splat(1.));
     let distance = (half.x / direction.x.abs()).min(half.y / direction.y.abs());
@@ -439,16 +484,23 @@ mod sun_hint_tests {
     #[test]
     fn sun_stays_discoverable_during_normal_orbits_and_hides_when_disabled() {
         let rect = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900., 600.));
-        let mut display = DisplaySettings { shadows: true, ..Default::default() };
+        let mut display = DisplaySettings {
+            shadows: true,
+            ..Default::default()
+        };
         for yaw in [-3., -1.5, 0., 1.5, 3.] {
-            let camera = Camera { yaw, ..Default::default() };
+            let camera = Camera {
+                yaw,
+                ..Default::default()
+            };
             let (center, direction) = sun_hint_position(rect, &camera, &display).unwrap();
             assert!(rect.shrink(24.).contains(center));
             assert!((direction.length() - 1.).abs() < 0.001);
         }
         let camera = Camera {
             yaw: display.sun_angle.to_radians() + std::f64::consts::PI,
-            pitch: -display.sun_elevation.to_radians(), ..Default::default()
+            pitch: -display.sun_elevation.to_radians(),
+            ..Default::default()
         };
         assert!(sun_hint_position(rect, &camera, &display).is_none());
         display.shadows = false;

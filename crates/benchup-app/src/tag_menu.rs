@@ -1,7 +1,7 @@
 //! Tag management for the right sidebar.
-use benchup_core::tr;
 use super::*;
 use crate::inspector_table::{Column, InspectorTable};
+use benchup_core::tr;
 
 impl BenchUpApp {
     fn set_selection_tag_membership(
@@ -86,8 +86,11 @@ impl BenchUpApp {
         let can_assign =
             !self.selected.is_empty() && !self.doc.model.selection_protected(&self.selected);
         if tags.is_empty() {
-            crate::empty_state::EmptyState::new(tr!("tag_menu.no_tags_yet"),
-                tr!("tag_menu.create_a_tag_above_to_organize_objects_and")).show(ui);
+            crate::empty_state::EmptyState::new(
+                tr!("tag_menu.no_tags_yet"),
+                tr!("tag_menu.create_a_tag_above_to_organize_objects_and"),
+            )
+            .show(ui);
         }
         if !tags.is_empty() {
             ui.add_space(6.);
@@ -135,9 +138,9 @@ impl BenchUpApp {
                                     egui::Checkbox::new(&mut assigned, "").indeterminate(mixed),
                                 )
                                 .accessible_name(tr!("tag_menu.assign", tag.name))
-                                .on_hover_text(
-                                    tr!("tag_menu.assign_this_tag_to_the_selection_untick_to"),
-                                )
+                                .on_hover_text(tr!(
+                                    "tag_menu.assign_this_tag_to_the_selection_untick_to"
+                                ))
                                 .changed()
                             {
                                 if let Err(error) =
@@ -210,7 +213,11 @@ impl BenchUpApp {
                             });
                             let name = tr!(
                                 "tag_menu.tag",
-                                if hidden { tr!("tag_menu.show") } else { tr!("tag_menu.hide") },
+                                if hidden {
+                                    tr!("tag_menu.show")
+                                } else {
+                                    tr!("tag_menu.hide")
+                                },
                                 tag.name
                             );
                             if cell
@@ -224,12 +231,19 @@ impl BenchUpApp {
                             {
                                 before.get_or_insert_with(|| self.doc.model.clone());
                                 self.doc.model.tags.get_mut(&tag.id).unwrap().visible = hidden;
-                                action = if hidden { tr!("tag_menu.show_tag") } else { tr!("tag_menu.hide_tag") };
+                                action = if hidden {
+                                    tr!("tag_menu.show_tag")
+                                } else {
+                                    tr!("tag_menu.hide_tag")
+                                };
                             }
                         }
                         4 => {
                             if editing {
-                                save |= cell.button("✓").on_hover_text(tr!("tag_menu.save_name")).clicked();
+                                save |= cell
+                                    .button("✓")
+                                    .on_hover_text(tr!("tag_menu.save_name"))
+                                    .clicked();
                             } else {
                                 let response = cell
                                     .add(egui::Button::new("").min_size(egui::vec2(26., 26.)))
@@ -247,12 +261,16 @@ impl BenchUpApp {
                         }
                         _ => {
                             if editing {
-                                cancel |=
-                                    cell.button(tr!("tag_menu.format")).on_hover_text(tr!("tag_menu.cancel_renaming")).clicked();
+                                cancel |= cell
+                                    .button(tr!("tag_menu.format"))
+                                    .on_hover_text(tr!("tag_menu.cancel_renaming"))
+                                    .clicked();
                             } else if cell
                                 .button(tr!("tag_menu.format"))
                                 .accessible_name(tr!("tag_menu.delete", tag.name))
-                                .on_hover_text(tr!("tag_menu.delete_tag_its_entities_become_untagged"))
+                                .on_hover_text(tr!(
+                                    "tag_menu.delete_tag_its_entities_become_untagged"
+                                ))
                                 .clicked()
                             {
                                 delete = Some(tag.id);

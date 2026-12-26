@@ -4,11 +4,19 @@ use eframe::App;
 
 fn walk_fixture() -> Harness {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.set_tool(Tool::Walk);
     h.frame(vec![], egui::Modifiers::NONE);
@@ -27,8 +35,16 @@ fn shift_crouches_ctrl_does_not_and_tab_still_toggles_while_crouching() {
     assert!(h.app.walk.person.as_ref().unwrap().crouched);
     assert!((h.app.doc.camera.eye().z - h.app.general_settings.walk.eye_height * 0.6).abs() < 1e-8);
     let visible = h.app.inspector;
-    h.frame(vec![egui::Event::Key { key: Key::Tab, physical_key: None,
-        pressed: true, repeat: false, modifiers: egui::Modifiers::SHIFT }], egui::Modifiers::SHIFT);
+    h.frame(
+        vec![egui::Event::Key {
+            key: Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::SHIFT,
+        }],
+        egui::Modifiers::SHIFT,
+    );
     assert_eq!(h.app.inspector, !visible);
     assert!(h.app.walk.person.as_ref().unwrap().crouched);
     assert_eq!(h.app.tool, Tool::Walk);
@@ -41,7 +57,9 @@ fn shift_crouches_ctrl_does_not_and_tab_still_toggles_while_crouching() {
 fn tab_toggles_sidebar_while_walking_and_sitting_without_changing_camera() {
     let mut h = walk_fixture();
     for sitting in [false, true] {
-        if sitting { h.frame(vec![], egui::Modifiers::ALT); }
+        if sitting {
+            h.frame(vec![], egui::Modifiers::ALT);
+        }
         let camera = h.app.doc.camera.clone();
         let visible = h.app.inspector;
         h.key(Key::Tab);
@@ -63,10 +81,16 @@ fn walk_camera_updates_reuse_collision_and_document_geometry() {
     let revision = h.app.document_model.revision();
     h.app.general_settings.orbit_speed = 2.;
     let yaw = h.app.doc.camera.yaw;
-    h.frame(vec![egui::Event::MouseMoved(egui::vec2(10., 0.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::MouseMoved(egui::vec2(10., 0.))],
+        egui::Modifiers::NONE,
+    );
     assert!((h.app.doc.camera.yaw - yaw + 0.091).abs() < 1e-8);
     for _ in 0..20 {
-        h.frame(vec![egui::Event::MouseMoved(egui::vec2(3., 1.))], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::MouseMoved(egui::vec2(3., 1.))],
+            egui::Modifiers::NONE,
+        );
         assert_eq!(h.app.walk.world_builds, builds);
         assert_eq!(h.app.document_model.revision(), revision);
         assert!(!h.app.document_model_dirty);
@@ -75,7 +99,11 @@ fn walk_camera_updates_reuse_collision_and_document_geometry() {
     assert_eq!(h.app.walk.world_builds, builds);
     assert_eq!(h.app.document_model.revision(), revision);
     // A real model change must still invalidate the collision world.
-    h.app.doc.model.add_edge(DVec3::Z * 3., DVec3::new(1., 0., 3.)).unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(DVec3::Z * 3., DVec3::new(1., 0., 3.))
+        .unwrap();
     h.frame(vec![], egui::Modifiers::NONE);
     assert!(h.app.walk.world_builds > builds);
     assert!(h.app.walk.person.is_none());
@@ -85,10 +113,17 @@ fn walk_camera_updates_reuse_collision_and_document_geometry() {
 #[test]
 fn walking_look_sensitivity_applies_to_both_axes_without_repositioning() {
     let mut h = walk_fixture();
-    for (sensitivity, yaw_delta, pitch_delta) in [(0.25, 0.0175, 0.007), (0.65, 0.0455, 0.0182), (1.5, 0.105, 0.042)] {
+    for (sensitivity, yaw_delta, pitch_delta) in [
+        (0.25, 0.0175, 0.007),
+        (0.65, 0.0455, 0.0182),
+        (1.5, 0.105, 0.042),
+    ] {
         let before = h.app.doc.camera.clone();
         h.app.general_settings.walk.look_sensitivity = sensitivity;
-        h.frame(vec![egui::Event::MouseMoved(egui::vec2(10., 4.))], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::MouseMoved(egui::vec2(10., 4.))],
+            egui::Modifiers::NONE,
+        );
         assert!((h.app.doc.camera.yaw - before.yaw + yaw_delta).abs() < 1e-8);
         assert!((h.app.doc.camera.pitch - before.pitch - pitch_delta).abs() < 1e-8);
         assert!(h.app.doc.camera.eye().abs_diff_eq(before.eye(), 1e-8));
@@ -100,8 +135,13 @@ fn walking_look_sensitivity_applies_to_both_axes_without_repositioning() {
 #[test]
 fn walking_has_a_small_eye_bob_that_does_not_move_the_feet_and_settles_at_rest() {
     let mut h = walk_fixture();
-    let event = |pressed| egui::Event::Key { key: Key::W, physical_key: None,
-        pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+    let event = |pressed| egui::Event::Key {
+        key: Key::W,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
     h.frame(vec![event(true)], egui::Modifiers::NONE);
     let mut lowest = 0_f64;
     for _ in 0..60 {
@@ -115,7 +155,9 @@ fn walking_has_a_small_eye_bob_that_does_not_move_the_feet_and_settles_at_rest()
     assert!(lowest < -0.002);
     h.frame(vec![event(false)], egui::Modifiers::NONE);
     let feet = h.app.walk.person.as_ref().unwrap().feet;
-    for _ in 0..120 { h.frame(vec![], egui::Modifiers::NONE); }
+    for _ in 0..120 {
+        h.frame(vec![], egui::Modifiers::NONE);
+    }
     assert_eq!(h.app.walk.person.as_ref().unwrap().feet, feet);
     assert!((h.app.doc.camera.eye().z - h.app.general_settings.walk.eye_height).abs() < 1e-8);
 }
@@ -124,11 +166,19 @@ fn walking_has_a_small_eye_bob_that_does_not_move_the_feet_and_settles_at_rest()
 #[test]
 fn walk_mouse_look_needs_no_button_uses_raw_motion_and_releases_capture() {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     let original = h.app.doc.camera.clone();
     h.app.set_tool(Tool::Walk);
@@ -138,7 +188,10 @@ fn walk_mouse_look_needs_no_button_uses_raw_motion_and_releases_capture() {
     assert!(window_commands(&placed).contains(&egui::ViewportCommand::CursorVisible(false)));
     let eye = h.app.doc.camera.eye();
     let yaw = h.app.doc.camera.yaw;
-    h.frame(vec![egui::Event::PointerMoved(pos + egui::vec2(10., -5.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(pos + egui::vec2(10., -5.))],
+        egui::Modifiers::NONE,
+    );
     assert!(!h.ctx.input(|i| i.pointer.any_down()));
     assert!((h.app.doc.camera.yaw - yaw + 0.0455).abs() < 1e-8);
     assert!((h.app.doc.camera.pitch + 0.02275).abs() < 1e-8);
@@ -146,27 +199,47 @@ fn walk_mouse_look_needs_no_button_uses_raw_motion_and_releases_capture() {
     let yaw = h.app.doc.camera.yaw;
     let pitch = h.app.doc.camera.pitch;
     // Absolute and raw events often arrive together. Count raw motion once.
-    h.frame(vec![egui::Event::PointerMoved(pos + egui::vec2(300., 100.)),
-        egui::Event::MouseMoved(egui::vec2(12., 6.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![
+            egui::Event::PointerMoved(pos + egui::vec2(300., 100.)),
+            egui::Event::MouseMoved(egui::vec2(12., 6.)),
+        ],
+        egui::Modifiers::NONE,
+    );
     assert!((h.app.doc.camera.yaw - yaw + 0.0546).abs() < 1e-8);
     assert!((h.app.doc.camera.pitch - pitch - 0.0273).abs() < 1e-8);
     let yaw = h.app.doc.camera.yaw;
-    h.frame(vec![egui::Event::MouseMoved(egui::vec2(12., 0.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::MouseMoved(egui::vec2(12., 0.))],
+        egui::Modifiers::NONE,
+    );
     assert!((h.app.doc.camera.yaw - yaw + 0.0546).abs() < 1e-8);
     let before_dialog = h.app.doc.camera.clone();
     h.app.settings_open = true;
-    let paused = h.frame(vec![egui::Event::MouseMoved(egui::vec2(100., 100.))], egui::Modifiers::NONE);
+    let paused = h.frame(
+        vec![egui::Event::MouseMoved(egui::vec2(100., 100.))],
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.doc.camera, before_dialog);
     assert!(window_commands(&paused).contains(&egui::ViewportCommand::CursorVisible(true)));
     h.app.settings_open = false;
     h.frame(vec![], egui::Modifiers::NONE);
-    let exited = h.frame(vec![egui::Event::Key {
-        key: Key::Escape, physical_key: None, pressed: true, repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    }], egui::Modifiers::NONE);
+    let exited = h.frame(
+        vec![egui::Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.doc.camera, original);
     assert_eq!(h.app.tool, Tool::Select);
-    assert!(window_commands(&exited).contains(&egui::ViewportCommand::CursorGrab(egui::CursorGrab::None)));
+    assert!(
+        window_commands(&exited)
+            .contains(&egui::ViewportCommand::CursorGrab(egui::CursorGrab::None))
+    );
     assert!(window_commands(&exited).contains(&egui::ViewportCommand::CursorVisible(true)));
 }
 
@@ -174,11 +247,19 @@ fn walk_mouse_look_needs_no_button_uses_raw_motion_and_releases_capture() {
 #[test]
 fn seated_mouse_look_without_buttons_keeps_eye_fixed_and_yaw_within_180_degrees() {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.set_tool(Tool::Walk);
     h.frame(vec![], egui::Modifiers::NONE);
@@ -186,10 +267,16 @@ fn seated_mouse_look_without_buttons_keeps_eye_fixed_and_yaw_within_180_degrees(
     h.frame(vec![], egui::Modifiers::ALT);
     let eye = h.app.doc.camera.eye();
     let center = h.app.doc.camera.yaw;
-    h.frame(vec![egui::Event::MouseMoved(egui::vec2(1000., 0.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::MouseMoved(egui::vec2(1000., 0.))],
+        egui::Modifiers::NONE,
+    );
     assert!((h.app.doc.camera.yaw - center + std::f64::consts::FRAC_PI_2).abs() < 1e-8);
     assert!(h.app.doc.camera.eye().abs_diff_eq(eye, 1e-8));
-    h.frame(vec![egui::Event::MouseMoved(egui::vec2(-2000., 0.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::MouseMoved(egui::vec2(-2000., 0.))],
+        egui::Modifiers::NONE,
+    );
     assert!((h.app.doc.camera.yaw - center - std::f64::consts::FRAC_PI_2).abs() < 1e-8);
     assert!(h.app.doc.camera.eye().abs_diff_eq(eye, 1e-8));
 }
@@ -197,11 +284,19 @@ fn seated_mouse_look_without_buttons_keeps_eye_fixed_and_yaw_within_180_degrees(
 #[test]
 fn walk_button_places_eye_on_a_face_and_movement_keys_do_not_edit() {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     let original_camera = h.app.doc.camera.clone();
     let output = h.frame(vec![], egui::Modifiers::NONE);
@@ -211,10 +306,23 @@ fn walk_button_places_eye_on_a_face_and_movement_keys_do_not_edit() {
     h.click(h.at(DVec3::ZERO));
     assert!(h.app.walk.person.is_some());
     assert!((h.app.doc.camera.eye().z - h.app.general_settings.walk.eye_height).abs() < 1e-8);
-    assert_eq!(h.app.doc.camera.projection, benchup_core::Projection::Perspective);
+    assert_eq!(
+        h.app.doc.camera.projection,
+        benchup_core::Projection::Perspective
+    );
     let model = serde_json::to_string(&h.app.doc.model).unwrap();
     let start = h.app.doc.camera.eye();
-    for key in [Key::W, Key::A, Key::S, Key::D, Key::ArrowUp, Key::ArrowLeft, Key::ArrowDown, Key::ArrowRight, Key::Space] {
+    for key in [
+        Key::W,
+        Key::A,
+        Key::S,
+        Key::D,
+        Key::ArrowUp,
+        Key::ArrowLeft,
+        Key::ArrowDown,
+        Key::ArrowRight,
+        Key::Space,
+    ] {
         h.key(key);
         assert_eq!(h.app.tool, Tool::Walk);
     }
@@ -230,12 +338,23 @@ fn walk_button_places_eye_on_a_face_and_movement_keys_do_not_edit() {
 #[test]
 fn walk_toggle_restores_original_camera_for_each_session() {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    for projection in [benchup_core::Projection::Parallel, benchup_core::Projection::Perspective] {
-        h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    for projection in [
+        benchup_core::Projection::Parallel,
+        benchup_core::Projection::Perspective,
+    ] {
+        h.app
+            .doc
+            .camera
+            .set_standard_view(benchup_core::StandardView::Top);
         h.app.doc.camera.projection = projection;
         h.app.doc.camera.fov = 60_f64.to_radians();
         h.app.fit(&h.ctx);
@@ -261,11 +380,19 @@ fn walk_toggle_restores_original_camera_for_each_session() {
 #[test]
 fn walk_alt_sits_once_per_press_and_locks_movement_and_jumping() {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.set_tool(Tool::Walk);
     h.frame(vec![], egui::Modifiers::NONE);
@@ -286,11 +413,19 @@ fn walk_alt_sits_once_per_press_and_locks_movement_and_jumping() {
 #[test]
 fn walk_rejects_walls_pauses_for_settings_and_revalidates_dimensions() {
     let mut h = Harness::new();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(0., -4., 0.), DVec3::new(0., 4., 0.),
-        DVec3::new(0., 4., 4.), DVec3::new(0., -4., 4.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Right);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(0., -4., 0.),
+            DVec3::new(0., 4., 0.),
+            DVec3::new(0., 4., 4.),
+            DVec3::new(0., -4., 4.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Right);
     h.app.fit(&h.ctx);
     h.app.set_tool(Tool::Walk);
     h.frame(vec![], egui::Modifiers::NONE);
@@ -299,11 +434,19 @@ fn walk_rejects_walls_pauses_for_settings_and_revalidates_dimensions() {
     assert!(h.app.notice.as_ref().unwrap().0.contains("floor"));
 
     h.app.doc.model = Model::default();
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.frame(vec![], egui::Modifiers::NONE);
     h.click(h.at(DVec3::ZERO));
@@ -329,10 +472,25 @@ fn walk_rejects_walls_pauses_for_settings_and_revalidates_dimensions() {
 fn grain_tool_anchors_on_a_part_and_uses_the_axis_locked_preview() {
     let mut h = Harness::new();
     let model = &mut h.app.doc.model;
-    properties_outline(model, &[DVec3::ZERO, DVec3::X * 4., DVec3::new(4., 4., 0.), DVec3::Y * 4.]);
-    let part = model.make_object(&model.selectable_entities(), false, "Part").unwrap();
-    model.add_edge(DVec3::Y * 5., DVec3::new(4., 5., 0.)).unwrap();
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    properties_outline(
+        model,
+        &[
+            DVec3::ZERO,
+            DVec3::X * 4.,
+            DVec3::new(4., 4., 0.),
+            DVec3::Y * 4.,
+        ],
+    );
+    let part = model
+        .make_object(&model.selectable_entities(), false, "Part")
+        .unwrap();
+    model
+        .add_edge(DVec3::Y * 5., DVec3::new(4., 5., 0.))
+        .unwrap();
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.selected = BTreeSet::from([part]);
     let output = h.frame(vec![], egui::Modifiers::NONE);
@@ -369,16 +527,29 @@ fn grain_tool_previews_and_edits_multiple_selected_parts_in_one_step() {
     let mut h = Harness::new();
     let model = &mut h.app.doc.model;
     let edge = model.add_edge(DVec3::ZERO, DVec3::X * 4.).unwrap();
-    let first = model.make_object(&BTreeSet::from([edge]), true, "First").unwrap();
+    let first = model
+        .make_object(&BTreeSet::from([edge]), true, "First")
+        .unwrap();
     let copy = model.copy_entities(&BTreeSet::from([first]));
     let pivot = DVec3::X * 6.;
     let peer = *model.paste_entities(&copy, pivot).first().unwrap();
-    model.rotate_selection(&BTreeSet::from([peer]), pivot, DVec3::Z, 90.).unwrap();
-    let edge = model.add_edge(DVec3::Y * 6., DVec3::new(4., 6., 0.)).unwrap();
-    let group = model.make_object(&BTreeSet::from([edge]), false, "Separate").unwrap();
-    let loose = model.add_edge(DVec3::Y * 8., DVec3::new(4., 8., 0.)).unwrap();
+    model
+        .rotate_selection(&BTreeSet::from([peer]), pivot, DVec3::Z, 90.)
+        .unwrap();
+    let edge = model
+        .add_edge(DVec3::Y * 6., DVec3::new(4., 6., 0.))
+        .unwrap();
+    let group = model
+        .make_object(&BTreeSet::from([edge]), false, "Separate")
+        .unwrap();
+    let loose = model
+        .add_edge(DVec3::Y * 8., DVec3::new(4., 8., 0.))
+        .unwrap();
     let selection = BTreeSet::from([first, peer, group, loose]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.selected = selection.clone();
 
@@ -399,17 +570,36 @@ fn grain_tool_previews_and_edits_multiple_selected_parts_in_one_step() {
     assert_eq!(h.app.selected, selection);
     let assigned = h.app.doc.model.clone();
     for (part, axis) in preview {
-        assert!(assigned.objects[&part].world_grain_axis().unwrap().abs_diff_eq(axis, 1e-9));
+        assert!(
+            assigned.objects[&part]
+                .world_grain_axis()
+                .unwrap()
+                .abs_diff_eq(axis, 1e-9)
+        );
     }
     assert_eq!(h.app.doc.history.position(), 1);
     let output = h.frame(vec![], egui::Modifiers::NONE);
     h.click(text_position(&output, "Clear"));
-    assert!(h.app.doc.model.objects.values().all(|part| part.grain_axis().is_none()));
+    assert!(
+        h.app
+            .doc
+            .model
+            .objects
+            .values()
+            .all(|part| part.grain_axis().is_none())
+    );
     assert_eq!(h.app.doc.history.position(), 2);
     h.app.undo(&h.ctx, false);
     assert_eq!(h.app.doc.model, assigned);
     h.app.undo(&h.ctx, false);
-    assert!(h.app.doc.model.objects.values().all(|part| part.grain_axis().is_none()));
+    assert!(
+        h.app
+            .doc
+            .model
+            .objects
+            .values()
+            .all(|part| part.grain_axis().is_none())
+    );
 }
 
 #[test]
@@ -430,10 +620,19 @@ fn grain_tool_can_anchor_on_an_edge_of_another_part_and_cancel() {
     let mut h = Harness::new();
     let model = &mut h.app.doc.model;
     let edge = model.add_edge(DVec3::ZERO, DVec3::X * 4.).unwrap();
-    let first = model.make_object(&BTreeSet::from([edge]), false, "First").unwrap();
-    let edge = model.add_edge(DVec3::Y * 2., DVec3::new(4., 2., 0.)).unwrap();
-    let second = model.make_object(&BTreeSet::from([edge]), false, "Second").unwrap();
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    let first = model
+        .make_object(&BTreeSet::from([edge]), false, "First")
+        .unwrap();
+    let edge = model
+        .add_edge(DVec3::Y * 2., DVec3::new(4., 2., 0.))
+        .unwrap();
+    let second = model
+        .make_object(&BTreeSet::from([edge]), false, "Second")
+        .unwrap();
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.selected = BTreeSet::from([first]);
     h.app.set_tool(Tool::GrainDirection);
@@ -450,20 +649,20 @@ fn grain_tool_can_anchor_on_an_edge_of_another_part_and_cancel() {
     assert!(h.app.doc.history.is_empty());
 }
 
-#[path = "construction_guide_tests.rs"]
-mod construction_guides;
 #[path = "axis_lock_tests.rs"]
 mod axis_locks;
-#[path = "rotate_tool_tests.rs"]
-mod rotate_tool;
-#[path = "scale_tool_tests.rs"]
-mod scale_tool;
+#[path = "construction_guide_tests.rs"]
+mod construction_guides;
+#[path = "modeling_anchor_tests.rs"]
+mod modeling_anchors;
 #[path = "offset_tool_tests.rs"]
 mod offset_tool;
 #[path = "push_pull_tool_tests.rs"]
 mod push_pull_tool;
-#[path = "modeling_anchor_tests.rs"]
-mod modeling_anchors;
+#[path = "rotate_tool_tests.rs"]
+mod rotate_tool;
+#[path = "scale_tool_tests.rs"]
+mod scale_tool;
 
 #[path = "compass_tests.rs"]
 mod compass;
@@ -475,24 +674,24 @@ mod drawing_inference;
 mod feature_audit;
 #[path = "feature_suggestion_tests.rs"]
 mod feature_suggestion;
-#[path = "grid_tests.rs"]
-mod grid_snapping;
 #[path = "fit_selection_tests.rs"]
 mod fit_selection;
+#[path = "grid_tests.rs"]
+mod grid_snapping;
 #[path = "outliner_drag_tests.rs"]
 mod outliner_drag;
 #[path = "precision_tests.rs"]
 mod precision_input;
-#[path = "self_snap_tests.rs"]
-mod self_snapping;
 #[path = "release_notes_tests.rs"]
 mod release_notes;
 #[path = "rendering_tests.rs"]
 mod rendering;
-#[path = "text_tools_tests.rs"]
-mod text_tools;
 #[path = "selection_click_tests.rs"]
 mod selection_click;
+#[path = "self_snap_tests.rs"]
+mod self_snapping;
+#[path = "text_tools_tests.rs"]
+mod text_tools;
 
 struct Harness {
     ctx: egui::Context,
@@ -524,11 +723,31 @@ impl Harness {
         // control access and cached row positions do not depend on defaults.
         // Fresh-layout defaults and restoration have separate preference tests.
         use sidebar::InspectorSection::*;
-        let order = [Outliner, EntityInfo, Units, Components, Tags, Display, View,
-            TimeCostEstimates, Materials, History];
+        let order = [
+            Outliner,
+            EntityInfo,
+            Units,
+            Components,
+            Tags,
+            Display,
+            View,
+            TimeCostEstimates,
+            Materials,
+            History,
+        ];
         harness.app.inspector_order = order;
-        for key in ["outliner", "entity_info", "units", "components", "tags",
-            "display", "view", "time_cost_estimates", "materials", "history"] {
+        for key in [
+            "outliner",
+            "entity_info",
+            "units",
+            "components",
+            "tags",
+            "display",
+            "view",
+            "time_cost_estimates",
+            "materials",
+            "history",
+        ] {
             sidebar::set_section_open(&harness.ctx, key, true);
         }
         harness.frame(vec![], egui::Modifiers::NONE);
@@ -878,13 +1097,17 @@ fn rail_separator_positions(output: &egui::FullOutput) -> Vec<Pos2> {
                 positions.push(points[0] + (points[1] - points[0]) * 0.5);
             }
             egui::Shape::Vec(shapes) => {
-                for shape in shapes { collect(shape, positions); }
+                for shape in shapes {
+                    collect(shape, positions);
+                }
             }
             _ => {}
         }
     }
     let mut positions = Vec::new();
-    for shape in &output.shapes { collect(&shape.shape, &mut positions); }
+    for shape in &output.shapes {
+        collect(&shape.shape, &mut positions);
+    }
     positions.sort_by(|a, b| a.y.total_cmp(&b.y));
     positions
 }
@@ -898,7 +1121,13 @@ fn tool_rail_context_menu_adds_and_removes_separators_without_activating_tools()
         let point = text_position(&output, tool.label());
         let menu = open_context_menu(&mut h, point);
         h.click(menu_text_position(&menu, tr!("tools.add_separator")));
-        let slot = h.app.tool_rail_order.iter().position(|&item| item == tool).unwrap() + 1;
+        let slot = h
+            .app
+            .tool_rail_order
+            .iter()
+            .position(|&item| item == tool)
+            .unwrap()
+            + 1;
         assert_eq!(h.app.tool_rail_separators, vec![slot]);
         assert_eq!(h.app.tool, Tool::Select);
 
@@ -945,16 +1174,34 @@ fn separators_drag_up_down_and_to_the_end_without_activating_tools() {
         h.app.tool_rail_separators = vec![source];
         let output = h.frame(vec![egui::Event::PointerGone], egui::Modifiers::NONE);
         let start = rail_separator_positions(&output)[0];
-        let label = if target_tool == Tool::FollowMe { tr!("follow_me.advanced_tools") } else { target_tool.label() };
+        let label = if target_tool == Tool::FollowMe {
+            tr!("follow_me.advanced_tools")
+        } else {
+            target_tool.label()
+        };
         let end = text_position(&output, label) - egui::vec2(0., if before { 20. } else { 0. });
-        let insertion = h.app.tool_rail_order.iter().position(|&tool| tool == target_tool).unwrap()
+        let insertion = h
+            .app
+            .tool_rail_order
+            .iter()
+            .position(|&tool| tool == target_tool)
+            .unwrap()
             + usize::from(!before);
         let order = h.app.tool_rail_order.clone();
         h.pointer(start, egui::PointerButton::Primary, true, false);
-        h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(0., 12.))], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::PointerMoved(start + egui::vec2(0., 12.))],
+            egui::Modifiers::NONE,
+        );
         h.frame(vec![egui::Event::PointerMoved(end)], egui::Modifiers::NONE);
-        assert!(egui::DragAndDrop::has_payload_of_type::<RailSeparatorDrag>(&h.ctx));
-        assert_eq!(h.app.tool_rail_separators, vec![source], "preview must not change saved positions");
+        assert!(egui::DragAndDrop::has_payload_of_type::<RailSeparatorDrag>(
+            &h.ctx
+        ));
+        assert_eq!(
+            h.app.tool_rail_separators,
+            vec![source],
+            "preview must not change saved positions"
+        );
         h.pointer(end, egui::PointerButton::Primary, false, false);
         assert_eq!(h.app.tool_rail_separators, vec![insertion]);
         assert_eq!(h.app.tool_rail_order, order);
@@ -971,9 +1218,16 @@ fn separator_drag_cancellation_and_occupied_boundaries_preserve_the_layout() {
         h.app.tool_rail_separators = vec![0, 1];
         let output = h.frame(vec![egui::Event::PointerGone], egui::Modifiers::NONE);
         let start = rail_separator_positions(&output)[0];
-        let end = if cancel { egui::pos2(500., 400.) } else { text_position(&output, Tool::Select.label()) };
+        let end = if cancel {
+            egui::pos2(500., 400.)
+        } else {
+            text_position(&output, Tool::Select.label())
+        };
         h.pointer(start, egui::PointerButton::Primary, true, false);
-        h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(0., 12.))], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::PointerMoved(start + egui::vec2(0., 12.))],
+            egui::Modifiers::NONE,
+        );
         h.frame(vec![egui::Event::PointerMoved(end)], egui::Modifiers::NONE);
         h.pointer(end, egui::PointerButton::Primary, false, false);
         assert_eq!(h.app.tool_rail_separators, vec![0, 1]);
@@ -990,7 +1244,10 @@ fn dragging_rail_tools_preserves_separator_boundaries() {
     let start = text_position(&output, Tool::Move.label()) - egui::vec2(0., 12.);
     let end = text_position(&output, Tool::Select.label()) - egui::vec2(0., 20.);
     h.pointer(start, egui::PointerButton::Primary, true, false);
-    h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(0., -12.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(0., -12.))],
+        egui::Modifiers::NONE,
+    );
     h.frame(vec![egui::Event::PointerMoved(end)], egui::Modifiers::NONE);
     h.pointer(end, egui::PointerButton::Primary, false, false);
     assert_eq!(h.app.tool_rail_order[0], Tool::Move);
@@ -1006,7 +1263,10 @@ fn dragging_a_rail_tool_reorders_without_activating_it() {
     let start = text_position(&output, "Move") - egui::vec2(0., 12.);
     let end = text_position(&output, "Select") - egui::vec2(0., 20.);
     h.pointer(start, egui::PointerButton::Primary, true, false);
-    h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(0., -12.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(0., -12.))],
+        egui::Modifiers::NONE,
+    );
     h.frame(vec![egui::Event::PointerMoved(end)], egui::Modifiers::NONE);
     h.pointer(end, egui::PointerButton::Primary, false, false);
     assert_eq!(h.app.tool_rail_order[0], Tool::Move);
@@ -1049,7 +1309,10 @@ fn tool_rail_flyouts_close_after_leaving_parent_and_menu() {
         assert!(egui::Popup::is_any_open(&h.ctx));
         h.frame(vec![egui::Event::PointerMoved(rail)], egui::Modifiers::NONE);
         assert!(egui::Popup::is_any_open(&h.ctx));
-        h.frame(vec![egui::Event::PointerMoved(egui::pos2(500., 400.))], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::PointerMoved(egui::pos2(500., 400.))],
+            egui::Modifiers::NONE,
+        );
         assert!(!egui::Popup::is_any_open(&h.ctx));
         h.frame(vec![egui::Event::PointerMoved(rail)], egui::Modifiers::NONE);
         h.frame(vec![], egui::Modifiers::NONE);
@@ -1082,7 +1345,10 @@ fn clicking_a_tool_group_reactivates_its_last_used_tool() {
                 tool.label()
             };
             h.click(text_position(&output, label));
-            assert_eq!(h.app.tool, tool, "clicking the group must reactivate {tool:?}");
+            assert_eq!(
+                h.app.tool, tool,
+                "clicking the group must reactivate {tool:?}"
+            );
             let menu = h.frame(vec![], egui::Modifiers::NONE);
             assert!(egui::Popup::is_any_open(&h.ctx));
             for &option in options {
@@ -1103,7 +1369,10 @@ fn dragging_a_tool_group_reorders_without_reactivating_its_tool() {
     let start = text_position(&output, Tool::Circle.label()) - egui::vec2(0., 12.);
     let end = text_position(&output, Tool::Select.label()) - egui::vec2(0., 20.);
     h.pointer(start, egui::PointerButton::Primary, true, false);
-    h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(0., -12.))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(0., -12.))],
+        egui::Modifiers::NONE,
+    );
     h.frame(vec![egui::Event::PointerMoved(end)], egui::Modifiers::NONE);
     h.pointer(end, egui::PointerButton::Primary, false, false);
     assert_eq!(h.app.tool_rail_order[0], Tool::Line);
@@ -1312,9 +1581,16 @@ fn perpendicular_preview_and_click_acquire_nearby_existing_edge() {
         .model
         .add_edge(DVec3::new(4.15, 1., 0.), DVec3::new(4.15, 7., 0.))
         .unwrap();
-    let group = h.app.doc.model.make_object(
-        &h.app.doc.model.selectable_entities(), false, "Connected edges",
-    ).unwrap();
+    let group = h
+        .app
+        .doc
+        .model
+        .make_object(
+            &h.app.doc.model.selectable_entities(),
+            false,
+            "Connected edges",
+        )
+        .unwrap();
     assert!(h.app.doc.model.enter_object(group));
     h.key(Key::L);
     h.click(h.at(start));
@@ -1386,8 +1662,16 @@ fn mouse_inversions_apply_regardless_of_the_selected_settings_device() {
             let direction = if inverted { -1. } else { 1. };
             let start = h.app.viewport.center();
             let delta = egui::vec2(12., 8.);
-            let orbit_modifiers = if middle_mouse_pan { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE };
-            let pan_modifiers = if middle_mouse_pan { egui::Modifiers::NONE } else { egui::Modifiers::SHIFT };
+            let orbit_modifiers = if middle_mouse_pan {
+                egui::Modifiers::SHIFT
+            } else {
+                egui::Modifiers::NONE
+            };
+            let pan_modifiers = if middle_mouse_pan {
+                egui::Modifiers::NONE
+            } else {
+                egui::Modifiers::SHIFT
+            };
             h.pointer(start, egui::PointerButton::Middle, true, middle_mouse_pan);
             let mut expected = h.app.doc.camera.clone();
             expected.orbit_around(dv(delta) * (1.7 * direction), DVec3::ZERO);
@@ -1396,7 +1680,12 @@ fn mouse_inversions_apply_regardless_of_the_selected_settings_device() {
                 orbit_modifiers,
             );
             assert_eq!(h.app.doc.camera, expected);
-            h.pointer(start + delta, egui::PointerButton::Middle, false, middle_mouse_pan);
+            h.pointer(
+                start + delta,
+                egui::PointerButton::Middle,
+                false,
+                middle_mouse_pan,
+            );
 
             h.pointer(start, egui::PointerButton::Middle, true, !middle_mouse_pan);
             let mut expected = h.app.doc.camera.clone();
@@ -1409,7 +1698,12 @@ fn mouse_inversions_apply_regardless_of_the_selected_settings_device() {
                 pan_modifiers,
             );
             assert_eq!(h.app.doc.camera, expected);
-            h.pointer(start + delta, egui::PointerButton::Middle, false, !middle_mouse_pan);
+            h.pointer(
+                start + delta,
+                egui::PointerButton::Middle,
+                false,
+                !middle_mouse_pan,
+            );
 
             let distance = h.app.doc.camera.distance;
             h.frame(
@@ -1449,8 +1743,22 @@ fn middle_mouse_setting_updates_the_shortcut_reference() {
 
         h.app.help = true;
         for (action, keys) in [
-            ("Temporary orbit", if pan { "Shift + middle drag" } else { "Middle drag" }),
-            ("Temporary pan", if pan { "Middle drag" } else { "Shift + middle drag" }),
+            (
+                "Temporary orbit",
+                if pan {
+                    "Shift + middle drag"
+                } else {
+                    "Middle drag"
+                },
+            ),
+            (
+                "Temporary pan",
+                if pan {
+                    "Middle drag"
+                } else {
+                    "Shift + middle drag"
+                },
+            ),
         ] {
             h.app.shortcut_filter = action.into();
             h.frame(vec![], egui::Modifiers::NONE);
@@ -1475,22 +1783,39 @@ fn middle_mouse_pan_switches_to_orbit_during_a_drag_and_updates_status() {
 
     let mut expected = h.app.doc.camera.clone();
     expected.pan(dv(delta), h.app.viewport.height() as f64);
-    h.frame(vec![egui::Event::PointerMoved(start + delta)], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + delta)],
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.doc.camera, expected);
     let output = h.frame(vec![], egui::Modifiers::NONE);
     text_position(&output, "Panning · Hold Shift to orbit");
 
     expected.orbit_around(dv(delta), h.app.orbit_center());
-    h.frame(vec![egui::Event::PointerMoved(start + delta * 2.)], egui::Modifiers::SHIFT);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + delta * 2.)],
+        egui::Modifiers::SHIFT,
+    );
     assert_eq!(h.app.doc.camera, expected);
     let output = h.frame(vec![], egui::Modifiers::SHIFT);
     text_position(&output, "Orbiting · Release Shift to pan");
 
     expected.pan(dv(delta), h.app.viewport.height() as f64);
-    h.frame(vec![egui::Event::PointerMoved(start + delta * 3.)], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start + delta * 3.)],
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.doc.camera, expected);
-    assert!(matches!(h.app.gesture.as_ref().map(|g| &g.kind), Some(GestureKind::Navigate { pivot: None })));
-    h.pointer(start + delta * 3., egui::PointerButton::Middle, false, false);
+    assert!(matches!(
+        h.app.gesture.as_ref().map(|g| &g.kind),
+        Some(GestureKind::Navigate { pivot: None })
+    ));
+    h.pointer(
+        start + delta * 3.,
+        egui::PointerButton::Middle,
+        false,
+        false,
+    );
     assert!(h.app.gesture.is_none());
     assert_eq!(h.app.tool, Tool::Line);
     assert_eq!(h.app.line_start, Some(DVec3::ZERO));
@@ -2294,9 +2619,12 @@ fn closing_a_shape_against_existing_geometry_stops_drawing_like_escape() {
     let c = DVec3::new(4., 3., 0.);
     h.app.doc.model.add_edge(a, b).unwrap();
     h.app.doc.model.add_edge(b, c).unwrap();
-    let group = h.app.doc.model.make_object(
-        &h.app.doc.model.selectable_entities(), false, "Outline",
-    ).unwrap();
+    let group = h
+        .app
+        .doc
+        .model
+        .make_object(&h.app.doc.model.selectable_entities(), false, "Outline")
+        .unwrap();
     assert!(h.app.doc.model.enter_object(group));
     h.app.set_tool(Tool::Line);
     h.click(h.at(c));
@@ -3214,9 +3542,14 @@ fn render_snapshots(state: eframe::egui_wgpu::RenderState, audit: bool) {
                             usize::from(rgba[offset..offset + 3] != before[offset..offset + 3]);
                     }
                 }
-                if !fasteners::AVAILABLE && matches!(pair,
-                    "audit-fasteners" | "audit-fastener_preview" | "audit-fastener_face_handles"
-                ) {
+                if !fasteners::AVAILABLE
+                    && matches!(
+                        pair,
+                        "audit-fasteners"
+                            | "audit-fastener_preview"
+                            | "audit-fastener_face_handles"
+                    )
+                {
                     // Retained project settings must have no visual effect while
                     // Automatic Fasteners is temporarily unavailable.
                     assert_eq!(changed, 0, "{pair} exposed disabled fastener visuals");
@@ -3287,7 +3620,8 @@ fn dropdown_position(output: &egui::FullOutput) -> Pos2 {
     fn locate(shape: &egui::Shape) -> Option<Pos2> {
         match shape {
             egui::Shape::Path(path)
-                if path.closed && path.points.len() == 3
+                if path.closed
+                    && path.points.len() == 3
                     && path.points[1] - path.points[0] == egui::vec2(8., 0.)
                     && path.points[2] - path.points[0] == egui::vec2(4., 4.) =>
             {
@@ -3297,7 +3631,10 @@ fn dropdown_position(output: &egui::FullOutput) -> Pos2 {
             _ => None,
         }
     }
-    output.shapes.iter().find_map(|shape| locate(&shape.shape))
+    output
+        .shapes
+        .iter()
+        .find_map(|shape| locate(&shape.shape))
         .expect("Missing vector dropdown indicator")
 }
 
@@ -3624,9 +3961,12 @@ fn modeling_number(h: &mut Harness, value: &str) {
 fn push_pull_selected_single_face_group_without_opening_it() {
     let mut h = Harness::new();
     modeling_rectangle(&mut h);
-    let group = h.app.doc.model.make_object(
-        &h.app.doc.model.selectable_entities(), false, "Panel",
-    ).unwrap();
+    let group = h
+        .app
+        .doc
+        .model
+        .make_object(&h.app.doc.model.selectable_entities(), false, "Panel")
+        .unwrap();
     h.app.selected = BTreeSet::from([group]);
     let face = *h.app.doc.model.faces.keys().next().unwrap();
     h.key(Key::P);
@@ -3636,19 +3976,41 @@ fn push_pull_selected_single_face_group_without_opening_it() {
     h.click(at);
     assert_eq!(h.app.modeling.as_ref().unwrap().face, Some(face));
     assert_eq!(h.app.doc.model.edit_context, None);
-    h.frame(vec![egui::Event::PointerMoved(h.at(DVec3::new(2., 2., 1.)))], egui::Modifiers::NONE);
-    assert!(h.app.modeling.as_ref().unwrap().preview.as_ref().unwrap()
-        .object_contents(group).unwrap().faces.len() > 1);
+    h.frame(
+        vec![egui::Event::PointerMoved(h.at(DVec3::new(2., 2., 1.)))],
+        egui::Modifiers::NONE,
+    );
+    assert!(
+        h.app
+            .modeling
+            .as_ref()
+            .unwrap()
+            .preview
+            .as_ref()
+            .unwrap()
+            .object_contents(group)
+            .unwrap()
+            .faces
+            .len()
+            > 1
+    );
     assert_eq!(h.app.doc.model, before);
     h.key(Key::Escape);
     assert_eq!(h.app.doc.model, before);
     assert_eq!(h.app.selected, BTreeSet::from([group]));
     h.click(at);
     modeling_number(&mut h, "2");
-    assert_eq!(h.app.doc.model.object_contents(group).unwrap().faces.len(), 6);
+    assert_eq!(
+        h.app.doc.model.object_contents(group).unwrap().faces.len(),
+        6
+    );
     assert_eq!(h.app.doc.model.edit_context, None);
     assert_eq!(h.app.selected, BTreeSet::from([group]));
-    assert_eq!(h.app.selected_modeling_face(), None, "Solid groups need explicit face editing");
+    assert_eq!(
+        h.app.selected_modeling_face(),
+        None,
+        "Solid groups need explicit face editing"
+    );
     h.app.doc.model.validate().unwrap();
     h.app.undo(&h.ctx, false);
     assert_eq!(h.app.doc.model, before);
@@ -3721,7 +4083,11 @@ fn push_pull_locked_axes_constrain_pointer_previews_and_typed_commits() {
             )],
             egui::Modifiers::NONE,
         );
-        let edit = h.app.modeling.as_ref().expect("locked pull must remain active");
+        let edit = h
+            .app
+            .modeling
+            .as_ref()
+            .expect("locked pull must remain active");
         assert_eq!(edit.direction, axis.vector());
         assert!((edit.value - 1.5).abs() < 1e-5);
         let check = |model: &Model, delta: DVec3| {
@@ -3730,10 +4096,10 @@ fn push_pull_locked_axes_constrain_pointer_previews_and_typed_commits() {
                 .values()
                 .find(|face| {
                     face.vertices.iter().all(|id| {
-                            points.iter().any(|point| {
-                                model.vertices[id].position.distance(*point + delta) < 1e-5
-                            })
+                        points.iter().any(|point| {
+                            model.vertices[id].position.distance(*point + delta) < 1e-5
                         })
+                    })
                 })
                 .unwrap_or_else(|| panic!("missing cap for {delta:?}: {:?}", model.vertices));
             assert_eq!(cap.vertices.len(), 4);
@@ -5371,9 +5737,15 @@ fn solid_flyout_contains_all_six_tools_and_union_applies_to_selection_with_undo(
     h.app.selected = BTreeSet::from([a, b]);
     let before = h.app.doc.model.clone();
     let output = h.frame(vec![], egui::Modifiers::NONE);
-    h.frame(vec![egui::Event::PointerMoved(text_position(&output, "Union"))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(text_position(&output, "Union"))],
+        egui::Modifiers::NONE,
+    );
     let menu = h.frame(vec![], egui::Modifiers::NONE);
-    assert_eq!(h.app.doc.model, before, "hovering must not apply the remembered operation");
+    assert_eq!(
+        h.app.doc.model, before,
+        "hovering must not apply the remembered operation"
+    );
     for label in ["Flip", "Combine", "Union", "Intersect", "Trim", "Split"] {
         assert_menu_icon(&menu, label);
     }
@@ -5391,7 +5763,10 @@ fn solid_flyout_contains_all_six_tools_and_union_applies_to_selection_with_undo(
     h.app.undo(&h.ctx, false);
     assert_eq!(h.app.doc.model, before);
     let output = h.frame(vec![], egui::Modifiers::NONE);
-    h.frame(vec![egui::Event::PointerMoved(text_position(&output, "Union"))], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(text_position(&output, "Union"))],
+        egui::Modifiers::NONE,
+    );
     let menu = h.frame(vec![], egui::Modifiers::NONE);
     h.click(menu_text_position(&menu, "Combine"));
     assert_eq!(h.app.solid_tool, Tool::OuterShell);
@@ -5831,7 +6206,10 @@ fn fractional_unit_controls_update_tape_measurements_without_model_edits() {
         let output = h.frame(vec![], egui::Modifiers::NONE);
         h.click(text_position(&output, choice));
     }
-    assert_eq!(h.app.doc.display.units.length_format, LengthFormat::Fractional);
+    assert_eq!(
+        h.app.doc.display.units.length_format,
+        LengthFormat::Fractional
+    );
     assert_eq!(h.app.doc.display.units.fraction_denominator, 32);
     h.app.set_tool(Tool::TapeMeasure);
     h.app.measurement = Some(measurement_tools::Measurement {
@@ -6249,7 +6627,10 @@ fn tools_menu_opens_cutting_plan_scope_dialog_directly() {
     h.click(tools);
     let output = h.frame(vec![], egui::Modifiers::NONE);
     h.click(text_position(&output, "Prepare cutting plan…"));
-    assert_eq!(h.app.project.cut_report, Some((CutReport::CuttingPlan, false)));
+    assert_eq!(
+        h.app.project.cut_report,
+        Some((CutReport::CuttingPlan, false))
+    );
     let output = h.frame(vec![], egui::Modifiers::NONE);
     text_position(&output, "Woodworking cutting plan");
     let output = h.click(text_position(&output, "Cancel"));
@@ -6269,7 +6650,10 @@ fn workshop_labels_use_the_shared_cut_report_scope() {
     h.click(text_position(&output, "Tools"));
     let output = h.frame(vec![], egui::Modifiers::NONE);
     h.click(text_position(&output, "Print Workshop Labels…"));
-    assert_eq!(h.app.project.cut_report, Some((CutReport::WorkshopLabels, true)));
+    assert_eq!(
+        h.app.project.cut_report,
+        Some((CutReport::WorkshopLabels, true))
+    );
 
     let output = h.frame(vec![], egui::Modifiers::NONE);
     text_position(&output, "Workshop Labels");
@@ -6281,7 +6665,10 @@ fn workshop_labels_use_the_shared_cut_report_scope() {
     assert_eq!(h.app.project.cutting_plan_selection_preference, Some(false));
 
     h.app.prepare_cut_report(CutReport::CuttingPlan);
-    assert_eq!(h.app.project.cut_report, Some((CutReport::CuttingPlan, false)));
+    assert_eq!(
+        h.app.project.cut_report,
+        Some((CutReport::CuttingPlan, false))
+    );
 }
 
 #[test]
@@ -6863,7 +7250,10 @@ fn history_hover_preview_leaves_document_history_and_dirty_state_unchanged() {
     let initial = app.doc.model.clone();
     for y in [0., 1.] {
         let before = app.doc.model.clone();
-        app.doc.model.add_edge(DVec3::Y * y, DVec3::Y * y + DVec3::X).unwrap();
+        app.doc
+            .model
+            .add_edge(DVec3::Y * y, DVec3::Y * y + DVec3::X)
+            .unwrap();
         app.finish_edit("Draw line", before, &ctx);
     }
     app.project.modified = false;
@@ -7018,13 +7408,20 @@ fn move_hover_previews_the_anchor_used_by_first_click() {
         (DVec3::new(3., 2., 0.), Inference::OnEdge),
     ] {
         let mut h = Harness::new();
-        h.app.doc.model.add_edge(DVec3::new(2., 2., 0.), DVec3::new(6., 2., 0.)).unwrap();
+        h.app
+            .doc
+            .model
+            .add_edge(DVec3::new(2., 2., 0.), DVec3::new(6., 2., 0.))
+            .unwrap();
         h.app.tool = Tool::Move;
         h.app.doc.snap_to_geometry = true;
         h.app.snap_to_edge = true;
         let pos = h.at(point);
         h.app.update_pointer(pos);
-        let snap = h.app.snap.expect("Move must preview an anchor before clicking");
+        let snap = h
+            .app
+            .snap
+            .expect("Move must preview an anchor before clicking");
         assert_eq!(snap.kind, kind);
         // An edge position is reconstructed from f32 screen coordinates.
         // Endpoints remain exact; continuous edge anchors round-trip to the cursor.
@@ -7038,7 +7435,6 @@ fn move_hover_previews_the_anchor_used_by_first_click() {
     }
 }
 
-
 #[test]
 fn web_physical_control_keys_toggle_move_copy_and_allow_arrays() {
     for key in [Key::ControlLeft, Key::ControlRight] {
@@ -7048,16 +7444,28 @@ fn web_physical_control_keys_toggle_move_copy_and_allow_arrays() {
         h.frame(vec![], egui::Modifiers::CTRL);
         h.frame(vec![], egui::Modifiers::NONE);
         assert!(!h.app.move_copy);
-        h.frame(vec![egui::Event::Key {
-            key, physical_key: Some(key), pressed: true, repeat: false,
-            modifiers: egui::Modifiers::CTRL,
-        }], egui::Modifiers::CTRL);
+        h.frame(
+            vec![egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::CTRL,
+            }],
+            egui::Modifiers::CTRL,
+        );
         assert!(h.app.move_copy);
         assert!(h.app.modeling.as_ref().unwrap().copy);
-        h.frame(vec![egui::Event::Key {
-            key, physical_key: Some(key), pressed: false, repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        }], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: false,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            egui::Modifiers::NONE,
+        );
         assert!(h.app.move_copy);
         modeling_number(&mut h, "6");
         modeling_number(&mut h, "/5");
@@ -7075,7 +7483,10 @@ fn space_mouse_navigates_only_when_the_viewport_accepts_input() {
     let mut h = Harness::new();
     h.app.general_settings.space_mouse.enabled = false;
     h.frame(vec![], egui::Modifiers::NONE);
-    let tilt = space_mouse::Axes { rotation: DVec3::new(0.5, 0., 0.5), ..Default::default() };
+    let tilt = space_mouse::Axes {
+        rotation: DVec3::new(0.5, 0., 0.5),
+        ..Default::default()
+    };
 
     // Disabled, inside a modal, or walking: the cap never moves the camera.
     let before = h.app.doc.camera.clone();
@@ -7107,14 +7518,21 @@ fn space_mouse_navigates_only_when_the_viewport_accepts_input() {
 fn space_mouse_fit_button_frames_the_model() {
     let mut h = Harness::new();
     h.app.general_settings.space_mouse.enabled = false;
-    properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-10., -10., 0.), DVec3::new(10., -10., 0.),
-        DVec3::new(10., 10., 0.), DVec3::new(-10., 10., 0.),
-    ]);
+    properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-10., -10., 0.),
+            DVec3::new(10., -10., 0.),
+            DVec3::new(10., 10., 0.),
+            DVec3::new(-10., 10., 0.),
+        ],
+    );
     h.frame(vec![], egui::Modifiers::NONE);
     h.app.doc.camera.target = DVec3::new(500., 0., 0.);
     h.app.general_settings.space_mouse.enabled = true;
-    h.app.space_mouse.inject(space_mouse::Axes::default(), 1 << 1);
+    h.app
+        .space_mouse
+        .inject(space_mouse::Axes::default(), 1 << 1);
     h.frame(vec![], egui::Modifiers::NONE);
     assert!(h.app.doc.camera.target.abs_diff_eq(DVec3::ZERO, 1e-6));
 }
@@ -7123,8 +7541,16 @@ fn space_mouse_fit_button_frames_the_model() {
 fn protractor_automatically_keeps_a_persistent_selectable_undoable_dimension() {
     let mut h = Harness::new();
     h.app.create_guides = false;
-    h.app.doc.model.add_edge(DVec3::ZERO, DVec3::X * 4.).unwrap();
-    h.app.doc.model.add_edge(DVec3::ZERO, DVec3::Y * 4.).unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(DVec3::ZERO, DVec3::X * 4.)
+        .unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(DVec3::ZERO, DVec3::Y * 4.)
+        .unwrap();
     h.key(Key::A);
     h.click(h.at(DVec3::ZERO));
     h.click(h.at(DVec3::X * 4.));
@@ -7134,12 +7560,17 @@ fn protractor_automatically_keeps_a_persistent_selectable_undoable_dimension() {
     h.click(h.at(DVec3::Y * 4.));
     assert!(h.app.measurement.as_ref().unwrap().complete);
     let id = *h.app.doc.model.dimensions.keys().next().unwrap();
-    assert_eq!(h.app.doc.model.dimensions[&id].angle(&h.app.doc.model), Some(90.));
+    assert_eq!(
+        h.app.doc.model.dimensions[&id].angle(&h.app.doc.model),
+        Some(90.)
+    );
     assert_eq!(h.app.selected, BTreeSet::from([id]));
     assert!(h.app.doc.display.dimensions);
     assert!(h.app.project.modified);
     assert_eq!(h.app.measurement.as_ref().unwrap().dimension_id, Some(id));
-    for _ in 0..3 { h.frame(vec![], egui::Modifiers::NONE); }
+    for _ in 0..3 {
+        h.frame(vec![], egui::Modifiers::NONE);
+    }
     assert_eq!(h.app.doc.model.dimensions.len(), 1);
     h.key(Key::Escape);
     assert!(h.app.measurement.is_none());
@@ -7157,7 +7588,10 @@ fn protractor_automatically_keeps_a_persistent_selectable_undoable_dimension() {
     assert!(h.app.doc.history.undo(&mut h.app.doc.model));
     assert!(h.app.doc.model.dimensions.contains_key(&id));
     h.app.replace_project(saved, None, &h.ctx);
-    assert_eq!(h.app.doc.model.dimensions[&id].angle(&h.app.doc.model), Some(90.));
+    assert_eq!(
+        h.app.doc.model.dimensions[&id].angle(&h.app.doc.model),
+        Some(90.)
+    );
     assert!(h.app.measurement.is_none());
 }
 
@@ -7177,18 +7611,42 @@ fn protractor_automatically_keeps_precise_angles_and_adjusts_them_without_duplic
         assert_eq!(h.app.doc.model.guides.len(), usize::from(create_guides));
         assert_eq!(h.app.doc.model.dimensions.len(), 1);
         let id = h.app.measurement.as_ref().unwrap().dimension_id.unwrap();
-        assert!((h.app.doc.model.dimensions[&id].angle(&h.app.doc.model).unwrap() - 30.).abs() < 1e-8);
+        assert!(
+            (h.app.doc.model.dimensions[&id]
+                .angle(&h.app.doc.model)
+                .unwrap()
+                - 30.)
+                .abs()
+                < 1e-8
+        );
         assert_eq!(h.app.doc.history.undo_label(), Some("Add angle dimension"));
         assert!(h.app.measurement_precision_available());
         h.app.length_input = "60".into();
         h.app.commit_measurement_value(&h.ctx);
         assert_eq!(h.app.doc.model.dimensions.len(), 1);
         assert_eq!(h.app.measurement.as_ref().unwrap().dimension_id, Some(id));
-        assert!((h.app.doc.model.dimensions[&id].angle(&h.app.doc.model).unwrap() - 60.).abs() < 1e-8);
+        assert!(
+            (h.app.doc.model.dimensions[&id]
+                .angle(&h.app.doc.model)
+                .unwrap()
+                - 60.)
+                .abs()
+                < 1e-8
+        );
         assert_eq!(h.app.doc.model.guides.len(), usize::from(create_guides));
-        assert_eq!(h.app.doc.history.undo_label(), Some("Adjust angle dimension"));
+        assert_eq!(
+            h.app.doc.history.undo_label(),
+            Some("Adjust angle dimension")
+        );
         h.app.undo(&h.ctx, false);
-        assert!((h.app.doc.model.dimensions[&id].angle(&h.app.doc.model).unwrap() - 30.).abs() < 1e-8);
+        assert!(
+            (h.app.doc.model.dimensions[&id]
+                .angle(&h.app.doc.model)
+                .unwrap()
+                - 30.)
+                .abs()
+                < 1e-8
+        );
         assert_eq!(h.app.doc.model.guides.len(), usize::from(create_guides));
         h.app.undo(&h.ctx, false);
         assert!(h.app.doc.model.dimensions.is_empty());
@@ -7222,7 +7680,11 @@ fn wood_glue_pointer_clicks_and_automatic_selection_record_one_edit_each() {
         }
         let entities = model.paste_entities(&stock, DVec3::X * x);
         let board = model.make_object(&entities, false, "Stock").unwrap();
-        let face = *model.objects[&board].entities.iter().find(|id| model.faces.contains_key(id)).unwrap();
+        let face = *model.objects[&board]
+            .entities
+            .iter()
+            .find(|id| model.faces.contains_key(id))
+            .unwrap();
         (board, face)
     };
     let (a, face) = board(&mut h.app.doc.model, 0.);
@@ -7444,7 +7906,6 @@ fn select_edge_reveals_router_inside_properties_for_loose_and_grouped_geometry()
     }
 }
 
-
 #[test]
 fn applied_routing_keeps_visible_stock_and_cut_surfaces_selectable_and_highlighted() {
     for grouped in [false, true] {
@@ -7512,13 +7973,22 @@ fn applied_routing_keeps_visible_stock_and_cut_surfaces_selectable_and_highlight
             h.frame(vec![], egui::Modifiers::NONE);
             assert_eq!(h.app.selected, BTreeSet::from([expected]));
             let rendered = h.app.render_model.shared();
-            let selected = rendered.routing_appearance.selection_entities(&h.app.selected);
-            if rendered.routing_appearance.edge_controls.contains_key(&expected) {
+            let selected = rendered
+                .routing_appearance
+                .selection_entities(&h.app.selected);
+            if rendered
+                .routing_appearance
+                .edge_controls
+                .contains_key(&expected)
+            {
                 assert_eq!(selected, BTreeSet::from([expected]));
                 assert!(!rendered.routing_appearance.faces.is_empty());
             } else {
                 let visible = rendered.expand_entities(&selected);
-                assert!(visible.iter().any(|id| rendered.faces.contains_key(id)), "selection must reach visible faces");
+                assert!(
+                    visible.iter().any(|id| rendered.faces.contains_key(id)),
+                    "selection must reach visible faces"
+                );
             }
             assert_eq!(h.app.doc.model, stock);
             assert!(h.app.doc.history.is_empty());
@@ -7537,11 +8007,31 @@ fn view_menu_localizes_display_options_and_toggles_selected_edge_lengths_without
     let _reset = ResetLanguage;
     let mut h = Harness::new();
     for (language, view, wireframe, lengths) in [
-        ("en_US", "View", "Wireframe other objects while moving", "Selected Edge Lengths"),
+        (
+            "en_US",
+            "View",
+            "Wireframe other objects while moving",
+            "Selected Edge Lengths",
+        ),
         ("zh_CN", "视图", "移动时以线框显示其他对象", "所选边的长度"),
-        ("pt_BR", "Visualizar", "Exibir outros objetos em aramado ao mover", "Comprimentos das arestas selecionadas"),
-        ("es_419", "Vista", "Estructura alámbrica de otros objetos al mover", "Longitudes de aristas seleccionadas"),
-        ("en_US", "View", "Wireframe other objects while moving", "Selected Edge Lengths"),
+        (
+            "pt_BR",
+            "Visualizar",
+            "Exibir outros objetos em aramado ao mover",
+            "Comprimentos das arestas selecionadas",
+        ),
+        (
+            "es_419",
+            "Vista",
+            "Estructura alámbrica de otros objetos al mover",
+            "Longitudes de aristas seleccionadas",
+        ),
+        (
+            "en_US",
+            "View",
+            "Wireframe other objects while moving",
+            "Selected Edge Lengths",
+        ),
     ] {
         h.app.general_settings.language = language.into();
         benchup_core::i18n::set_language(language);
@@ -7562,10 +8052,19 @@ fn view_menu_localizes_display_options_and_toggles_selected_edge_lengths_without
 fn selected_edge_lengths_appear_in_the_viewport() {
     let mut h = Harness::new();
     h.app.doc.display.face_side_lengths = true;
-    let face = properties_outline(&mut h.app.doc.model, &[
-        DVec3::ZERO, DVec3::X * 3., DVec3::new(3., 5., 0.), DVec3::Y * 5.,
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    let face = properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::ZERO,
+            DVec3::X * 3.,
+            DVec3::new(3., 5., 0.),
+            DVec3::Y * 5.,
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     h.app.selected = BTreeSet::from([face]);
     h.app.doc.display.units.precision.length = Some(2);
@@ -7598,32 +8097,62 @@ fn selected_edge_length_labels_hide_behind_faces() {
     for cover_height in [1., -1., 0.] {
         let mut h = Harness::new();
         h.app.doc.display.face_side_lengths = true;
-        let edge = h.app.doc.model.add_edge(DVec3::ZERO, DVec3::X * 3.).unwrap();
-        properties_outline(&mut h.app.doc.model, &[
-            DVec3::new(-10., -10., cover_height),
-            DVec3::new(10., -10., cover_height),
-            DVec3::new(10., 10., cover_height),
-            DVec3::new(-10., 10., cover_height),
-        ]);
+        let edge = h
+            .app
+            .doc
+            .model
+            .add_edge(DVec3::ZERO, DVec3::X * 3.)
+            .unwrap();
+        properties_outline(
+            &mut h.app.doc.model,
+            &[
+                DVec3::new(-10., -10., cover_height),
+                DVec3::new(10., -10., cover_height),
+                DVec3::new(10., 10., cover_height),
+                DVec3::new(-10., 10., cover_height),
+            ],
+        );
         h.app.selected = BTreeSet::from([edge]);
-        h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+        h.app
+            .doc
+            .camera
+            .set_standard_view(benchup_core::StandardView::Top);
         h.app.doc.display.units.precision.length = Some(2);
         h.app.fit(&h.ctx);
         let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(1000., 800.));
         let app = &mut h.app;
-        let output = h.ctx.run_test_ui(egui::RawInput {
-            screen_rect: Some(rect), ..Default::default()
-        }, |ui| app.paint_scene(ui, rect));
-        assert_eq!(output.shapes.iter().any(|shape| contains_length(&shape.shape)),
-            cover_height <= 0., "cover height {cover_height}");
+        let output = h.ctx.run_test_ui(
+            egui::RawInput {
+                screen_rect: Some(rect),
+                ..Default::default()
+            },
+            |ui| app.paint_scene(ui, rect),
+        );
+        assert_eq!(
+            output
+                .shapes
+                .iter()
+                .any(|shape| contains_length(&shape.shape)),
+            cover_height <= 0.,
+            "cover height {cover_height}"
+        );
     }
 }
 
 #[test]
 fn orbit_origin_choices_use_current_project_and_selection() {
     let mut h = Harness::new();
-    let edge = h.app.doc.model.add_edge(DVec3::X * 2., DVec3::X * 4.).unwrap();
-    h.app.doc.model.add_edge(DVec3::X * 10., DVec3::X * 12.).unwrap();
+    let edge = h
+        .app
+        .doc
+        .model
+        .add_edge(DVec3::X * 2., DVec3::X * 4.)
+        .unwrap();
+    h.app
+        .doc
+        .model
+        .add_edge(DVec3::X * 10., DVec3::X * 12.)
+        .unwrap();
     h.app.doc.camera.target = DVec3::new(20., 30., 40.);
     h.app.orbit_origin = sidebar::OrbitOrigin::World;
     assert_eq!(h.app.orbit_center(), DVec3::ZERO);
@@ -7649,39 +8178,67 @@ fn orbit_origin_choices_use_current_project_and_selection() {
     assert_eq!(h.app.orbit_center(), DVec3::X * 7.);
 }
 
-
 #[test]
 fn precision_routed_edge_selection_shows_only_original_endpoints() {
     let mut h = Harness::new();
     let mut model = Model::default();
-    let face = properties_outline(&mut model, &[DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y]);
-    let normal = benchup_core::faces::plane(&model, &model.faces[&face].vertices).unwrap().normal;
+    let face = properties_outline(
+        &mut model,
+        &[DVec3::ZERO, DVec3::X, DVec3::X + DVec3::Y, DVec3::Y],
+    );
+    let normal = benchup_core::faces::plane(&model, &model.faces[&face].vertices)
+        .unwrap()
+        .normal;
     model.push_pull(face, 0.2 / normal.z).unwrap();
     let edge = *model.edges.keys().next().unwrap();
     let (a, b) = model.points(&model.edges[&edge]);
-    model.routes.insert(edge, benchup_core::router::Settings {
-        profile: benchup_core::router::Profile::Roundover, ..Default::default()
-    });
+    model.routes.insert(
+        edge,
+        benchup_core::router::Settings {
+            profile: benchup_core::router::Profile::Roundover,
+            ..Default::default()
+        },
+    );
     h.app.doc.model = model;
     h.app.doc.display.axes = false;
     h.app.doc.display.grid = false;
-    h.app.doc.camera = Camera { target: DVec3::new(0.5, 0.5, 0.1), distance: 3., ..Default::default() };
+    h.app.doc.camera = Camera {
+        target: DVec3::new(0.5, 0.5, 0.1),
+        distance: 3.,
+        ..Default::default()
+    };
     h.app.set_tool(Tool::Select);
     h.app.selected = BTreeSet::from([edge]);
     let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(800., 600.));
     h.app.viewport = rect;
-    let output = h.ctx.run_test_ui(egui::RawInput { screen_rect: Some(rect), ..Default::default() }, |ui| {
-        h.app.paint_scene(ui, rect);
-    });
+    let output = h.ctx.run_test_ui(
+        egui::RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ui| {
+            h.app.paint_scene(ui, rect);
+        },
+    );
     fn handles(shape: &egui::Shape, points: &mut Vec<Pos2>) {
         match shape {
-            egui::Shape::Circle(circle) if circle.radius == 3. && circle.fill != Color32::TRANSPARENT => points.push(circle.center),
-            egui::Shape::Vec(shapes) => { for shape in shapes { handles(shape, points); } }
+            egui::Shape::Circle(circle)
+                if circle.radius == 3. && circle.fill != Color32::TRANSPARENT =>
+            {
+                points.push(circle.center)
+            }
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    handles(shape, points);
+                }
+            }
             _ => {}
         }
     }
     let mut points = Vec::new();
-    for shape in &output.shapes { handles(&shape.shape, &mut points); }
+    for shape in &output.shapes {
+        handles(&shape.shape, &mut points);
+    }
     assert_eq!(points.len(), 2);
     for (actual, source) in points.into_iter().zip([a, b]) {
         let expected = rect.min + pv(h.app.doc.camera.project(source, dv(rect.size())).unwrap());
@@ -7689,17 +8246,31 @@ fn precision_routed_edge_selection_shows_only_original_endpoints() {
     }
     let rendered = h.app.render_model.shared();
     assert!(!rendered.routing_appearance.faces.is_empty());
-    assert!(rendered.routing_appearance.faces.iter().all(|id| rendered.faces.contains_key(id)));
+    assert!(
+        rendered
+            .routing_appearance
+            .faces
+            .iter()
+            .all(|id| rendered.faces.contains_key(id))
+    );
 }
 
 #[test]
 fn focus_picker_highlights_like_pointer_without_selecting() {
     let mut h = Harness::new();
-    let face = properties_outline(&mut h.app.doc.model, &[
-        DVec3::new(-2., -2., 0.), DVec3::new(2., -2., 0.),
-        DVec3::new(2., 2., 0.), DVec3::new(-2., 2., 0.),
-    ]);
-    h.app.doc.camera.set_standard_view(benchup_core::StandardView::Top);
+    let face = properties_outline(
+        &mut h.app.doc.model,
+        &[
+            DVec3::new(-2., -2., 0.),
+            DVec3::new(2., -2., 0.),
+            DVec3::new(2., 2., 0.),
+            DVec3::new(-2., 2., 0.),
+        ],
+    );
+    h.app
+        .doc
+        .camera
+        .set_standard_view(benchup_core::StandardView::Top);
     h.app.fit(&h.ctx);
     let pos = h.at(DVec3::ZERO);
     h.app.set_tool(Tool::Select);
@@ -7725,20 +8296,36 @@ fn orbit_key_event(pressed: bool, modifiers: egui::Modifiers) -> Vec<egui::Event
         modifiers,
     }];
     if pressed {
-        events.push(egui::Event::Text(if modifiers.shift { "V" } else { "v" }.into()));
+        events.push(egui::Event::Text(
+            if modifiers.shift { "V" } else { "v" }.into(),
+        ));
     }
     events
 }
 
 #[test]
 fn holding_v_orbits_and_pans_from_any_tool_without_clicking() {
-    for tool in [Tool::Select, Tool::Move, Tool::PushPull, Tool::Line, Tool::TapeMeasure, Tool::Erase] {
+    for tool in [
+        Tool::Select,
+        Tool::Move,
+        Tool::PushPull,
+        Tool::Line,
+        Tool::TapeMeasure,
+        Tool::Erase,
+    ] {
         for shift in [false, true] {
-            let modifiers = if shift { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE };
+            let modifiers = if shift {
+                egui::Modifiers::SHIFT
+            } else {
+                egui::Modifiers::NONE
+            };
             let mut h = Harness::new();
             h.app.set_tool(tool);
             let start = h.app.viewport.center();
-            h.frame(vec![egui::Event::PointerMoved(start)], egui::Modifiers::NONE);
+            h.frame(
+                vec![egui::Event::PointerMoved(start)],
+                egui::Modifiers::NONE,
+            );
             let before = h.app.doc.camera.clone();
             h.frame(orbit_key_event(true, modifiers), modifiers);
             assert!(h.app.navigating(), "{tool:?}");
@@ -7760,8 +8347,14 @@ fn holding_v_orbits_and_pans_from_any_tool_without_clicking() {
 
             h.frame(orbit_key_event(false, modifiers), modifiers);
             assert!(!h.app.navigating());
-            assert_eq!(h.app.tool, tool, "Releasing V must resume the previous tool");
-            h.frame(vec![egui::Event::PointerMoved(end + egui::vec2(6., 4.))], egui::Modifiers::NONE);
+            assert_eq!(
+                h.app.tool, tool,
+                "Releasing V must resume the previous tool"
+            );
+            h.frame(
+                vec![egui::Event::PointerMoved(end + egui::vec2(6., 4.))],
+                egui::Modifiers::NONE,
+            );
             assert_eq!(h.app.doc.camera, expected);
         }
     }
@@ -7775,17 +8368,32 @@ fn holding_v_preserves_a_pending_line_and_its_dimension_input() {
     h.click(start);
     let line_start = h.app.line_start;
     assert!(line_start.is_some());
-    h.frame(orbit_key_event(true, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
     assert!(h.app.navigating());
-    assert!(h.app.length_input.is_empty(), "V must not type into the dimension");
-    h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(10., 0.))], egui::Modifiers::NONE);
-    h.frame(orbit_key_event(false, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    assert!(
+        h.app.length_input.is_empty(),
+        "V must not type into the dimension"
+    );
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(10., 0.))],
+        egui::Modifiers::NONE,
+    );
+    h.frame(
+        orbit_key_event(false, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.line_start, line_start);
     assert!(h.app.doc.model.edges.is_empty());
 
     // Letters typed after a value belong to the dimension instead.
     h.frame(vec![egui::Event::Text("3".into())], egui::Modifiers::NONE);
-    h.frame(orbit_key_event(true, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
     assert!(!h.app.navigating());
     assert_eq!(h.app.length_input, "3v");
 }
@@ -7795,35 +8403,75 @@ fn hold_v_orbit_respects_the_setting_and_command_paste() {
     let mut h = Harness::new();
     h.app.general_settings.hold_v_to_orbit = false;
     let start = h.app.viewport.center();
-    h.frame(vec![egui::Event::PointerMoved(start)], egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start)],
+        egui::Modifiers::NONE,
+    );
     let before = h.app.doc.camera.clone();
-    h.frame(orbit_key_event(true, egui::Modifiers::NONE), egui::Modifiers::NONE);
-    h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(12., 8.))], egui::Modifiers::NONE);
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(12., 8.))],
+        egui::Modifiers::NONE,
+    );
     assert!(!h.app.navigating());
     assert_eq!(h.app.doc.camera, before);
-    h.frame(orbit_key_event(false, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    h.frame(
+        orbit_key_event(false, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
 
     h.app.general_settings.hold_v_to_orbit = true;
-    h.frame(orbit_key_event(true, egui::Modifiers::COMMAND), egui::Modifiers::COMMAND);
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::COMMAND),
+        egui::Modifiers::COMMAND,
+    );
     assert!(!h.app.navigating(), "Cmd/Ctrl + V stays Paste");
 }
 
 #[test]
 fn tapping_v_keeps_a_custom_v_tool_shortcut_but_holding_orbits() {
     let mut h = Harness::new();
-    let index = settings::TOOLS.iter().position(|(tool, _)| *tool == Tool::Rotate).unwrap();
+    let index = settings::TOOLS
+        .iter()
+        .position(|(tool, _)| *tool == Tool::Rotate)
+        .unwrap();
     h.app.general_settings.tool_keys[index] = "V".into();
     let start = h.app.viewport.center();
-    h.frame(vec![egui::Event::PointerMoved(start)], egui::Modifiers::NONE);
-    h.frame(orbit_key_event(true, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    h.frame(
+        vec![egui::Event::PointerMoved(start)],
+        egui::Modifiers::NONE,
+    );
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.tool, Tool::Select);
-    h.frame(orbit_key_event(false, egui::Modifiers::NONE), egui::Modifiers::NONE);
-    assert_eq!(h.app.tool, Tool::Rotate, "A tap selects the tool assigned to V");
+    h.frame(
+        orbit_key_event(false, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
+    assert_eq!(
+        h.app.tool,
+        Tool::Rotate,
+        "A tap selects the tool assigned to V"
+    );
 
     h.app.set_tool(Tool::Select);
-    h.frame(orbit_key_event(true, egui::Modifiers::NONE), egui::Modifiers::NONE);
-    h.frame(vec![egui::Event::PointerMoved(start + egui::vec2(12., 8.))], egui::Modifiers::NONE);
-    h.frame(orbit_key_event(false, egui::Modifiers::NONE), egui::Modifiers::NONE);
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
+    h.frame(
+        vec![egui::Event::PointerMoved(start + egui::vec2(12., 8.))],
+        egui::Modifiers::NONE,
+    );
+    h.frame(
+        orbit_key_event(false, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
     assert_eq!(h.app.tool, Tool::Select, "Orbiting with V is not a tap");
 }
 
@@ -7832,15 +8480,28 @@ fn holding_v_cancels_an_interrupted_selection_click() {
     let mut h = Harness::new();
     let start = h.app.viewport.center();
     h.pointer(start, egui::PointerButton::Primary, true, false);
-    assert!(matches!(h.app.gesture.as_ref().unwrap().kind, GestureKind::Select { .. }));
-    h.frame(orbit_key_event(true, egui::Modifiers::NONE), egui::Modifiers::NONE);
-    assert!(matches!(h.app.gesture.as_ref().unwrap().kind, GestureKind::DrawingNavigate));
+    assert!(matches!(
+        h.app.gesture.as_ref().unwrap().kind,
+        GestureKind::Select { .. }
+    ));
+    h.frame(
+        orbit_key_event(true, egui::Modifiers::NONE),
+        egui::Modifiers::NONE,
+    );
+    assert!(matches!(
+        h.app.gesture.as_ref().unwrap().kind,
+        GestureKind::DrawingNavigate
+    ));
 }
 
 #[test]
 fn hold_v_replays_key_transitions_in_pointer_event_order() {
     for shift in [false, true] {
-        let modifiers = if shift { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE };
+        let modifiers = if shift {
+            egui::Modifiers::SHIFT
+        } else {
+            egui::Modifiers::NONE
+        };
         let mut h = Harness::new();
         let start = h.app.viewport.center();
         h.frame(vec![egui::Event::PointerMoved(start)], modifiers);
@@ -7867,7 +8528,10 @@ fn hold_v_replays_key_transitions_in_pointer_event_order() {
 fn v_release_waits_for_same_frame_motion_before_deciding_custom_shortcut() {
     for press_in_same_frame in [false, true] {
         let mut h = Harness::new();
-        let index = settings::TOOLS.iter().position(|(tool, _)| *tool == Tool::Rotate).unwrap();
+        let index = settings::TOOLS
+            .iter()
+            .position(|(tool, _)| *tool == Tool::Rotate)
+            .unwrap();
         h.app.general_settings.tool_keys[index] = "V".into();
         h.app.set_tool(Tool::Line);
         let start = h.at(DVec3::ZERO);
@@ -7918,17 +8582,27 @@ mod follow_me_ui_tests;
 
 #[test]
 fn dimension_placement_aligns_to_a_parallel_annotation_beyond_its_measured_span() {
-    for (enabled, hidden, plane_locked) in [(true, false, false), (true, false, true), (false, false, false), (true, true, false)] {
+    for (enabled, hidden, plane_locked) in [
+        (true, false, false),
+        (true, false, true),
+        (false, false, false),
+        (true, true, false),
+    ] {
         let mut h = Harness::new();
-        let reference = h.app.doc.model.add_dimension(
-            DVec3::ZERO, DVec3::X * 3., -DVec3::Y * 2.,
-        ).unwrap();
+        let reference = h
+            .app
+            .doc
+            .model
+            .add_dimension(DVec3::ZERO, DVec3::X * 3., -DVec3::Y * 2.)
+            .unwrap();
         // Different lengths must retain their original measured endpoints;
         // only the annotation placement should align.
         let start = DVec3::X * 3.;
         let end = DVec3::X * 5.7;
         h.app.doc.model.add_edge(start, end).unwrap();
-        if hidden { h.app.doc.model.hidden.insert(reference); }
+        if hidden {
+            h.app.doc.model.hidden.insert(reference);
+        }
         h.app.snap_to_measurements = enabled;
         h.app.doc.snap_to_axes = false;
         h.app.set_tool(Tool::Dimensions);
@@ -7940,20 +8614,32 @@ fn dimension_placement_aligns_to_a_parallel_annotation_beyond_its_measured_span(
         }
         let center = (start + end) * 0.5;
         let on_line = h.at(center - DVec3::Y * 2.);
-        let screen_direction = (h.at(DVec3::X * 3. - DVec3::Y * 2.)
-            - h.at(-DVec3::Y * 2.)).normalized();
+        let screen_direction =
+            (h.at(DVec3::X * 3. - DVec3::Y * 2.) - h.at(-DVec3::Y * 2.)).normalized();
         let pointer = on_line + egui::vec2(-screen_direction.y, screen_direction.x) * 4.;
-        h.frame(vec![egui::Event::PointerMoved(pointer)], egui::Modifiers::NONE);
+        h.frame(
+            vec![egui::Event::PointerMoved(pointer)],
+            egui::Modifiers::NONE,
+        );
         let offset = h.app.measurement.as_ref().unwrap().offset;
         let should_snap = enabled && !hidden;
-        assert_eq!(offset.distance(-DVec3::Y * 2.) < 1e-6, should_snap,
-            "enabled={enabled}, hidden={hidden}, locked={plane_locked}: {offset:?}");
+        assert_eq!(
+            offset.distance(-DVec3::Y * 2.) < 1e-6,
+            should_snap,
+            "enabled={enabled}, hidden={hidden}, locked={plane_locked}: {offset:?}"
+        );
         if should_snap {
             assert_eq!(h.app.snap.unwrap().kind, Inference::OnGuide);
         }
         h.click(pointer);
-        let dimension = h.app.doc.model.dimensions.values()
-            .find(|dimension| dimension.id != reference).unwrap();
+        let dimension = h
+            .app
+            .doc
+            .model
+            .dimensions
+            .values()
+            .find(|dimension| dimension.id != reference)
+            .unwrap();
         assert_eq!(dimension.points(&h.app.doc.model), (start, end));
         assert!((dimension.length(&h.app.doc.model) - 2.7).abs() < 1e-6);
         if should_snap {
@@ -7964,7 +8650,12 @@ fn dimension_placement_aligns_to_a_parallel_annotation_beyond_its_measured_span(
 
 #[test]
 fn zoom_ignores_hidden_and_out_of_scope_foreground_surfaces() {
-    for state in ["visible", "hidden face", "hidden group", "outside edit group"] {
+    for state in [
+        "visible",
+        "hidden face",
+        "hidden group",
+        "outside edit group",
+    ] {
         let mut h = Harness::new();
         let size = dv(h.app.viewport.size());
         let pixel = size * 0.5;
@@ -7975,13 +8666,32 @@ fn zoom_ignores_hidden_and_out_of_scope_foreground_surfaces() {
         let up = right.cross(forward).normalize();
         let mut surface = |center: DVec3| {
             let before = h.app.doc.model.selectable_entities();
-            let corners = [center - right - up, center + right - up,
-                center + right + up, center - right + up];
+            let corners = [
+                center - right - up,
+                center + right - up,
+                center + right + up,
+                center - right + up,
+            ];
             for i in 0..4 {
-                h.app.doc.model.add_edge(corners[i], corners[(i + 1) % 4]).unwrap();
+                h.app
+                    .doc
+                    .model
+                    .add_edge(corners[i], corners[(i + 1) % 4])
+                    .unwrap();
             }
-            let entities = h.app.doc.model.selectable_entities().difference(&before).copied().collect();
-            h.app.doc.model.make_object(&entities, false, "Zoom target").unwrap()
+            let entities = h
+                .app
+                .doc
+                .model
+                .selectable_entities()
+                .difference(&before)
+                .copied()
+                .collect();
+            h.app
+                .doc
+                .model
+                .make_object(&entities, false, "Zoom target")
+                .unwrap()
         };
         let near = eye + forward * 0.02;
         let far = eye + forward * 3.;
@@ -7989,22 +8699,42 @@ fn zoom_ignores_hidden_and_out_of_scope_foreground_surfaces() {
         let far_group = surface(far);
         match state {
             "hidden face" => {
-                let face = h.app.doc.model.expand_entities(&BTreeSet::from([near_group])).into_iter()
-                    .find(|id| h.app.doc.model.faces.contains_key(id)).unwrap();
+                let face = h
+                    .app
+                    .doc
+                    .model
+                    .expand_entities(&BTreeSet::from([near_group]))
+                    .into_iter()
+                    .find(|id| h.app.doc.model.faces.contains_key(id))
+                    .unwrap();
                 h.app.doc.model.hidden.insert(face);
             }
-            "hidden group" => { h.app.doc.model.hidden.insert(near_group); }
-            "outside edit group" => { assert!(h.app.doc.model.enter_object(far_group)); }
+            "hidden group" => {
+                h.app.doc.model.hidden.insert(near_group);
+            }
+            "outside edit group" => {
+                assert!(h.app.doc.model.enter_object(far_group));
+            }
             _ => {}
         }
         let scroll = 120.;
         let mut expected = camera;
-        expected.zoom_to_surface(scroll * h.app.general_settings.mouse_zoom_speed(),
-            pixel, size, Some(if state == "visible" { near } else { far }));
+        expected.zoom_to_surface(
+            scroll * h.app.general_settings.mouse_zoom_speed(),
+            pixel,
+            size,
+            Some(if state == "visible" { near } else { far }),
+        );
         let pointer = h.app.viewport.min + pv(pixel);
         h.app.zoom_camera_at(scroll, pointer);
-        assert!((h.app.doc.camera.distance - expected.distance).abs() < 1e-7, "{state}");
-        assert!(h.app.doc.camera.target.distance(expected.target) < 1e-7, "{state}");
+        assert!(
+            (h.app.doc.camera.distance - expected.distance).abs() < 1e-7,
+            "{state}"
+        );
+        assert!(
+            h.app.doc.camera.target.distance(expected.target) < 1e-7,
+            "{state}"
+        );
     }
 }
 
@@ -8013,7 +8743,10 @@ fn toggling_the_printer_volume_frames_it_and_leaves_the_camera_alone_when_hidden
     let mut h = Harness::new();
     h.app.general_settings.volume = printer_volume::Settings {
         visible: false,
-        entries: vec![printer_volume::Entry { size_m: [0.256, 0.256, 0.256], ..Default::default() }],
+        entries: vec![printer_volume::Entry {
+            size_m: [0.256, 0.256, 0.256],
+            ..Default::default()
+        }],
         ..Default::default()
     };
     let before = h.app.doc.camera.clone();
@@ -8061,7 +8794,10 @@ fn reference_volume_is_below_sections_and_toggles_from_the_view_menu() {
     let output = h.frame(vec![], egui::Modifiers::NONE);
     h.click(text_position(&output, "Room"));
     assert!(h.app.general_settings.volume.visible);
-    assert_eq!(h.app.general_settings.volume.selected, Some(h.app.general_settings.volume.entries[1].id));
+    assert_eq!(
+        h.app.general_settings.volume.selected,
+        Some(h.app.general_settings.volume.entries[1].id)
+    );
     let output = h.frame(vec![], egui::Modifiers::NONE);
     h.click(text_position(&output, "Room"));
     assert!(!h.app.general_settings.volume.visible);
@@ -8072,10 +8808,16 @@ fn volume_warning_is_gated_on_visibility_and_geometry() {
     let mut h = Harness::new();
     h.app.general_settings.volume = printer_volume::Settings {
         visible: true,
-        entries: vec![printer_volume::Entry { size_m: [0.256, 0.256, 0.256], ..Default::default() }],
+        entries: vec![printer_volume::Entry {
+            size_m: [0.256, 0.256, 0.256],
+            ..Default::default()
+        }],
         ..Default::default()
     };
-    assert!(!h.app.volume_exceeded(&h.ctx, 1), "an empty model fits the volume");
+    assert!(
+        !h.app.volume_exceeded(&h.ctx, 1),
+        "an empty model fits the volume"
+    );
 
     // A board well past the 256 mm cube.
     h.app
@@ -8223,7 +8965,11 @@ fn copying_with_only_the_volume_visible_captures_nothing() {
         .unwrap();
     h.app.selected.insert(id);
     h.frame(vec![egui::Event::Copy], egui::Modifiers::NONE);
-    let clipboard = h.app.clipboard.as_ref().expect("the selected edge is copied");
+    let clipboard = h
+        .app
+        .clipboard
+        .as_ref()
+        .expect("the selected edge is copied");
     assert_eq!(clipboard.model.edges.len(), 1);
     assert_eq!(
         clipboard.model.vertices.len(),
@@ -8244,7 +8990,10 @@ fn exports_contain_only_model_geometry() {
 
     h.app.general_settings.volume = printer_volume::Settings {
         visible: true,
-        entries: vec![printer_volume::Entry { size_m: [3., 3., 3.], ..Default::default() }],
+        entries: vec![printer_volume::Entry {
+            size_m: [3., 3., 3.],
+            ..Default::default()
+        }],
         ..Default::default()
     };
     let shown = crate::interchange::export_obj(&h.app.doc.model).unwrap();
@@ -8254,5 +9003,8 @@ fn exports_contain_only_model_geometry() {
         "showing the volume must not change exported geometry"
     );
     let vertices = shown.lines().filter(|line| line.starts_with("v ")).count();
-    assert_eq!(vertices, 2, "only the model's own two vertices are exported");
+    assert_eq!(
+        vertices, 2,
+        "only the model's own two vertices are exported"
+    );
 }

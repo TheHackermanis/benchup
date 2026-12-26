@@ -1,7 +1,7 @@
 //! Portable project files are separate from the local recovery/autosave document.
-use benchup_core::tr;
 use crate::cutting_plan::{CutReport, CuttingPlan};
 use benchup_core::Document;
+use benchup_core::tr;
 use std::{path::PathBuf, sync::mpsc};
 // The tests build and inspect project bytes by hand.
 #[cfg(test)]
@@ -136,18 +136,18 @@ pub fn open(ctx: &eframe::egui::Context) -> Pending {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_project(path: PathBuf) -> Result<Outcome, String> {
-        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-        decode(&bytes).map(|mut doc| {
-            if let Some(link) = &mut doc.shared_project {
-                if let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) {
-                    link.file_updated_at = modified
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs();
-                }
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    decode(&bytes).map(|mut doc| {
+        if let Some(link) = &mut doc.shared_project {
+            if let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) {
+                link.file_updated_at = modified
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs();
             }
-            Outcome::Opened(Box::new(doc), Some(path))
-        })
+        }
+        Outcome::Opened(Box::new(doc), Some(path))
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -244,7 +244,16 @@ pub fn open(ctx: &eframe::egui::Context) -> Pending {
                         link.file_updated_at = (file.inner().last_modified() / 1000.) as u64;
                     }
                     set_document_name(&mut doc, std::path::Path::new(&file.file_name()));
-                    Outcome::BrowserOpened(Box::new(doc), file.file_name(), format!("{}:{}:{}", file.file_name(), file.inner().size(), file.inner().last_modified()))
+                    Outcome::BrowserOpened(
+                        Box::new(doc),
+                        file.file_name(),
+                        format!(
+                            "{}:{}:{}",
+                            file.file_name(),
+                            file.inner().size(),
+                            file.inner().last_modified()
+                        ),
+                    )
                 }),
                 Err(_) => Err(tr!("project_files.the_browser_could_not_read_this_project").into()),
             }
@@ -279,14 +288,20 @@ pub(super) fn save_preview(
     save_payload(ctx, path, name, async move {
         loop {
             if let Some(pages) = capture.poll(&parent)? {
-                let page = pages.into_iter().next().ok_or(tr!("project_files.empty_preview"))?;
+                let page = pages
+                    .into_iter()
+                    .next()
+                    .ok_or(tr!("project_files.empty_preview"))?;
                 return encode(&with_preview(&contents, page)?);
             }
             let delay = js_sys::Promise::new(&mut |resolve, _reject| {
-                let _ = web_sys::window().unwrap()
+                let _ = web_sys::window()
+                    .unwrap()
                     .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 16);
             });
-            wasm_bindgen_futures::JsFuture::from(delay).await.map_err(|e| format!("{e:?}"))?;
+            wasm_bindgen_futures::JsFuture::from(delay)
+                .await
+                .map_err(|e| format!("{e:?}"))?;
         }
     })
 }
@@ -312,7 +327,8 @@ fn save_payload(
     // This future starts on the next microtask. Open the picker synchronously
     // before compression can consume the browser's transient user activation.
     let contents = wasm_bindgen_futures::future_to_promise(async move {
-        let bytes = payload.await
+        let bytes = payload
+            .await
             .map_err(|error| eframe::wasm_bindgen::JsValue::from_str(&error))?;
         Ok(js_sys::Uint8Array::from(bytes.as_slice()).into())
     });
@@ -368,7 +384,8 @@ fn download_bytes(
     mime: &str,
 ) -> Result<(), eframe::wasm_bindgen::JsValue> {
     use eframe::wasm_bindgen::{JsCast, JsValue, closure::Closure};
-    let window = web_sys::window().ok_or_else(|| JsValue::from_str(tr!("project_files.no_browser_window")))?;
+    let window = web_sys::window()
+        .ok_or_else(|| JsValue::from_str(tr!("project_files.no_browser_window")))?;
     let document = window
         .document()
         .ok_or_else(|| JsValue::from_str(tr!("project_files.no_browser_document")))?;
@@ -416,14 +433,24 @@ pub(crate) struct PdfViewer;
 impl PdfViewer {
     pub(crate) fn reserve() -> Result<Self, String> {
         #[cfg(not(target_arch = "wasm32"))]
-        { Ok(Self) }
+        {
+            Ok(Self)
+        }
         #[cfg(target_arch = "wasm32")]
         {
             use eframe::wasm_bindgen::JsValue;
-            let window = web_sys::window().ok_or_else(|| tr!("project_files.no_browser_window").to_string())?;
-            let tab = window.open_with_url_and_target("about:blank", "_blank")
-                .map_err(|error| error.as_string().unwrap_or_else(|| tr!("project_files.the_browser_could_not_open_this_pdf").into()))?
-                .ok_or_else(|| tr!("project_files.allow_pop_ups_for_benchup_then_generate_the").to_string())?;
+            let window = web_sys::window()
+                .ok_or_else(|| tr!("project_files.no_browser_window").to_string())?;
+            let tab = window
+                .open_with_url_and_target("about:blank", "_blank")
+                .map_err(|error| {
+                    error.as_string().unwrap_or_else(|| {
+                        tr!("project_files.the_browser_could_not_open_this_pdf").into()
+                    })
+                })?
+                .ok_or_else(|| {
+                    tr!("project_files.allow_pop_ups_for_benchup_then_generate_the").to_string()
+                })?;
             let _ = tab.set_opener(&JsValue::NULL);
             if let Some(document) = tab.document() {
                 document.set_title(tr!("project_files.preparing_pdf"));
@@ -438,9 +465,12 @@ impl PdfViewer {
 
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn show(mut self, contents: &[u8]) -> Result<(), String> {
-        let window = web_sys::window().ok_or_else(|| tr!("project_files.no_browser_window").to_string())?;
+        let window =
+            web_sys::window().ok_or_else(|| tr!("project_files.no_browser_window").to_string())?;
         let tab = self.0.as_ref().unwrap();
-        if tab.closed().unwrap_or(true) { return Err(tr!("project_files.pdf_viewer_closed").into()); }
+        if tab.closed().unwrap_or(true) {
+            return Err(tr!("project_files.pdf_viewer_closed").into());
+        }
         let url = blob_url(contents, "application/pdf").map_err(|error| format!("{error:?}"))?;
         if let Err(error) = js_sys::Reflect::set(tab, &"location".into(), &url.clone().into()) {
             let _ = web_sys::Url::revoke_object_url(&url);
@@ -454,7 +484,9 @@ impl PdfViewer {
 impl Drop for PdfViewer {
     fn drop(&mut self) {
         // Warnings and failed generation must not leave an empty loading tab.
-        if let Some(tab) = self.0.take() { let _ = tab.close(); }
+        if let Some(tab) = self.0.take() {
+            let _ = tab.close();
+        }
     }
 }
 
@@ -507,7 +539,9 @@ pub fn import(
 ) -> Pending {
     run(ctx, move || {
         let Some(path) = rfd::FileDialog::new()
-            .set_title(tr!("project_files.import_geometry_stl_mm_obj_metres_dxf_declared"))
+            .set_title(tr!(
+                "project_files.import_geometry_stl_mm_obj_metres_dxf_declared"
+            ))
             .add_filter(tr!("project_files.geometry"), &[extension.as_str()])
             .pick_file()
         else {
@@ -542,7 +576,9 @@ pub fn import(
     let ctx = ctx.clone();
     wasm_bindgen_futures::spawn_local(async move {
         let result = if let Some(file) = rfd::AsyncFileDialog::new()
-            .set_title(tr!("project_files.import_geometry_stl_mm_obj_metres_dxf_declared"))
+            .set_title(tr!(
+                "project_files.import_geometry_stl_mm_obj_metres_dxf_declared"
+            ))
             .add_filter(tr!("project_files.geometry"), &[extension.as_str()])
             .pick_file()
             .await
@@ -568,11 +604,17 @@ pub fn import(
                                 &js_sys::Uint8Array::new(&buffer).to_vec(),
                                 &extension,
                                 name,
-                            ).map(|model| (model, false))
+                            )
+                            .map(|model| (model, false))
                         })
-                        .and_then(|(imported, recovered)| prepare_import(model, &imported, recovered))
+                        .and_then(|(imported, recovered)| {
+                            prepare_import(model, &imported, recovered)
+                        })
                     }
-                    Err(_) => Err(tr!("project_files.the_browser_could_not_read_this_geometry_file").into()),
+                    Err(_) => Err(tr!(
+                        "project_files.the_browser_could_not_read_this_geometry_file"
+                    )
+                    .into()),
                 }
             }
         } else {
@@ -611,8 +653,9 @@ pub fn export(ctx: &eframe::egui::Context, name: String, contents: Vec<u8>, stl:
     )
     .map(|_| Outcome::Exported)
     .map_err(|e| {
-        e.as_string()
-            .unwrap_or_else(|| tr!("project_files.the_browser_could_not_download_this_obj_file").into())
+        e.as_string().unwrap_or_else(|| {
+            tr!("project_files.the_browser_could_not_download_this_obj_file").into()
+        })
     });
     let _ = sender.send(result);
     ctx.request_repaint();
@@ -632,7 +675,11 @@ pub fn prepare_import(
         return Err(tr!("project_files.the_imported_geometry_cannot_be_inserted_in_this").into());
     }
     model.validate().map_err(str::to_owned)?;
-    Ok(Outcome::Imported { model: Box::new(model), selected, recovered })
+    Ok(Outcome::Imported {
+        model: Box::new(model),
+        selected,
+        recovered,
+    })
 }
 
 pub(crate) fn render_cut_report(
@@ -645,10 +692,14 @@ pub(crate) fn render_cut_report(
     if report == CutReport::CuttingPlan {
         layout_settings.validate()?;
     }
-    let plan = CuttingPlan::collect_with_layout(model, selected, crate::cutting_layout::Settings {
-        show_joinery: report == CutReport::CuttingPlan && layout_settings.show_joinery,
-        ..layout_settings
-    })?;
+    let plan = CuttingPlan::collect_with_layout(
+        model,
+        selected,
+        crate::cutting_layout::Settings {
+            show_joinery: report == CutReport::CuttingPlan && layout_settings.show_joinery,
+            ..layout_settings
+        },
+    )?;
     let selection = !selected.is_empty();
     match report {
         CutReport::CuttingPlan => Ok(plan.pdf_with_layout(name, selection, true, layout_settings)),
@@ -689,42 +740,73 @@ pub fn export_screenshots(
     pages: Vec<image::RgbaImage>,
 ) -> Pending {
     let (sender, receiver) = mpsc::channel();
-    let result = crate::screenshots::encode_with_title(&settings, &pages, &name).and_then(|export| {
-        download_bytes(
-            &exchange_name(&tr!("project_files.screenshot_2", name = name), export.extension),
-            &export.bytes,
-            export.mime,
-        )
-        .map(|_| Outcome::Exported)
-        .map_err(|e| {
-            e.as_string()
-                .unwrap_or_else(|| tr!("project_files.the_browser_could_not_download_this_screenshot").into())
-        })
-    });
+    let result =
+        crate::screenshots::encode_with_title(&settings, &pages, &name).and_then(|export| {
+            download_bytes(
+                &exchange_name(
+                    &tr!("project_files.screenshot_2", name = name),
+                    export.extension,
+                ),
+                &export.bytes,
+                export.mime,
+            )
+            .map(|_| Outcome::Exported)
+            .map_err(|e| {
+                e.as_string().unwrap_or_else(|| {
+                    tr!("project_files.the_browser_could_not_download_this_screenshot").into()
+                })
+            })
+        });
     let _ = sender.send(result);
     ctx.request_repaint();
     receiver
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn save_pdf_contents(name: &str, report: Option<CutReport>, contents: &[u8]) -> Result<Outcome, String> {
+pub(crate) fn save_pdf_contents(
+    name: &str,
+    report: Option<CutReport>,
+    contents: &[u8],
+) -> Result<Outcome, String> {
     let (title, file_name) = match report {
         Some(report) => {
             let (title, suffix) = match report {
-                CutReport::CuttingPlan => (tr!("project_files.export_woodworking_cutting_plan"), tr!("project_files.cutting_plan")),
-                CutReport::WorkshopLabels => (tr!("project_files.export_workshop_labels"), tr!("project_files.workshop_labels")),
+                CutReport::CuttingPlan => (
+                    tr!("project_files.export_woodworking_cutting_plan"),
+                    tr!("project_files.cutting_plan"),
+                ),
+                CutReport::WorkshopLabels => (
+                    tr!("project_files.export_workshop_labels"),
+                    tr!("project_files.workshop_labels"),
+                ),
             };
-            (title, tr!("project_files.report_name", name = name, suffix = suffix))
+            (
+                title,
+                tr!("project_files.report_name", name = name, suffix = suffix),
+            )
         }
-        None => (tr!("project_files.export_time_and_cost_estimates"), tr!("project_files.estimates", name = name)),
+        None => (
+            tr!("project_files.export_time_and_cost_estimates"),
+            tr!("project_files.estimates", name = name),
+        ),
     };
-    let Some(path) = rfd::FileDialog::new().set_title(title)
+    let Some(path) = rfd::FileDialog::new()
+        .set_title(title)
         .add_filter(tr!("project_files.pdf_document"), &["pdf"])
-        .set_file_name(exchange_name(&file_name, "pdf")).save_file()
-    else { return Ok(Outcome::Cancelled) };
+        .set_file_name(exchange_name(&file_name, "pdf"))
+        .save_file()
+    else {
+        return Ok(Outcome::Cancelled);
+    };
     let path = extension_path(path, "pdf")?;
     write(&path, contents)?;
-    open_pdf(&path).map_err(|error| tr!("project_files.pdf_saved_to_but_its_viewer_could_not", path.display(), error = error))?;
+    open_pdf(&path).map_err(|error| {
+        tr!(
+            "project_files.pdf_saved_to_but_its_viewer_could_not",
+            path.display(),
+            error = error
+        )
+    })?;
     Ok(Outcome::Exported)
 }
 
@@ -739,9 +821,12 @@ pub(crate) fn with_preview(json: &str, image: image::RgbaImage) -> Result<String
         image
     };
     let mut png = std::io::Cursor::new(Vec::new());
-    image.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    image
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
     let mut value: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    value["viewport_preview_png"] = serde_json::to_value(png.into_inner()).map_err(|e| e.to_string())?;
+    value["viewport_preview_png"] =
+        serde_json::to_value(png.into_inner()).map_err(|e| e.to_string())?;
     serde_json::to_string(&value).map_err(|e| e.to_string())
 }
 
@@ -751,7 +836,9 @@ pub fn extract_preview(path: &std::path::Path, output: &std::path::Path) -> Resu
     if !input.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err(tr!("project_files.no_saved_preview").into());
     }
-    let image = image::load_from_memory_with_format(&input, image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    image.save_with_format(output, image::ImageFormat::Png).map_err(|e| e.to_string())
+    let image = image::load_from_memory_with_format(&input, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    image
+        .save_with_format(output, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())
 }
-

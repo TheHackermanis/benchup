@@ -4,7 +4,9 @@ use benchup_core::{DVec3, Model};
 use std::collections::{BTreeMap, BTreeSet};
 const LIMIT: usize = 200_000;
 fn number(s: &str) -> Result<f64, String> {
-    let n: f64 = s.parse().map_err(|_| tr!("mesh_exchange.invalid_number", s = s))?;
+    let n: f64 = s
+        .parse()
+        .map_err(|_| tr!("mesh_exchange.invalid_number", s = s))?;
     if !n.is_finite() || n.abs() > 1e9 {
         return Err(tr!("mesh_exchange.non_finite_or_excessive_coordinate").into());
     }
@@ -19,7 +21,9 @@ struct Mesh {
 impl Mesh {
     fn point(&mut self, p: DVec3) -> Result<usize, String> {
         if self.points.len() >= LIMIT || !p.is_finite() || p.abs().max_element() > 1e9 {
-            return Err(tr!("mesh_exchange.import_exceeds_coordinate_or_200_000_vertex_limit").into());
+            return Err(
+                tr!("mesh_exchange.import_exceeds_coordinate_or_200_000_vertex_limit").into(),
+            );
         }
         self.points.push(p);
         Ok(self.points.len() - 1)
@@ -98,11 +102,13 @@ pub fn import(bytes: &[u8], extension: &str, name: &str) -> Result<Model, String
     match extension {
         "stl" => stl(bytes)?.finish(name),
         "obj" => {
-            obj(std::str::from_utf8(bytes).map_err(|_| tr!("mesh_exchange.obj_must_be_utf_8_text"))?)?.finish(name)
+            obj(std::str::from_utf8(bytes)
+                .map_err(|_| tr!("mesh_exchange.obj_must_be_utf_8_text"))?)?
+            .finish(name)
         }
-        "dxf" => {
-            dxf(std::str::from_utf8(bytes).map_err(|_| tr!("mesh_exchange.only_text_dxf_is_supported"))?)?.finish(name)
-        }
+        "dxf" => dxf(std::str::from_utf8(bytes)
+            .map_err(|_| tr!("mesh_exchange.only_text_dxf_is_supported"))?)?
+        .finish(name),
         _ => Err(tr!("mesh_exchange.unsupported_import_format").into()),
     }
 }
@@ -125,7 +131,8 @@ fn stl(bytes: &[u8]) -> Result<Mesh, String> {
             return Ok(mesh);
         }
     }
-    let text = std::str::from_utf8(bytes).map_err(|_| tr!("mesh_exchange.invalid_binary_stl_length"))?;
+    let text =
+        std::str::from_utf8(bytes).map_err(|_| tr!("mesh_exchange.invalid_binary_stl_length"))?;
     let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
     if !lines
         .next()
@@ -186,7 +193,10 @@ fn obj(text: &str) -> Result<Mesh, String> {
         match words[0] {
             "v" => {
                 if words.len() != 4 {
-                    return Err(tr!("mesh_exchange.obj_vertices_must_have_exactly_xyz_coordinates").into());
+                    return Err(tr!(
+                        "mesh_exchange.obj_vertices_must_have_exactly_xyz_coordinates"
+                    )
+                    .into());
                 }
                 mesh.point(DVec3::new(
                     number(words[1])?,
@@ -201,16 +211,19 @@ fn obj(text: &str) -> Result<Mesh, String> {
                 let mut ring = Vec::new();
                 for w in &words[1..] {
                     let raw = w.split('/').next().unwrap_or("");
-                    let n: i64 = raw.parse().map_err(|_| tr!("mesh_exchange.invalid_obj_vertex_index"))?;
+                    let n: i64 = raw
+                        .parse()
+                        .map_err(|_| tr!("mesh_exchange.invalid_obj_vertex_index"))?;
                     let i = if n < 0 {
                         mesh.points.len() as i64 + n
                     } else {
                         n - 1
                     };
                     if n == 0 || i < 0 || i >= mesh.points.len() as i64 {
-                        return Err(
-                            tr!("mesh_exchange.obj_vertex_index_out_of_range_forward_references").into(),
-                        );
+                        return Err(tr!(
+                            "mesh_exchange.obj_vertex_index_out_of_range_forward_references"
+                        )
+                        .into());
                     }
                     ring.push(i as usize);
                 }
@@ -238,7 +251,9 @@ fn dxf(text: &str) -> Result<Mesh, String> {
         .chunks_exact(2)
         .map(|p| {
             Ok((
-                p[0].trim().parse().map_err(|_| tr!("mesh_exchange.invalid_dxf_group_code"))?,
+                p[0].trim()
+                    .parse()
+                    .map_err(|_| tr!("mesh_exchange.invalid_dxf_group_code"))?,
                 p[1].trim(),
             ))
         })
@@ -258,7 +273,11 @@ fn dxf(text: &str) -> Result<Mesh, String> {
                 "2" => 0.3048,
                 "5" => 0.01,
                 "6" => 1.,
-                _ => return Err(tr!("mesh_exchange.dxf_units_unsupported_use_mm_cm_m_inches").into()),
+                _ => {
+                    return Err(
+                        tr!("mesh_exchange.dxf_units_unsupported_use_mm_cm_m_inches").into(),
+                    );
+                }
             };
         }
     }
@@ -309,9 +328,7 @@ fn dxf(text: &str) -> Result<Mesh, String> {
             || get(220, Some(0.))? != 0.
             || get(230, Some(1.))? != 1.
         {
-            return Err(
-                tr!("mesh_exchange.only_dxf_geometry_in_the_xy_plane_with").into(),
-            );
+            return Err(tr!("mesh_exchange.only_dxf_geometry_in_the_xy_plane_with").into());
         }
         let mut points = Vec::new();
         match kind {
@@ -358,7 +375,10 @@ fn dxf(text: &str) -> Result<Mesh, String> {
                     .any(|p| matches!(p.0, 40..=42) && p.1.parse::<f64>().ok() != Some(0.))
                     || get(43, Some(0.))? != 0.
                 {
-                    return Err(tr!("mesh_exchange.dxf_bulges_and_polyline_widths_are_unsupported").into());
+                    return Err(tr!(
+                        "mesh_exchange.dxf_bulges_and_polyline_widths_are_unsupported"
+                    )
+                    .into());
                 }
                 let mut x = None;
                 for &(code, value) in fields {
@@ -371,7 +391,8 @@ fn dxf(text: &str) -> Result<Mesh, String> {
                         }
                         20 => {
                             points.push(DVec3::new(
-                                x.take().ok_or(tr!("mesh_exchange.missing_dxf_polyline_x"))?,
+                                x.take()
+                                    .ok_or(tr!("mesh_exchange.missing_dxf_polyline_x"))?,
                                 number(value)?,
                                 0.,
                             ));
@@ -432,7 +453,11 @@ pub fn export_stl_scaled(model: &Model, scale: f64) -> Result<Vec<u8>, String> {
                 return Err(tr!("mesh_exchange.stl_coordinate_overflow").into());
             }
             let rounded = vertices.map(|p| p.as_dvec3());
-            if (rounded[1] - rounded[0]).cross(rounded[2] - rounded[0]).length_squared() == 0. {
+            if (rounded[1] - rounded[0])
+                .cross(rounded[2] - rounded[0])
+                .length_squared()
+                == 0.
+            {
                 return Err("Export scale is too small to preserve STL triangle geometry.".into());
             }
             for p in std::iter::once(normal.normalize()).chain(rounded) {
@@ -489,18 +514,32 @@ mod tests {
     }
     #[test]
     fn scaled_stl_changes_only_output_coordinates() {
-        let model = import(include_bytes!("../tests/fixtures/triangle-mm.stl"), "stl", "Part").unwrap();
+        let model = import(
+            include_bytes!("../tests/fixtures/triangle-mm.stl"),
+            "stl",
+            "Part",
+        )
+        .unwrap();
         let original = export_stl(&model).unwrap();
         for scale in [1., 1. / 160., 1. / 87.1, 2.] {
             let bytes = export_stl_scaled(&model, scale).unwrap();
             assert_eq!(&bytes[..96], &original[..96]); // header, count and normal
             for offset in (96..132).step_by(4) {
-                let read = |data: &[u8]| f32::from_le_bytes(data[offset..offset + 4].try_into().unwrap()) as f64;
+                let read = |data: &[u8]| {
+                    f32::from_le_bytes(data[offset..offset + 4].try_into().unwrap()) as f64
+                };
                 assert!((read(&bytes) - read(&original) * scale).abs() < 0.001);
             }
             assert_eq!(export_stl(&model).unwrap(), original);
         }
-        for scale in [0., -1., f64::NAN, f64::INFINITY, f64::MAX, f64::MIN_POSITIVE] {
+        for scale in [
+            0.,
+            -1.,
+            f64::NAN,
+            f64::INFINITY,
+            f64::MAX,
+            f64::MIN_POSITIVE,
+        ] {
             assert!(export_stl_scaled(&model, scale).is_err());
         }
     }

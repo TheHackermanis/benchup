@@ -16,9 +16,10 @@ pub(crate) fn profiling() -> bool {
     TIMINGS.with(|timings| timings.borrow().is_some())
 }
 
-pub(crate) fn profile_worker<T>(enabled: bool, work: impl FnOnce() -> T)
-    -> (T, Option<BTreeMap<&'static str, f64>>)
-{
+pub(crate) fn profile_worker<T>(
+    enabled: bool,
+    work: impl FnOnce() -> T,
+) -> (T, Option<BTreeMap<&'static str, f64>>) {
     let previous = TIMINGS.with(|timings| timings.replace(enabled.then(BTreeMap::new)));
     let result = work();
     (result, TIMINGS.with(|timings| timings.replace(previous)))
@@ -30,7 +31,9 @@ pub(crate) fn absorb_worker(timings: Option<BTreeMap<&'static str, f64>>) {
     if let Some(worker) = timings {
         TIMINGS.with(|timings| {
             if let Some(timings) = timings.borrow_mut().as_mut() {
-                for (name, elapsed) in worker { *timings.entry(name).or_default() += elapsed; }
+                for (name, elapsed) in worker {
+                    *timings.entry(name).or_default() += elapsed;
+                }
             }
         });
     }
@@ -137,13 +140,30 @@ impl Benchmark {
         }
         if self.last_number.is_none() {
             if let Some(scope) = &self.scaling {
-                let root = app.doc.model.root_entities().into_iter()
-                    .find(|id| app.doc.model.objects.contains_key(id)).expect("Benchmark object");
+                let root = app
+                    .doc
+                    .model
+                    .root_entities()
+                    .into_iter()
+                    .find(|id| app.doc.model.objects.contains_key(id))
+                    .expect("Benchmark object");
                 let target = if scope == "leaf" {
-                    app.doc.model.objects.values().filter(|object|
-                        !object.entities.iter().any(|id| app.doc.model.objects.contains_key(id)))
-                        .max_by_key(|object| object.entities.len()).unwrap().id
-                } else { root };
+                    app.doc
+                        .model
+                        .objects
+                        .values()
+                        .filter(|object| {
+                            !object
+                                .entities
+                                .iter()
+                                .any(|id| app.doc.model.objects.contains_key(id))
+                        })
+                        .max_by_key(|object| object.entities.len())
+                        .unwrap()
+                        .id
+                } else {
+                    root
+                };
                 app.selected = BTreeSet::from([target]);
                 app.set_tool(Tool::Scale);
             }
@@ -252,7 +272,8 @@ impl Benchmark {
             if self.stage > 0 {
                 if !self.scale_started {
                     let (_, hi) = app.doc.model.selection_bounds(&app.selected).unwrap();
-                    let pos = app.viewport.min + pv(app.doc.camera.project(hi, dv(app.viewport.size())).unwrap());
+                    let pos = app.viewport.min
+                        + pv(app.doc.camera.project(hi, dv(app.viewport.size())).unwrap());
                     app.begin_modeling(pos, ctx);
                     assert!(app.modeling.is_some(), "Scale benchmark did not start");
                     self.scale_started = true;
@@ -260,8 +281,12 @@ impl Benchmark {
                 let pointer = app.modeling.as_ref().unwrap().pointer;
                 app.length_input = format!("{:.6}", 1. + 0.15 * (elapsed * 1.5).sin());
                 app.update_modeling(pointer);
-                assert!(app.modeling.as_ref().unwrap().error.is_none(), "Invalid scale preview");
-                self.environment["gpu_scaling"] = serde_json::json!(app.modeling.as_ref().unwrap().gpu_scale.is_some());
+                assert!(
+                    app.modeling.as_ref().unwrap().error.is_none(),
+                    "Invalid scale preview"
+                );
+                self.environment["gpu_scaling"] =
+                    serde_json::json!(app.modeling.as_ref().unwrap().gpu_scale.is_some());
             }
             ctx.request_repaint();
             return;
@@ -292,7 +317,12 @@ impl Benchmark {
                 "fps": if mean > 0. { 1000. / mean } else { 0. }})
         };
         let name = if self.scaling.is_some() {
-            ["scale_selected", "scale_drag", "scale_drag_repeat", "scale_drag_final"][self.stage]
+            [
+                "scale_selected",
+                "scale_drag",
+                "scale_drag_repeat",
+                "scale_drag_final",
+            ][self.stage]
         } else if self.editing_connection.is_some() {
             [
                 "edit_static_on",

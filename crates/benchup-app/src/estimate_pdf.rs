@@ -38,7 +38,11 @@ enum RowStyle {
 
 impl RowStyle {
     fn alternating(index: usize) -> Self {
-        if index % 2 == 0 { Self::Striped } else { Self::Plain }
+        if index % 2 == 0 {
+            Self::Striped
+        } else {
+            Self::Plain
+        }
     }
 
     fn fill(&self) -> &'static str {
@@ -134,10 +138,18 @@ impl<'a> Pdf<'a> {
         if !self.page.is_empty() {
             self.pages.push(std::mem::take(&mut self.page));
         }
-        let header=crate::pdf_header::layout(&self.header_name,tr!("estimate_pdf.time_cost_estimates"),&self.header_date,[595.,842.],|text,size|self.width(text,size));
+        let header = crate::pdf_header::layout(
+            &self.header_name,
+            tr!("estimate_pdf.time_cost_estimates"),
+            &self.header_date,
+            [595., 842.],
+            |text, size| self.width(text, size),
+        );
         self.page.push_str(&header.graphics);
-        for text in header.text {self.text(text.x,text.y,text.size,&text.value);}
-        self.y=header.body_top;
+        for text in header.text {
+            self.text(text.x, text.y, text.size, &text.value);
+        }
+        self.y = header.body_top;
     }
     fn ensure(&mut self, height: f64) {
         if self.y - height < BOTTOM {
@@ -265,7 +277,12 @@ impl<'a> Pdf<'a> {
                 8.,
                 tr!("estimate_pdf.benchup_planning_estimate_verify_before_purchasing"),
             );
-            self.text(480., 29., 8., &tr!("estimate_pdf.page_number", index + 1, count = count));
+            self.text(
+                480.,
+                29.,
+                8.,
+                &tr!("estimate_pdf.page_number", index + 1, count = count),
+            );
             self.pages[index].push_str(&self.page);
         }
         let mut cids = vec![(0_u16, 0_f64); self.chars.len() + 1];
@@ -359,7 +376,12 @@ pub(crate) fn generation_date() -> Result<String, String> {
     #[cfg(not(target_arch = "wasm32"))]
     let days = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|error| tr!("estimate_pdf.could_not_read_the_generation_date", error = error))?
+        .map_err(|error| {
+            tr!(
+                "estimate_pdf.could_not_read_the_generation_date",
+                error = error
+            )
+        })?
         .as_secs()
         / 86_400;
     #[cfg(target_arch = "wasm32")]
@@ -406,11 +428,15 @@ pub(crate) fn render(report: &Report) -> Result<Vec<u8>, String> {
     let definitions = egui::FontDefinitions::default();
     let data = &definitions.font_data["Ubuntu-Light"].font;
     let data: &[u8] = data.as_ref().as_ref();
-    let font =
-        FontRef::new(data).map_err(|error| tr!("estimate_pdf.could_not_load_report_font", error = error))?;
+    let font = FontRef::new(data)
+        .map_err(|error| tr!("estimate_pdf.could_not_load_report_font", error = error))?;
     let fallback_data: &[u8] = definitions.font_data["Hack"].font.as_ref().as_ref();
-    let fallback = FontRef::new(fallback_data)
-        .map_err(|error| tr!("estimate_pdf.could_not_load_report_symbol_font", error = error))?;
+    let fallback = FontRef::new(fallback_data).map_err(|error| {
+        tr!(
+            "estimate_pdf.could_not_load_report_symbol_font",
+            error = error
+        )
+    })?;
     // UI font definitions are separate from the fonts embedded in this PDF.
     // Keep the existing text and symbol fonts, and use Roboto for Vietnamese.
     let unicode_fallback = FontRef::new(ROBOTO_FONT_DATA)
@@ -535,20 +561,34 @@ pub(crate) fn render(report: &Report) -> Result<Vec<u8>, String> {
         pdf.group_heading(&group.title);
         pdf.table_header(&headers, &widths);
         for (index, row) in group.rows.iter().enumerate() {
-            pdf.table_row(row, &widths, &headers, &group.title, RowStyle::alternating(index));
+            pdf.table_row(
+                row,
+                &widths,
+                &headers,
+                &group.title,
+                RowStyle::alternating(index),
+            );
         }
         pdf.y -= 12.;
     }
     pdf.ensure(150.);
     pdf.y -= 16.;
     pdf.heading(tr!("estimate_pdf.sequential_total"));
-    let headers = [tr!("estimate_pdf.task").into(), tr!("estimate_pdf.hands_on").into(), tr!("estimate_pdf.drying_waiting").into()];
+    let headers = [
+        tr!("estimate_pdf.task").into(),
+        tr!("estimate_pdf.hands_on").into(),
+        tr!("estimate_pdf.drying_waiting").into(),
+    ];
     let widths = [285., 113., 113.];
     pdf.y -= 14.; // Align the table's top edge with the shared section content top.
     pdf.table_header(&headers, &widths);
     for (index, row) in report.tasks.iter().enumerate() {
         pdf.table_row(
-            row, &widths, &headers, tr!("estimate_pdf.sequential_total"), RowStyle::alternating(index),
+            row,
+            &widths,
+            &headers,
+            tr!("estimate_pdf.sequential_total"),
+            RowStyle::alternating(index),
         );
     }
     pdf.table_row(
@@ -563,7 +603,9 @@ pub(crate) fn render(report: &Report) -> Result<Vec<u8>, String> {
         RowStyle::Total,
     );
     pdf.y -= 16.;
-    pdf.note(tr!("estimate_pdf.includes_final_drying_objects_dry_together_between_steps"));
+    pdf.note(tr!(
+        "estimate_pdf.includes_final_drying_objects_dry_together_between_steps"
+    ));
     pdf.ensure(125.);
     pdf.y -= 16.;
     let title = tr!("estimate_pdf.joinery_whole_project");

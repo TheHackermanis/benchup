@@ -57,7 +57,6 @@ fn cove_split_box_cleans_generated_vertices_and_retains_editable_stock_endpoints
     }
 }
 
-
 fn board() -> (Model, u64, [u64; 2]) {
     let mut model = Model::default();
     let corners = [

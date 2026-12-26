@@ -1,6 +1,6 @@
 //! Shared entity menu and commands for the app bar, viewport, and Outliner.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 #[derive(Clone, Copy)]
 pub(super) enum ContextAction {
@@ -81,10 +81,16 @@ impl BenchUpApp {
             CleanAligned if !locked && !self.selected.is_empty() => {
                 let before = self.doc.model.clone();
                 match self.doc.model.clean_collinear_vertices(&self.selected) {
-                    Ok(0) => self.say(ctx, tr!("context_menu.no_redundant_aligned_vertices_in_the_selection")),
+                    Ok(0) => self.say(
+                        ctx,
+                        tr!("context_menu.no_redundant_aligned_vertices_in_the_selection"),
+                    ),
                     Ok(count) => {
                         self.finish_edit(tr!("context_menu.clean_aligned_vertices"), before, ctx);
-                        self.say(ctx, tr!("context_menu.removed_redundant_vertices", count = count));
+                        self.say(
+                            ctx,
+                            tr!("context_menu.removed_redundant_vertices", count = count),
+                        );
                     }
                     Err(error) => self.say(ctx, error),
                 }
@@ -116,7 +122,10 @@ impl BenchUpApp {
                         .map(|s| s.point)
                         .unwrap_or(clipboard.anchor);
                     self.paste_preview = Some(PastePreview { clipboard, point });
-                    self.say(ctx, tr!("context_menu.click_to_place_the_copy_escape_to_cancel"));
+                    self.say(
+                        ctx,
+                        tr!("context_menu.click_to_place_the_copy_escape_to_cancel"),
+                    );
                 }
             }
             Ungroup | Explode if !locked => {
@@ -196,11 +205,14 @@ impl BenchUpApp {
     }
 
     pub(super) fn menu_item_icon(ui: &egui::Ui, icon: Option<&'static str>) -> egui::Atom<'static> {
-        egui::Atom::paint(egui::Vec2::splat(ui.spacing().icon_width), move |ui, args| {
-            if let Some(icon) = icon {
-                icons::menu_icon(ui.painter(), args.rect.center(), icon);
-            }
-        })
+        egui::Atom::paint(
+            egui::Vec2::splat(ui.spacing().icon_width),
+            move |ui, args| {
+                if let Some(icon) = icon {
+                    icons::menu_icon(ui.painter(), args.rect.center(), icon);
+                }
+            },
+        )
     }
 
     pub(super) fn menu_item_button(
@@ -344,7 +356,12 @@ impl BenchUpApp {
                 .first()
                 .is_some_and(|id| self.doc.model.texts.contains_key(id))
         {
-            item(ui, tr!("context_menu.edit_text"), editable, ContextAction::EditText);
+            item(
+                ui,
+                tr!("context_menu.edit_text"),
+                editable,
+                ContextAction::EditText,
+            );
         }
         if self.selected.len() == 1 && objects {
             let object = &self.doc.model.objects[self.selected.first().unwrap()];
@@ -370,20 +387,55 @@ impl BenchUpApp {
             );
             ui.separator();
         }
-        item(ui, tr!("context_menu.make_group"), editable, ContextAction::Group);
-        item(ui, tr!("context_menu.create_component"), editable, ContextAction::Component);
-        item(ui, tr!("context_menu.ungroup"), editable && groups, ContextAction::Ungroup);
-        item(ui, tr!("context_menu.explode"), editable && objects, ContextAction::Explode);
+        item(
+            ui,
+            tr!("context_menu.make_group"),
+            editable,
+            ContextAction::Group,
+        );
+        item(
+            ui,
+            tr!("context_menu.create_component"),
+            editable,
+            ContextAction::Component,
+        );
+        item(
+            ui,
+            tr!("context_menu.ungroup"),
+            editable && groups,
+            ContextAction::Ungroup,
+        );
+        item(
+            ui,
+            tr!("context_menu.explode"),
+            editable && objects,
+            ContextAction::Explode,
+        );
         ui.separator();
         if fasteners::AVAILABLE {
             let pair_editable = self.selected_fastener_pair(ui.ctx()).is_some();
-            item(ui, tr!("context_menu.automatic_fasteners"), pair_editable, ContextAction::AutomaticFasteners);
+            item(
+                ui,
+                tr!("context_menu.automatic_fasteners"),
+                pair_editable,
+                ContextAction::AutomaticFasteners,
+            );
             ui.separator();
         }
         item(ui, tr!("context_menu.cut"), editable, ContextAction::Cut);
         item(ui, tr!("context_menu.copy"), selected, ContextAction::Copy);
-        item(ui, tr!("context_menu.duplicate"), editable, ContextAction::Duplicate);
-        item(ui, tr!("context_menu.paste"), self.clipboard.is_some(), ContextAction::Paste);
+        item(
+            ui,
+            tr!("context_menu.duplicate"),
+            editable,
+            ContextAction::Duplicate,
+        );
+        item(
+            ui,
+            tr!("context_menu.paste"),
+            self.clipboard.is_some(),
+            ContextAction::Paste,
+        );
         item(
             ui,
             tr!("context_menu.paste_in_place"),
@@ -404,12 +456,22 @@ impl BenchUpApp {
             .iter()
             .any(|id| self.doc.model.hidden.contains(id))
         {
-            item(ui, tr!("context_menu.unhide"), selected, ContextAction::Unhide);
+            item(
+                ui,
+                tr!("context_menu.unhide"),
+                selected,
+                ContextAction::Unhide,
+            );
         } else {
             item(ui, tr!("context_menu.hide"), editable, ContextAction::Hide);
         }
         if self.doc.model.selection_locked(&self.selected) {
-            item(ui, tr!("context_menu.unlock"), selected, ContextAction::Unlock);
+            item(
+                ui,
+                tr!("context_menu.unlock"),
+                selected,
+                ContextAction::Unlock,
+            );
         } else {
             item(ui, tr!("context_menu.lock"), selected, ContextAction::Lock);
         }

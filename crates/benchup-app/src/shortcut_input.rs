@@ -1,7 +1,7 @@
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
-use eframe::egui::{self, Key};
 use benchup_core::tr;
+use eframe::egui::{self, Key};
 
 pub(super) fn valid_tool_key(name: &str) -> bool {
     name == "Space" || (name.len() == 1 && name.as_bytes()[0].is_ascii_uppercase())

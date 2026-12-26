@@ -372,7 +372,8 @@ impl Model {
         self.sync_dimensions();
         self.clean_wood_glue();
         self.face_colors.retain(|id, _| self.faces.contains_key(id));
-        self.reference_images.retain(|id, _| self.faces.contains_key(id));
+        self.reference_images
+            .retain(|id, _| self.faces.contains_key(id));
         let entities: BTreeSet<_> = self
             .edges
             .keys()
@@ -395,19 +396,29 @@ impl Model {
         let mut ids = self.expand_entities(roots);
         ids.extend(self.boundary_edges_excluding(&ids, &ids));
         fn subset<T: Clone>(source: &BTreeMap<u64, T>, ids: &BTreeSet<u64>) -> BTreeMap<u64, T> {
-            ids.iter().filter_map(|id| source.get(id).map(|value| (*id, value.clone()))).collect()
+            ids.iter()
+                .filter_map(|id| source.get(id).map(|value| (*id, value.clone())))
+                .collect()
         }
         // Machining, measurements and previews frequently copy just one board.
         // Clone the selected collections directly rather than cloning every
         // object and its settings before discarding most of the document.
         let mut copy = Self {
-            connections: self.connections.iter()
+            connections: self
+                .connections
+                .iter()
                 .filter(|(_, c)| c.members.iter().all(|id| ids.contains(id)))
-                .map(|(id, c)| (*id, c.clone())).collect(),
-            routes: self.routes.iter()
-                .filter(|(edge, _)| ids.contains(edge) && self.route_board(**edge).is_none_or(|board| {
-                    self.objects[&board].entities.is_subset(&ids)
-                }))
+                .map(|(id, c)| (*id, c.clone()))
+                .collect(),
+            routes: self
+                .routes
+                .iter()
+                .filter(|(edge, _)| {
+                    ids.contains(edge)
+                        && self
+                            .route_board(**edge)
+                            .is_none_or(|board| self.objects[&board].entities.is_subset(&ids))
+                })
                 .map(|(&edge, &settings)| (edge, settings))
                 .collect(),
             routing_appearance: self.routing_appearance.subset(&ids),
@@ -428,8 +439,15 @@ impl Model {
             next_id: self.next_id,
             ..Default::default()
         };
-        copy.image_assets = copy.reference_images.values().filter_map(|image|
-            self.image_assets.get(&image.asset).map(|asset| (image.asset, asset.clone()))).collect();
+        copy.image_assets = copy
+            .reference_images
+            .values()
+            .filter_map(|image| {
+                self.image_assets
+                    .get(&image.asset)
+                    .map(|asset| (image.asset, asset.clone()))
+            })
+            .collect();
         let used: BTreeSet<_> = copy.edges.values().flat_map(|e| [e.a, e.b]).collect();
         copy.vertices = subset(&self.vertices, &used);
         // Resolve attached positions against the complete source before the
@@ -438,9 +456,13 @@ impl Model {
             let (a, b) = dimension.points(self);
             dimension.start.point = a;
             dimension.end.point = b;
-            if let Some(vertex) = &mut dimension.vertex { vertex.point = vertex.position(self); }
+            if let Some(vertex) = &mut dimension.vertex {
+                vertex.point = vertex.position(self);
+            }
         }
-        for text in copy.texts.values_mut() { text.anchor.point = text.anchor.position(self); }
+        for text in copy.texts.values_mut() {
+            text.anchor.point = text.anchor.position(self);
+        }
         copy.sync_dimensions();
         copy.face_colors.retain(|id, _| copy.faces.contains_key(id));
         copy.clean_entity_state();
@@ -685,7 +707,11 @@ impl Model {
         let mut copy = self.copy_entities(selected);
         // Regrouping remaps existing relations rather than duplicating them.
         copy.connections.clear();
-        if copy.edges.is_empty() && copy.dimensions.is_empty() && copy.texts.is_empty() && copy.guides.is_empty() {
+        if copy.edges.is_empty()
+            && copy.dimensions.is_empty()
+            && copy.texts.is_empty()
+            && copy.guides.is_empty()
+        {
             return None;
         }
         // Keep a duplicate of any boundary still needed by an unselected face.
@@ -707,7 +733,8 @@ impl Model {
         self.texts.retain(|id, _| !ids.contains(id));
         self.guides.retain(|id, _| !ids.contains(id));
         self.face_colors.retain(|id, _| self.faces.contains_key(id));
-        self.reference_images.retain(|id, _| self.faces.contains_key(id));
+        self.reference_images
+            .retain(|id, _| self.faces.contains_key(id));
         self.edges
             .retain(|id, _| !ids.contains(id) || outside_edges.contains(id));
         self.objects.retain(|id, _| !ids.contains(id));
@@ -746,7 +773,12 @@ impl Model {
                 transform: Some(crate::InstanceTransform::default()),
                 grain_axis: None,
                 name: if name.trim().is_empty() {
-                    if component { tr!("core.objects.component") } else { tr!("core.objects.group") }.into()
+                    if component {
+                        tr!("core.objects.component")
+                    } else {
+                        tr!("core.objects.group")
+                    }
+                    .into()
                 } else {
                     name.trim().into()
                 },

@@ -1,0 +1,4 @@
+# Formatting rules for the whole workspace, applied by `cargo fmt --all`.
+# The codebase was normalized once with these settings; keep the defaults
+# unless the whole repository is reformatted in a dedicated commit.
+edition = "2024"

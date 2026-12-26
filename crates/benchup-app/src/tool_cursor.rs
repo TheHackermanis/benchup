@@ -1,9 +1,9 @@
 //! Browser cursors move independently of scene rendering.
+use benchup_core::Tool;
 use eframe::{
     egui,
     wasm_bindgen::{self, prelude::*},
 };
-use benchup_core::Tool;
 use serde_json::{Value, json};
 
 #[wasm_bindgen(module = "/src/tool_cursor.js")]
@@ -26,7 +26,13 @@ pub fn show_focus(ctx: &egui::Context) -> bool {
     show_impl(ctx, Tool::Orbit, egui::Vec2::ZERO, egui::Vec2::ZERO, true)
 }
 
-fn show_impl(ctx: &egui::Context, tool: Tool, hotspot: egui::Vec2, offset: egui::Vec2, focus: bool) -> bool {
+fn show_impl(
+    ctx: &egui::Context,
+    tool: Tool,
+    hotspot: egui::Vec2,
+    offset: egui::Vec2,
+    focus: bool,
+) -> bool {
     let dark = ctx.global_style().visuals.dark_mode;
     let scale = ctx.zoom_factor();
     let key = format!("{tool:?}:{dark}:{scale}:{focus}");
@@ -42,8 +48,15 @@ fn show_impl(ctx: &egui::Context, tool: Tool, hotspot: egui::Vec2, offset: egui:
             let painter = icon_ctx.layer_painter(egui::LayerId::background());
             // A 64-point image leaves room for measurement icons' offset.
             if focus {
-                crate::icons::origin_target(&painter, egui::pos2(24., 24.),
-                    if dark { egui::Color32::WHITE } else { egui::Color32::BLACK });
+                crate::icons::origin_target(
+                    &painter,
+                    egui::pos2(24., 24.),
+                    if dark {
+                        egui::Color32::WHITE
+                    } else {
+                        egui::Color32::BLACK
+                    },
+                );
             } else {
                 crate::icons::tool_vectors(
                     &painter,

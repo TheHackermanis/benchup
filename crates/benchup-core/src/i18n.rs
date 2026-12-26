@@ -79,8 +79,14 @@ mod tests {
         let _reset = Reset;
         for language in ["en_US", "zh_CN", "pt_BR", "vi_VN", "es_419", "it_IT"] {
             super::set_language(language);
-            assert_eq!(crate::Tool::Image.label(), super::catalog_message(language, "image_tools.image"));
-            assert_eq!(crate::Tool::Image.instructions(), super::catalog_message(language, "tools.image_instructions"));
+            assert_eq!(
+                crate::Tool::Image.label(),
+                super::catalog_message(language, "image_tools.image")
+            );
+            assert_eq!(
+                crate::Tool::Image.instructions(),
+                super::catalog_message(language, "tools.image_instructions")
+            );
         }
     }
 
@@ -135,7 +141,9 @@ mod tests {
         }
         #[cfg(not(target_arch = "wasm32"))]
         assert_eq!(
-            super::spawn_localized(super::current_language).join().unwrap(),
+            super::spawn_localized(super::current_language)
+                .join()
+                .unwrap(),
             super::Language::BrazilianPortuguese
         );
         assert_eq!(tr!("app.selection_entities", count = 1), "1 entidade");
@@ -172,7 +180,9 @@ mod tests {
         }
         #[cfg(not(target_arch = "wasm32"))]
         assert_eq!(
-            super::spawn_localized(super::current_language).join().unwrap(),
+            super::spawn_localized(super::current_language)
+                .join()
+                .unwrap(),
             super::Language::Vietnamese
         );
         super::set_language("en");
@@ -188,7 +198,9 @@ mod tests {
         }
         #[cfg(not(target_arch = "wasm32"))]
         assert_eq!(
-            super::spawn_localized(super::current_language).join().unwrap(),
+            super::spawn_localized(super::current_language)
+                .join()
+                .unwrap(),
             super::Language::Spanish
         );
         assert_eq!(tr!("app.selection_entities", count = 1), "1 entidad");

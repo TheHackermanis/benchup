@@ -56,7 +56,10 @@ impl Model {
         {
             return Err(tr!("core.tags.a_tag_with_that_name_already_exists"));
         }
-        self.tags.get_mut(&id).ok_or(tr!("core.tags.missing_tag"))?.name = name.into();
+        self.tags
+            .get_mut(&id)
+            .ok_or(tr!("core.tags.missing_tag"))?
+            .name = name.into();
         Ok(())
     }
     pub fn remove_tag(&mut self, id: u64) {

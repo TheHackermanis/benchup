@@ -1,7 +1,7 @@
-use benchup_core::tr;
+use super::*;
 #[cfg(test)]
 use crate::test_ui::ContextExt as _;
-use super::*;
+use benchup_core::tr;
 use benchup_core::{
     AngleUnit, AreaUnit, DisplaySettings, FaceStyle, LengthUnit, Projection, VolumeUnit,
 };
@@ -33,7 +33,13 @@ pub(super) enum OrbitOrigin {
 }
 
 impl OrbitOrigin {
-    pub(super) const ALL: [Self; 5] = [Self::VisibleModel, Self::Selection, Self::World, Self::View, Self::Focused];
+    pub(super) const ALL: [Self; 5] = [
+        Self::VisibleModel,
+        Self::Selection,
+        Self::World,
+        Self::View,
+        Self::Focused,
+    ];
 
     pub(super) fn label(self) -> &'static str {
         match self {
@@ -175,10 +181,18 @@ mod guide_preference_tests {
         flushed: bool,
     }
     impl eframe::Storage for Storage {
-        fn get_string(&self, key: &str) -> Option<String> { self.values.get(key).cloned() }
-        fn set_string(&mut self, key: &str, value: String) { self.values.insert(key.into(), value); }
-        fn remove_string(&mut self, key: &str) { self.values.remove(key); }
-        fn flush(&mut self) { self.flushed = true; }
+        fn get_string(&self, key: &str) -> Option<String> {
+            self.values.get(key).cloned()
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            self.values.insert(key.into(), value);
+        }
+        fn remove_string(&mut self, key: &str) {
+            self.values.remove(key);
+        }
+        fn flush(&mut self) {
+            self.flushed = true;
+        }
     }
 
     #[test]
@@ -217,7 +231,10 @@ mod guide_preference_tests {
             assert!(app.dirty_since.is_none());
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-            assert_eq!(restored.general_settings.volume, app.general_settings.volume);
+            assert_eq!(
+                restored.general_settings.volume,
+                app.general_settings.volume
+            );
         }
     }
 
@@ -232,9 +249,15 @@ mod guide_preference_tests {
         app.general_settings.volume.entries[1].size_m = [3., 4., 2.5];
         app.general_settings.volume.toggle_entry(id);
         for stage in 0..4 {
-            if stage == 1 { app.general_settings.volume.toggle(); }
-            if stage == 2 { app.general_settings.volume.remove_entry(1); }
-            if stage == 3 { app.general_settings.volume.remove_entry(id); }
+            if stage == 1 {
+                app.general_settings.volume.toggle();
+            }
+            if stage == 2 {
+                app.general_settings.volume.remove_entry(1);
+            }
+            if stage == 3 {
+                app.general_settings.volume.remove_entry(id);
+            }
             storage.flushed = false;
             app.persist_inspector_changes(&ctx, Some(&mut storage), false);
             assert!(storage.flushed);
@@ -242,7 +265,10 @@ mod guide_preference_tests {
             assert!(app.dirty_since.is_none());
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-            assert_eq!(restored.general_settings.volume, app.general_settings.volume);
+            assert_eq!(
+                restored.general_settings.volume,
+                app.general_settings.volume
+            );
         }
     }
 
@@ -332,7 +358,11 @@ mod guide_preference_tests {
     fn follow_me_options_and_advanced_tool_slot_restore_without_a_model_edit() {
         let old: InspectorPreferences = serde_json::from_str("{}").unwrap();
         assert_eq!(old.follow_me, follow_me::Preferences::default());
-        let old_order: Vec<_> = Tool::RAIL.iter().copied().filter(|t| *t != Tool::FollowMe).collect();
+        let old_order: Vec<_> = Tool::RAIL
+            .iter()
+            .copied()
+            .filter(|t| *t != Tool::FollowMe)
+            .collect();
         let normalized = normalized_tool_rail_order(&old_order);
         assert_eq!(&normalized[..old_order.len()], old_order.as_slice());
         assert_eq!(normalized.last(), Some(&Tool::FollowMe));
@@ -340,7 +370,10 @@ mod guide_preference_tests {
         let mut storage = Storage::default();
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.set_tool(Tool::FollowMe);
-        app.follow_me.preferences = follow_me::Preferences { roll: 37.5, reverse: true };
+        app.follow_me.preferences = follow_me::Preferences {
+            roll: 37.5,
+            reverse: true,
+        };
         app.reorder_rail_tool(Tool::FollowMe, 0);
         app.persist_inspector_changes(&ctx, Some(&mut storage), false);
         assert!(storage.flushed);
@@ -387,7 +420,10 @@ mod guide_preference_tests {
         eframe::set_value(&mut storage, PREFERENCE_KEY, &legacy);
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.restore_inspector_preferences(&ctx, Some(&storage));
-        assert_eq!(&app.tool_rail_order[app.tool_rail_order.len() - 3..], &[Tool::Router, Tool::WoodGlue, Tool::FollowMe]);
+        assert_eq!(
+            &app.tool_rail_order[app.tool_rail_order.len() - 3..],
+            &[Tool::Router, Tool::WoodGlue, Tool::FollowMe]
+        );
         app.reorder_rail_tool(Tool::Router, 0);
         app.persist_inspector_changes(&ctx, Some(&mut storage), false);
         let mut restored = BenchUpApp::with_document(Document::default(), None, true);
@@ -424,7 +460,16 @@ mod guide_preference_tests {
         eframe::set_value(&mut storage, PREFERENCE_KEY, &legacy);
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.restore_inspector_preferences(&ctx, Some(&storage));
-        assert_eq!(&app.tool_rail_order[..5], &[Tool::Move, Tool::Router, Tool::WoodGlue, Tool::Select, Tool::FollowMe]);
+        assert_eq!(
+            &app.tool_rail_order[..5],
+            &[
+                Tool::Move,
+                Tool::Router,
+                Tool::WoodGlue,
+                Tool::Select,
+                Tool::FollowMe
+            ]
+        );
         assert_eq!(app.tool_rail_separators, vec![1, 3, 5]);
         app.reorder_rail_tool(Tool::WoodGlue, 0);
         app.set_tool(Tool::WoodGlue);
@@ -448,10 +493,19 @@ mod guide_preference_tests {
         let mut storage = Storage::default();
         app.set_tool(Tool::Image);
         app.images.preferences.appearance = benchup_core::ImageSettings {
-            fit: benchup_core::ImageFit::Cover, anchor: [0.2, 0.8], pan: [0.1, -0.3],
-            zoom: 1.5, rotation: 15., opacity: 0.6, brightness: 0.9, contrast: 1.2,
-            grayscale: true, flip_horizontal: true, flip_vertical: true,
-            smoothing: false, double_sided: false,
+            fit: benchup_core::ImageFit::Cover,
+            anchor: [0.2, 0.8],
+            pan: [0.1, -0.3],
+            zoom: 1.5,
+            rotation: 15.,
+            opacity: 0.6,
+            brightness: 0.9,
+            contrast: 1.2,
+            grayscale: true,
+            flip_horizontal: true,
+            flip_vertical: true,
+            smoothing: false,
+            double_sided: false,
         };
         app.images.preferences.offset = DVec3::new(1., 2., 3.);
         for key in ["reference_image_defaults", "reference_image_appearance"] {
@@ -471,7 +525,14 @@ mod guide_preference_tests {
         for key in ["reference_image_defaults", "reference_image_appearance"] {
             let id = egui::Id::unique(("test/image-section", key));
             restore_section(&restored_ctx, id, key, true);
-            assert!(!egui::collapsing_header::CollapsingState::load_with_default_open(&restored_ctx, id, true).is_open());
+            assert!(
+                !egui::collapsing_header::CollapsingState::load_with_default_open(
+                    &restored_ctx,
+                    id,
+                    true
+                )
+                .is_open()
+            );
         }
         restored.replace_project(Document::default(), None, &restored_ctx);
         assert_eq!(restored.images.preferences, app.images.preferences);
@@ -481,7 +542,10 @@ mod guide_preference_tests {
     #[test]
     fn legacy_image_choice_moves_to_the_text_menu_on_restore() {
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
-        let legacy = ToolPreferences { drawing: Tool::Image, ..Default::default() };
+        let legacy = ToolPreferences {
+            drawing: Tool::Image,
+            ..Default::default()
+        };
         legacy.restore(&mut app);
         assert_eq!(app.tool, Tool::Select);
         assert_eq!(app.drawing_tool, Tool::Line);
@@ -504,7 +568,12 @@ mod guide_preference_tests {
         app.set_tool(Tool::Walk);
         app.walk.sitting = true;
         app.general_settings.section = settings::Section::Navigation;
-        app.general_settings.walk = walk::Settings { eye_height: 1.8, width: 0.6, depth: 0.4, ..Default::default() };
+        app.general_settings.walk = walk::Settings {
+            eye_height: 1.8,
+            width: 0.6,
+            depth: 0.4,
+            ..Default::default()
+        };
         app.persist_inspector_changes(&ctx, Some(&mut storage), false);
         assert!(storage.flushed);
         assert!(!app.project.modified);
@@ -515,7 +584,10 @@ mod guide_preference_tests {
         assert!(restored.walk.sitting);
         assert!(restored.walk.person.is_none());
         assert_eq!(restored.general_settings.walk, app.general_settings.walk);
-        assert_eq!(restored.general_settings.section, settings::Section::Navigation);
+        assert_eq!(
+            restored.general_settings.section,
+            settings::Section::Navigation
+        );
         restored.replace_project(Document::default(), None, &ctx);
         assert!(restored.walk.person.is_none());
         assert_eq!(restored.general_settings.walk, app.general_settings.walk);
@@ -546,7 +618,8 @@ mod guide_preference_tests {
     fn walk_speed_defaults_and_saves_immediately_without_a_model_edit() {
         let old: InspectorPreferences = serde_json::from_str(
             r#"{"general":{"walk":{"eye_height":1.8,"width":0.6,"depth":0.4}}}"#,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(old.general.walk.speed_kmh, 6.);
         assert_eq!(old.general.walk.eye_height, 1.8);
         let ctx = egui::Context::default();
@@ -569,9 +642,9 @@ mod guide_preference_tests {
 
     #[test]
     fn walk_look_sensitivity_defaults_and_saves_without_a_model_edit() {
-        let old: InspectorPreferences = serde_json::from_str(
-            r#"{"general":{"walk":{"speed_kmh":9,"eye_height":1.8}}}"#,
-        ).unwrap();
+        let old: InspectorPreferences =
+            serde_json::from_str(r#"{"general":{"walk":{"speed_kmh":9,"eye_height":1.8}}}"#)
+                .unwrap();
         assert_eq!(old.general.walk.look_sensitivity, 0.65);
         assert_eq!(old.general.walk.speed_kmh, 9.);
         let ctx = egui::Context::default();
@@ -628,7 +701,8 @@ mod guide_preference_tests {
 
     #[test]
     fn guide_mode_defaults_and_saves_immediately_without_a_model_edit() {
-        let older: ToolPreferences = serde_json::from_str(r#"{"measurement":"tape_measure"}"#).unwrap();
+        let older: ToolPreferences =
+            serde_json::from_str(r#"{"measurement":"tape_measure"}"#).unwrap();
         assert!(older.create_guides);
         let ctx = egui::Context::default();
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
@@ -716,7 +790,8 @@ impl ToolPreferences {
         app.create_guides = self.create_guides;
         app.walk.sitting = self.walk_sitting;
         app.lock = self.axis_lock;
-        app.second_lock = self.second_axis_lock
+        app.second_lock = self
+            .second_axis_lock
             .filter(|axis| self.axis_lock.is_some_and(|first| first != *axis));
     }
 }
@@ -983,8 +1058,9 @@ impl BenchUpApp {
         detect_language: impl FnOnce() -> &'static str,
     ) {
         self.inspector_order = restore_order(storage);
-        let saved_preferences = storage
-            .and_then(|storage| crate::identity::preference_value::<InspectorPreferences>(storage, PREFERENCE_KEY));
+        let saved_preferences = storage.and_then(|storage| {
+            crate::identity::preference_value::<InspectorPreferences>(storage, PREFERENCE_KEY)
+        });
         let first_launch = saved_preferences.is_none();
         let mut preferences = saved_preferences.unwrap_or_default();
         self.inspector_layout =
@@ -1006,7 +1082,11 @@ impl BenchUpApp {
         preferences.tools.restore(self);
         self.orbit_origin = preferences.orbit_origin;
         self.follow_me.preferences = follow_me::Preferences {
-            roll: if preferences.follow_me.roll.is_finite() { preferences.follow_me.roll.clamp(-180., 180.) } else { 0. },
+            roll: if preferences.follow_me.roll.is_finite() {
+                preferences.follow_me.roll.clamp(-180., 180.)
+            } else {
+                0.
+            },
             reverse: preferences.follow_me.reverse,
         };
         self.tool_rail_order = normalized_tool_rail_order(&preferences.tool_rail_order);
@@ -1014,15 +1094,25 @@ impl BenchUpApp {
         // separator after the group after both of its now-independent tools.
         let inserted_glue = (preferences.tool_rail_order.contains(&Tool::Router)
             && !preferences.tool_rail_order.contains(&Tool::WoodGlue))
-            .then(|| self.tool_rail_order.iter().position(|tool| *tool == Tool::WoodGlue).unwrap());
-        self.tool_rail_separators = preferences.tool_rail_separators.iter().copied()
+        .then(|| {
+            self.tool_rail_order
+                .iter()
+                .position(|tool| *tool == Tool::WoodGlue)
+                .unwrap()
+        });
+        self.tool_rail_separators = preferences
+            .tool_rail_separators
+            .iter()
+            .copied()
             .map(|slot| slot + usize::from(inserted_glue.is_some_and(|index| slot >= index)))
-            .filter(|&slot| slot <= self.tool_rail_order.len()).collect();
+            .filter(|&slot| slot <= self.tool_rail_order.len())
+            .collect();
         self.tool_rail_separators.sort_unstable();
         self.tool_rail_separators.dedup();
         // Apply the new bottom placement once, preserving subsequent user reordering.
         if preferences.tool_rail_order_revision < 1 {
-            self.tool_rail_order.retain(|tool| !matches!(tool, Tool::Router | Tool::WoodGlue));
+            self.tool_rail_order
+                .retain(|tool| !matches!(tool, Tool::Router | Tool::WoodGlue));
             self.tool_rail_order.extend([Tool::Router, Tool::WoodGlue]);
         }
         if preferences.tool_rail_order_revision < 2 {
@@ -1228,7 +1318,8 @@ impl BenchUpApp {
         // Preserve unreadable settings before saving defaults over them. A
         // future migration failure must not destroy the user's catalogs.
         if let Some(raw) = storage.get_string(PREFERENCE_KEY)
-            && crate::identity::preference_value::<InspectorPreferences>(storage, PREFERENCE_KEY).is_none()
+            && crate::identity::preference_value::<InspectorPreferences>(storage, PREFERENCE_KEY)
+                .is_none()
         {
             storage.set_string("benchup.inspector.unreadable-backup.v1", raw);
         }
@@ -1260,8 +1351,14 @@ impl BenchUpApp {
         // Selection alone must survive an immediate reload, without marking
         // the model modified or waiting for the document autosave delay.
         if self.sync_selection() {
-            if self.dirty_since.is_some() || self.storage_recovery {self.persist();}
-            else {match storage::save_selection(&self.doc) {Ok(())=>self.save_error=None,Err(error)=>self.save_error=Some(error)}}
+            if self.dirty_since.is_some() || self.storage_recovery {
+                self.persist();
+            } else {
+                match storage::save_selection(&self.doc) {
+                    Ok(()) => self.save_error = None,
+                    Err(error) => self.save_error = Some(error),
+                }
+            }
         }
     }
 }
@@ -1290,15 +1387,20 @@ pub(super) fn restore_order(
         crate::identity::preference_value::<Vec<InspectorSection>>(storage, ORDER_PREFERENCE_KEY)
             // The original preference used a fixed five-element RON tuple.
             .or_else(|| {
-                crate::identity::preference_value::<[InspectorSection; 5]>(storage, ORDER_PREFERENCE_KEY)
-                    .map(Vec::from)
+                crate::identity::preference_value::<[InspectorSection; 5]>(
+                    storage,
+                    ORDER_PREFERENCE_KEY,
+                )
+                .map(Vec::from)
             })
     }) else {
         return InspectorSection::ALL;
     };
     let mut order = Vec::new();
     for section in saved {
-        if section==InspectorSection::Fasteners {continue;}
+        if section == InspectorSection::Fasteners {
+            continue;
+        }
         if order.contains(&section) {
             return InspectorSection::ALL;
         }
@@ -1338,10 +1440,11 @@ mod preference_tests {
 
     #[test]
     fn retired_fastener_section_is_removed_without_resetting_saved_order() {
-        let mut storage=SavedPreferences::default();
-        let mut old=InspectorSection::ALL.to_vec();old.insert(2,InspectorSection::Fasteners);
-        eframe::set_value(&mut storage,ORDER_PREFERENCE_KEY,&old);
-        assert_eq!(restore_order(Some(&storage)),InspectorSection::ALL);
+        let mut storage = SavedPreferences::default();
+        let mut old = InspectorSection::ALL.to_vec();
+        old.insert(2, InspectorSection::Fasteners);
+        eframe::set_value(&mut storage, ORDER_PREFERENCE_KEY, &old);
+        assert_eq!(restore_order(Some(&storage)), InspectorSection::ALL);
     }
 
     #[test]
@@ -1354,7 +1457,14 @@ mod preference_tests {
         let mut storage = SavedPreferences::default();
         let mut model = Model::default();
         let edge = model.add_edge(DVec3::ZERO, DVec3::X).unwrap();
-        let mut app = BenchUpApp::with_document(Document { model, ..Default::default() }, None, true);
+        let mut app = BenchUpApp::with_document(
+            Document {
+                model,
+                ..Default::default()
+            },
+            None,
+            true,
+        );
         app.selected.insert(edge);
         app.set_tool(Tool::Router);
         app.router.settings = benchup_core::router::Settings {
@@ -1446,7 +1556,13 @@ mod preference_tests {
                 app.router_properties(ui)
             });
         });
-        assert!(!app.current_inspector_preferences(&ctx).sections.get("router").copied().unwrap_or(false));
+        assert!(
+            !app.current_inspector_preferences(&ctx)
+                .sections
+                .get("router")
+                .copied()
+                .unwrap_or(false)
+        );
         let edge = app.doc.model.add_edge(DVec3::ZERO, DVec3::X).unwrap();
         app.selected.insert(edge);
         let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| app.router_properties(ui));
@@ -1457,7 +1573,8 @@ mod preference_tests {
 
     #[test]
     fn nested_router_disclosure_restores_without_model_edits_or_reopening_on_startup() {
-        let legacy: InspectorPreferences = serde_json::from_str(r#"{"router":{"open":true}}"#).unwrap();
+        let legacy: InspectorPreferences =
+            serde_json::from_str(r#"{"router":{"open":true}}"#).unwrap();
         assert_eq!(legacy.router, router::Preferences::default());
         for (properties_open, router_open) in [(true, false), (true, true), (false, false)] {
             let ctx = egui::Context::default();
@@ -1490,46 +1607,52 @@ mod preference_tests {
 
     #[test]
     fn joinery_preferences_save_without_model_edit_and_restore_legacy_defaults() {
-        let defaults: InspectorPreferences=serde_json::from_str("{}").unwrap();
-        assert_eq!(defaults.joinery,joinery::Preferences::default());
+        let defaults: InspectorPreferences = serde_json::from_str("{}").unwrap();
+        assert_eq!(defaults.joinery, joinery::Preferences::default());
         assert_eq!(defaults.joinery.settings.dovetail_pin_width, 0.005);
         assert_eq!(defaults.joinery.settings.pocket_width, 0.03);
         assert_eq!(defaults.joinery.settings.pocket_thickness, 0.004);
         assert_eq!(defaults.joinery.settings.pocket_depth, 0.01);
         assert_eq!(defaults.joinery.settings.pocket_count, 1);
-        assert_eq!(defaults.joinery.settings.trim, benchup_core::joinery::TrimBoard::None);
+        assert_eq!(
+            defaults.joinery.settings.trim,
+            benchup_core::joinery::TrimBoard::None
+        );
         assert_eq!(defaults.joinery.settings.trim_axis, None);
-        assert_eq!(defaults.joinery.settings.keep_end, benchup_core::joinery::KeepEnd::Lower);
-        let display:DisplaySettings=serde_json::from_str("{}").unwrap();
+        assert_eq!(
+            defaults.joinery.settings.keep_end,
+            benchup_core::joinery::KeepEnd::Lower
+        );
+        let display: DisplaySettings = serde_json::from_str("{}").unwrap();
         assert!(display.joinery_preview);
-        let ctx=egui::Context::default();
-        let mut storage=SavedPreferences::default();
-        let mut app=BenchUpApp::with_document(Document::default(),None,true);
-        app.joinery.settings.kind=benchup_core::joinery::JointKind::Domino;
-        app.joinery.settings.pocket_width=0.05;
-        app.joinery.settings.pocket_thickness=0.008;
-        app.joinery.settings.pocket_depth=0.025;
-        app.joinery.settings.pocket_count=3;
-        app.joinery.settings.depth_axis=2;
-        app.joinery.settings.width_axis=0;
-        app.joinery.settings.width_ratio=0.6;
-        app.joinery.settings.height_ratio=0.7;
-        app.joinery.settings.fingers=6;
-        app.joinery.settings.dovetails=3;
-        app.joinery.settings.dovetail_width=Some(0.02);
-        app.joinery.settings.dovetail_pin_width=0.003;
-        app.joinery.settings.clearance=0.0002;
-        app.joinery.settings.taper_degrees=12.;
-        app.joinery.settings.trim=benchup_core::joinery::TrimBoard::Second;
-        app.joinery.settings.trim_axis=Some(1);
-        app.joinery.settings.keep_end=benchup_core::joinery::KeepEnd::Upper;
-        app.joinery.open=true;
-        app.joinery.reverse=true;
-        app.doc.display.joinery_preview=false;
-        app.persist_inspector_changes(&ctx,Some(&mut storage),false);
-        let mut restored=BenchUpApp::with_document(Document::default(),None,true);
-        restored.restore_inspector_preferences(&egui::Context::default(),Some(&storage));
-        assert_eq!(restored.joinery,app.joinery);
+        let ctx = egui::Context::default();
+        let mut storage = SavedPreferences::default();
+        let mut app = BenchUpApp::with_document(Document::default(), None, true);
+        app.joinery.settings.kind = benchup_core::joinery::JointKind::Domino;
+        app.joinery.settings.pocket_width = 0.05;
+        app.joinery.settings.pocket_thickness = 0.008;
+        app.joinery.settings.pocket_depth = 0.025;
+        app.joinery.settings.pocket_count = 3;
+        app.joinery.settings.depth_axis = 2;
+        app.joinery.settings.width_axis = 0;
+        app.joinery.settings.width_ratio = 0.6;
+        app.joinery.settings.height_ratio = 0.7;
+        app.joinery.settings.fingers = 6;
+        app.joinery.settings.dovetails = 3;
+        app.joinery.settings.dovetail_width = Some(0.02);
+        app.joinery.settings.dovetail_pin_width = 0.003;
+        app.joinery.settings.clearance = 0.0002;
+        app.joinery.settings.taper_degrees = 12.;
+        app.joinery.settings.trim = benchup_core::joinery::TrimBoard::Second;
+        app.joinery.settings.trim_axis = Some(1);
+        app.joinery.settings.keep_end = benchup_core::joinery::KeepEnd::Upper;
+        app.joinery.open = true;
+        app.joinery.reverse = true;
+        app.doc.display.joinery_preview = false;
+        app.persist_inspector_changes(&ctx, Some(&mut storage), false);
+        let mut restored = BenchUpApp::with_document(Document::default(), None, true);
+        restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
+        assert_eq!(restored.joinery, app.joinery);
         assert!(!restored.doc.display.joinery_preview);
         assert!(restored.joinery_dialog.members.is_none());
         assert!(!restored.project.modified);
@@ -1541,7 +1664,12 @@ mod preference_tests {
         let ctx = egui::Context::default();
         let mut storage = SavedPreferences::default();
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
-        for kind in [JointKind::Biscuit, JointKind::Domino, JointKind::Groove, JointKind::LooseTongue] {
+        for kind in [
+            JointKind::Biscuit,
+            JointKind::Domino,
+            JointKind::Groove,
+            JointKind::LooseTongue,
+        ] {
             app.joinery.settings.kind = kind;
             app.joinery.settings.pocket_width = 0.04;
             app.joinery.settings.pocket_thickness = 0.006;
@@ -1621,7 +1749,8 @@ mod preference_tests {
         assert!(restored.doc.display.fastener_face_handles);
         assert!(!restored.doc.display.fasteners);
         assert!(!restored.project.modified);
-        let saved: InspectorPreferences = crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
+        let saved: InspectorPreferences =
+            crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
         assert_eq!(saved.sections.get("connections/fasteners"), Some(&true));
     }
 
@@ -1641,17 +1770,23 @@ mod preference_tests {
         let mut restored = BenchUpApp::with_document(Document::default(), None, true);
         restored.restore_inspector_preferences(&restored_ctx, Some(&storage));
         assert_eq!(restored.sharing.preferences, app.sharing.preferences);
-        let saved: InspectorPreferences = crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
+        let saved: InspectorPreferences =
+            crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
         assert_eq!(saved.sections.get("sharing_notifications"), Some(&true));
         assert!(!restored.project.modified);
     }
 
     #[test]
     fn account_preferences_restore_without_a_model_edit() {
-        let defaults: InspectorPreferences = serde_json::from_str(r#"{"account_server":"https://old.example"}"#).unwrap();
+        let defaults: InspectorPreferences =
+            serde_json::from_str(r#"{"account_server":"https://old.example"}"#).unwrap();
         assert!(!defaults.account_open);
         assert!(!defaults.account_menu_open);
-        assert!(!serde_json::to_string(&defaults).unwrap().contains("account_server"));
+        assert!(
+            !serde_json::to_string(&defaults)
+                .unwrap()
+                .contains("account_server")
+        );
         let ctx = egui::Context::default();
         let mut storage = SavedPreferences::default();
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
@@ -1660,7 +1795,12 @@ mod preference_tests {
         app.persist_inspector_changes(&ctx, Some(&mut storage), false);
         let mut restored = BenchUpApp::with_document(Document::default(), None, true);
         restored.restore_inspector_preferences(&ctx, Some(&storage));
-        assert!(!storage.get_string(PREFERENCE_KEY).unwrap().contains("account_server"));
+        assert!(
+            !storage
+                .get_string(PREFERENCE_KEY)
+                .unwrap()
+                .contains("account_server")
+        );
         assert!(restored.account.open);
         assert!(restored.account.menu_open);
         assert!(!restored.project.modified);
@@ -1670,13 +1810,23 @@ mod preference_tests {
     fn history_appends_to_old_layout_and_preferences_save_without_model_edit() {
         let ctx = egui::Context::default();
         let mut storage = SavedPreferences::default();
-        let previous: Vec<_> = InspectorSection::ALL.into_iter()
-            .filter(|section| !matches!(section, InspectorSection::History | InspectorSection::Fasteners)).collect();
+        let previous: Vec<_> = InspectorSection::ALL
+            .into_iter()
+            .filter(|section| {
+                !matches!(
+                    section,
+                    InspectorSection::History | InspectorSection::Fasteners
+                )
+            })
+            .collect();
         eframe::set_value(&mut storage, ORDER_PREFERENCE_KEY, &previous);
         let mut app = BenchUpApp::with_document(Document::default(), None, true);
         app.restore_inspector_preferences(&ctx, Some(&storage));
         assert_eq!(&app.inspector_order[..previous.len()], previous.as_slice());
-        assert_eq!(app.inspector_order[previous.len()], InspectorSection::History);
+        assert_eq!(
+            app.inspector_order[previous.len()],
+            InspectorSection::History
+        );
         assert_eq!(app.inspector_order.last(), Some(&InspectorSection::History));
         let _ = ctx.run_test_ui(egui::RawInput::default(), |ui| {
             assert_eq!(restored_header_open(ui, "history", true), Some(true));
@@ -1694,8 +1844,12 @@ mod preference_tests {
                     assert_eq!(restored_header_open(ui, "history", true), Some(open));
                 });
             });
-            assert_eq!(restored.current_inspector_preferences(&restored_ctx)
-                .scroll_positions["history_entries"], [0., 125.]);
+            assert_eq!(
+                restored
+                    .current_inspector_preferences(&restored_ctx)
+                    .scroll_positions["history_entries"],
+                [0., 125.]
+            );
             assert!(!restored.project.modified);
         }
     }
@@ -1870,10 +2024,9 @@ mod preference_tests {
         assert_eq!(modal_size(&restored_ctx, "unknown"), None);
         let old: InspectorPreferences = serde_json::from_str("{}").unwrap();
         assert!(old.modal_sizes.is_empty());
-        let legacy: InspectorPreferences = serde_json::from_str(
-            r#"{"modal_positions":{"general_settings":[120.0,80.0]}}"#,
-        )
-        .unwrap();
+        let legacy: InspectorPreferences =
+            serde_json::from_str(r#"{"modal_positions":{"general_settings":[120.0,80.0]}}"#)
+                .unwrap();
         assert!(
             serde_json::to_value(legacy)
                 .unwrap()
@@ -1905,13 +2058,22 @@ mod preference_tests {
         let mut restored = BenchUpApp::with_document(Document::default(), None, true);
         restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
         assert_eq!(restored.general_settings.export_scale, expected);
-        assert_eq!(restored.general_settings.section, settings::Section::ExportScales);
+        assert_eq!(
+            restored.general_settings.section,
+            settings::Section::ExportScales
+        );
         app.general_settings.export_scale.choice = export_scale::Choice::Custom;
         app.persist_inspector_changes(&ctx, Some(&mut storage), false);
         restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-        assert_eq!(restored.general_settings.export_scale.factor(), Some(2.5 / 7.));
+        assert_eq!(
+            restored.general_settings.export_scale.factor(),
+            Some(2.5 / 7.)
+        );
         let old: InspectorPreferences = serde_json::from_str("{}").unwrap();
-        assert_eq!(old.general.export_scale, export_scale::Preferences::default());
+        assert_eq!(
+            old.general.export_scale,
+            export_scale::Preferences::default()
+        );
     }
 
     #[test]
@@ -1932,7 +2094,10 @@ mod preference_tests {
         restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
         assert!(restored.general_settings.agent.enabled);
         assert_eq!(restored.general_settings.agent.port, 5000);
-        assert_eq!(restored.general_settings.section, settings::Section::AgentConnection);
+        assert_eq!(
+            restored.general_settings.section,
+            settings::Section::AgentConnection
+        );
         // Older preferences leave the connection off.
         let old: InspectorPreferences = serde_json::from_str("{}").unwrap();
         assert!(!old.general.agent.enabled);
@@ -1988,7 +2153,9 @@ mod preference_tests {
         };
         let mut storage = SavedPreferences::default();
         eframe::set_value(&mut storage, PREFERENCE_KEY, &old);
-        let restored = crate::identity::preference_value::<InspectorPreferences>(&storage, PREFERENCE_KEY).unwrap();
+        let restored =
+            crate::identity::preference_value::<InspectorPreferences>(&storage, PREFERENCE_KEY)
+                .unwrap();
         assert_eq!(restored.general.stock.currency, "MXN");
         assert_eq!(restored.time_estimates.sanding.len(), 6);
         assert_eq!(
@@ -2650,7 +2817,10 @@ mod preference_tests {
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
             assert_eq!(restored.doc.display.shadow_antialiasing, enabled);
-            assert_eq!(restored.general_settings.section, settings::Section::Rendering);
+            assert_eq!(
+                restored.general_settings.section,
+                settings::Section::Rendering
+            );
             restored.new_model(&ctx);
             assert_eq!(restored.doc.display.shadow_antialiasing, enabled);
             // Opening a project restores that project's display settings;
@@ -2681,7 +2851,10 @@ mod preference_tests {
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
             assert_eq!(restored.general_settings.show_fps, enabled);
-            assert_eq!(restored.general_settings.section, settings::Section::Rendering);
+            assert_eq!(
+                restored.general_settings.section,
+                settings::Section::Rendering
+            );
         }
         let old: settings::GeneralSettings = serde_json::from_str("{}").unwrap();
         assert!(!old.show_fps);
@@ -2743,7 +2916,10 @@ mod preference_tests {
             assert!(app.dirty_since.is_none());
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-            assert_eq!(restored.general_settings.reset_axis_locks_on_action, enabled);
+            assert_eq!(
+                restored.general_settings.reset_axis_locks_on_action,
+                enabled
+            );
             assert_eq!(restored.general_settings.section, settings::Section::Tools);
             storage.flushed = false;
             app.persist_inspector_changes(&ctx, Some(&mut storage), false);
@@ -2769,7 +2945,8 @@ mod preference_tests {
             assert!(storage.flushed);
             assert!(!app.project.modified);
             assert!(app.dirty_since.is_none());
-            let saved: InspectorPreferences = crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
+            let saved: InspectorPreferences =
+                crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
             assert_eq!(saved.general.auto_group_new_shapes, enabled);
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
@@ -2826,7 +3003,10 @@ mod preference_tests {
             assert!(app.dirty_since.is_none());
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-            assert_eq!((restored.lock, restored.second_lock), (app.lock, app.second_lock));
+            assert_eq!(
+                (restored.lock, restored.second_lock),
+                (app.lock, app.second_lock)
+            );
         }
         let old: ToolPreferences = serde_json::from_str(r#"{"axis_lock":"Y"}"#).unwrap();
         old.restore(&mut app);
@@ -2847,8 +3027,12 @@ mod preference_tests {
     #[test]
     fn each_additional_option_saves_independently_without_a_model_edit() {
         let options: [(&str, fn(&mut BenchUpApp)); 22] = [
-            ("measurement snapping", |app| app.snap_to_measurements = true),
-            ("face center snapping", |app| app.snap_to_face_center = false),
+            ("measurement snapping", |app| {
+                app.snap_to_measurements = true
+            }),
+            ("face center snapping", |app| {
+                app.snap_to_face_center = false
+            }),
             ("axis snapping", |app| app.doc.snap_to_axes = false),
             ("edge snapping", |app| app.snap_to_edge = false),
             ("face snapping", |app| app.snap_to_face = false),
@@ -2885,9 +3069,12 @@ mod preference_tests {
                 app.project.cutting_plan_layout.edge_trim_mm = 3.
             }),
             ("layout strategy", |app| {
-                app.project.cutting_plan_layout.strategy = crate::cutting_layout::Strategy::LargestOffcut
+                app.project.cutting_plan_layout.strategy =
+                    crate::cutting_layout::Strategy::LargestOffcut
             }),
-            ("used-area cost", |app| app.project.cutting_plan_used_area_cost = true),
+            ("used-area cost", |app| {
+                app.project.cutting_plan_used_area_cost = true
+            }),
             ("whole project scope", |app| {
                 app.project.cutting_plan_selection_preference = Some(false)
             }),
@@ -2970,7 +3157,8 @@ mod preference_tests {
                     assert!(!app.project.modified);
                     assert!(app.dirty_since.is_none());
                     let mut restored = BenchUpApp::with_document(Document::default(), None, true);
-                    restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
+                    restored
+                        .restore_inspector_preferences(&egui::Context::default(), Some(&storage));
                     assert_eq!(restored.snap_to_edge, edges);
                     assert_eq!(restored.snap_to_face, faces);
                     assert_eq!(restored.snap_to_face_center, centers);
@@ -3458,9 +3646,13 @@ mod preference_tests {
             assert!(storage.flushed);
             assert!(!app.project.modified);
             assert!(app.dirty_since.is_none());
-            let saved: InspectorPreferences = crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
+            let saved: InspectorPreferences =
+                crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
             assert_eq!(saved.general.language, language);
-            assert_eq!(storage.get_string("benchup.startup-language.v1").as_deref(), Some(language));
+            assert_eq!(
+                storage.get_string("benchup.startup-language.v1").as_deref(),
+                Some(language)
+            );
 
             let mut restored = BenchUpApp::with_document(Document::default(), None, true);
             restored.restore_inspector_preferences_with_language(
@@ -3514,13 +3706,20 @@ mod preference_tests {
 
         let mut restored = BenchUpApp::with_document(Document::default(), None, true);
         restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-        let saved: InspectorPreferences = crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
+        let saved: InspectorPreferences =
+            crate::identity::preference_value(&storage, PREFERENCE_KEY).unwrap();
         assert_eq!(saved.general.language, "zh_CN");
-        assert_eq!(storage.get_string("benchup.startup-language.v1").as_deref(), Some("zh_CN"));
+        assert_eq!(
+            storage.get_string("benchup.startup-language.v1").as_deref(),
+            Some("zh_CN")
+        );
         assert_eq!(restored.general_settings.language, "zh_CN");
         assert_eq!(OrbitOrigin::VisibleModel.label(), "可见模型中心");
         assert_eq!(OrbitOrigin::Focused.label(), "焦点");
-        assert_eq!(serde_json::to_string(&OrbitOrigin::Selection).unwrap(), "\"Selection\"");
+        assert_eq!(
+            serde_json::to_string(&OrbitOrigin::Selection).unwrap(),
+            "\"Selection\""
+        );
         benchup_core::i18n::set_language("en");
         assert_eq!(OrbitOrigin::VisibleModel.label(), "Visible model center");
     }
@@ -3636,7 +3835,8 @@ mod preference_tests {
 
     #[test]
     fn space_mouse_settings_default_and_save_without_a_model_edit() {
-        let old: InspectorPreferences = serde_json::from_str(r#"{"general":{"orbit_speed":2.0}}"#).unwrap();
+        let old: InspectorPreferences =
+            serde_json::from_str(r#"{"general":{"orbit_speed":2.0}}"#).unwrap();
         assert_eq!(old.general.space_mouse, space_mouse::Settings::default());
         assert!(old.general.space_mouse.enabled);
 
@@ -3656,7 +3856,10 @@ mod preference_tests {
 
         let mut restored = BenchUpApp::with_document(Document::default(), None, true);
         restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
-        assert_eq!(restored.general_settings.space_mouse, app.general_settings.space_mouse);
+        assert_eq!(
+            restored.general_settings.space_mouse,
+            app.general_settings.space_mouse
+        );
     }
 
     #[test]
@@ -4243,10 +4446,18 @@ mod preference_tests {
             step.minutes_per_m2 = 7. + i as f64;
         }
         app.time_estimates.sanding_after_varnish = vec![false, true, false, true, false, true];
-        app.router_rates = time_estimates::RouterRates { setup_minutes: 3.5, minutes_per_meter: 2.25 };
+        app.router_rates = time_estimates::RouterRates {
+            setup_minutes: 3.5,
+            minutes_per_meter: 2.25,
+        };
         app.joinery_rates.set_minutes(JointKind::Dovetail, 31.5);
         app.joinery_rates.set_minutes(JointKind::Rabbet, 0.);
-        for kind in [JointKind::Biscuit, JointKind::Domino, JointKind::Groove, JointKind::LooseTongue] {
+        for kind in [
+            JointKind::Biscuit,
+            JointKind::Domino,
+            JointKind::Groove,
+            JointKind::LooseTongue,
+        ] {
             app.joinery_rates.set_minutes(kind, 6.5);
         }
         for (step, product) in [
@@ -4294,7 +4505,12 @@ mod preference_tests {
         assert_eq!(restored.joinery_rates.minutes(JointKind::Dovetail), 31.5);
         assert_eq!(restored.joinery_rates.minutes(JointKind::Rabbet), 0.);
         assert_eq!(restored.joinery_rates.minutes(JointKind::HalfLap), 8.);
-        for kind in [JointKind::Biscuit, JointKind::Domino, JointKind::Groove, JointKind::LooseTongue] {
+        for kind in [
+            JointKind::Biscuit,
+            JointKind::Domino,
+            JointKind::Groove,
+            JointKind::LooseTongue,
+        ] {
             assert_eq!(restored.joinery_rates.minutes(kind), 6.5);
         }
         assert_eq!(
@@ -4590,8 +4806,7 @@ mod preference_tests {
                 |ui| {
                     ui.set_width(400.);
                     let origin = ui.next_widget_position() + egui::vec2(2., 2.);
-                    let height = (ui.text_style_height(&egui::TextStyle::Button) + 14.)
-                        .max(32.);
+                    let height = (ui.text_style_height(&egui::TextStyle::Button) + 14.).max(32.);
                     header = Rect::from_min_size(origin, egui::vec2(396., height));
                     removed = inspector_section_with_remove(ui, "80 grit", KEY, |ui| {
                         ui.text_label("Sanding controls");
@@ -4645,10 +4860,7 @@ mod preference_tests {
         }
         assert!(click(
             &ctx,
-            egui::pos2(
-                header.right() - 22.,
-                header.center().y,
-            ),
+            egui::pos2(header.right() - 22., header.center().y,),
         ));
         assert!(open(&ctx));
         click(&ctx, header.center());
@@ -5374,8 +5586,10 @@ pub(super) fn inspector_section_with_remove(
                     remove = ui
                         .put(
                             remove_rect,
-                            egui::Button::new(RichText::new(tr!("sidebar.format")).color(colors.muted))
-                                .min_size(remove_rect.size()),
+                            egui::Button::new(
+                                RichText::new(tr!("sidebar.format")).color(colors.muted),
+                            )
+                            .min_size(remove_rect.size()),
                         )
                         .on_hover_text(tr!("sidebar.remove_this_grit"))
                         .clicked();
@@ -5691,7 +5905,10 @@ impl BenchUpApp {
             clipboard,
             point: self.doc.camera.target,
         });
-        self.say(ctx, tr!("sidebar.click_to_place_the_component_escape_to_cancel"));
+        self.say(
+            ctx,
+            tr!("sidebar.click_to_place_the_component_escape_to_cancel"),
+        );
     }
 
     fn components_contents(&mut self, ui: &mut egui::Ui) {
@@ -5706,8 +5923,11 @@ impl BenchUpApp {
             }
         }
         if definitions.is_empty() {
-            crate::empty_state::EmptyState::new(tr!("sidebar.no_components_yet"),
-                tr!("sidebar.select_geometry_and_choose_create_component_from_the")).show(ui);
+            crate::empty_state::EmptyState::new(
+                tr!("sidebar.no_components_yet"),
+                tr!("sidebar.select_geometry_and_choose_create_component_from_the"),
+            )
+            .show(ui);
         } else {
             ui.add(
                 egui::TextEdit::singleline(&mut self.component_filter)
@@ -5725,8 +5945,11 @@ impl BenchUpApp {
                     .then(a.0.cmp(&b.0))
             });
             if rows.is_empty() {
-                crate::empty_state::EmptyState::new(tr!("sidebar.no_matching_components"),
-                    tr!("sidebar.try_another_name_or_clear_the_search_to")).show(ui);
+                crate::empty_state::EmptyState::new(
+                    tr!("sidebar.no_matching_components"),
+                    tr!("sidebar.try_another_name_or_clear_the_search_to"),
+                )
+                .show(ui);
             }
             for (id, name, count) in rows {
                 ui.push_id(id, |ui| {
@@ -5739,8 +5962,8 @@ impl BenchUpApp {
                             ui.text_label(RichText::new(name).strong());
                             ui.text_label(
                                 RichText::new(tr!("sidebar.component_instances", count = count))
-                                .small()
-                                .color(Palette::for_ui(ui).muted),
+                                    .small()
+                                    .color(Palette::for_ui(ui).muted),
                             );
                             if ui
                                 .add_sized(
@@ -5857,8 +6080,11 @@ impl BenchUpApp {
                 tr!("sidebar.length_precision"),
                 |ui| {
                     let name = |denominator| {
-                        if denominator == 1 { "1 in".to_owned() }
-                        else { format!("1/{denominator} in") }
+                        if denominator == 1 {
+                            "1 in".to_owned()
+                        } else {
+                            format!("1/{denominator} in")
+                        }
                     };
                     egui::ComboBox::from_id_salt("units_fraction_precision")
                         .selected_text(name(current))
@@ -5933,9 +6159,11 @@ impl BenchUpApp {
         );
         ui.add_space(4.);
         ui.text_label(
-            RichText::new(tr!("sidebar.precision_controls_displayed_decimal_places_lengths_entered_without"))
-                .small()
-                .color(Palette::for_ui(ui).muted),
+            RichText::new(tr!(
+                "sidebar.precision_controls_displayed_decimal_places_lengths_entered_without"
+            ))
+            .small()
+            .color(Palette::for_ui(ui).muted),
         );
     }
 
@@ -5947,16 +6175,14 @@ impl BenchUpApp {
         Self::menu_checkbox(ui, &mut d.x_ray, tr!("sidebar.x_ray"));
         Self::menu_checkbox(ui, &mut d.color_by_tag, tr!("sidebar.color_by_tag"));
         if Self::menu_checkbox(ui, &mut d.group_emphasis, tr!("sidebar.emphasize_group"))
-            .on_hover_text(tr!("sidebar.emphasize_the_group_component_currently_being_edited_and"))
+            .on_hover_text(tr!(
+                "sidebar.emphasize_the_group_component_currently_being_edited_and"
+            ))
             .changed()
         {
             ui.ctx().request_repaint();
         }
-        Self::menu_checkbox(
-            ui,
-            &mut d.move_wireframe,
-            tr!("sidebar.move_wireframe"),
-        );
+        Self::menu_checkbox(ui, &mut d.move_wireframe, tr!("sidebar.move_wireframe"));
         ui.separator();
 
         // Hidden model content.
@@ -5972,8 +6198,14 @@ impl BenchUpApp {
         for (value, label) in [
             (&mut d.group_names, tr!("sidebar.group_names")),
             (&mut d.dimensions, tr!("sidebar.dimensions")),
-            (&mut d.face_side_lengths, tr!("sidebar.selected_edge_lengths")),
-            (&mut d.dimension_input_overlay, tr!("sidebar.floating_dimension_input")),
+            (
+                &mut d.face_side_lengths,
+                tr!("sidebar.selected_edge_lengths"),
+            ),
+            (
+                &mut d.dimension_input_overlay,
+                tr!("sidebar.floating_dimension_input"),
+            ),
             (&mut d.grain_direction, tr!("grain_direction.show")),
             (&mut d.wood_joinery, tr!("sidebar.wood_joinery")),
         ] {
@@ -6030,28 +6262,42 @@ impl BenchUpApp {
         inspector_section(ui, tr!("sidebar.shadows"), "shadows", false, |ui| {
             ui.checkbox(&mut d.shadows, tr!("sidebar.display_shadows"));
             ui.add_enabled_ui(d.shadows, |ui| {
-                crate::inspector_table::inspector_field(ui, "sun_direction", tr!("sidebar.direction"), |ui| {
-                    ui.add(egui::Slider::new(&mut d.sun_angle, 0. ..=360.).suffix("°"))
-                });
-                crate::inspector_table::inspector_field(ui, "sun_elevation", tr!("sidebar.elevation"), |ui| {
-                    ui.add(egui::Slider::new(&mut d.sun_elevation, 5. ..=85.).suffix("°"))
-                });
-                crate::inspector_table::inspector_field(ui, "shadow_darkness", tr!("sidebar.darkness"), |ui| {
-                    ui.add(egui::Slider::new(&mut d.shadow_darkness, 0. ..=1.))
-                });
+                crate::inspector_table::inspector_field(
+                    ui,
+                    "sun_direction",
+                    tr!("sidebar.direction"),
+                    |ui| ui.add(egui::Slider::new(&mut d.sun_angle, 0. ..=360.).suffix("°")),
+                );
+                crate::inspector_table::inspector_field(
+                    ui,
+                    "sun_elevation",
+                    tr!("sidebar.elevation"),
+                    |ui| ui.add(egui::Slider::new(&mut d.sun_elevation, 5. ..=85.).suffix("°")),
+                );
+                crate::inspector_table::inspector_field(
+                    ui,
+                    "shadow_darkness",
+                    tr!("sidebar.darkness"),
+                    |ui| ui.add(egui::Slider::new(&mut d.shadow_darkness, 0. ..=1.)),
+                );
             });
         });
         inspector_section(ui, tr!("sidebar.fog"), "fog", false, |ui| {
             ui.checkbox(&mut d.fog, tr!("sidebar.display_fog"));
             ui.add_enabled_ui(d.fog, |ui| {
-                crate::inspector_table::inspector_field(ui, "fog_start", tr!("sidebar.start"), |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut d.fog_start)
-                            .speed(0.5)
-                            .range(0. ..=1e8)
-                            .suffix(" m"),
-                    )
-                });
+                crate::inspector_table::inspector_field(
+                    ui,
+                    "fog_start",
+                    tr!("sidebar.start"),
+                    |ui| {
+                        ui.add(
+                            egui::DragValue::new(&mut d.fog_start)
+                                .speed(0.5)
+                                .range(0. ..=1e8)
+                                .suffix(" m"),
+                        )
+                    },
+                );
                 crate::inspector_table::inspector_field(ui, "fog_end", tr!("sidebar.end"), |ui| {
                     ui.add(
                         egui::DragValue::new(&mut d.fog_end)
@@ -6072,9 +6318,15 @@ impl BenchUpApp {
                 },
             );
         });
-        inspector_section(ui, tr!("sidebar.environment"), "display_environment", false, |ui| {
-            crate::environment::controls(ui, d);
-        });
+        inspector_section(
+            ui,
+            tr!("sidebar.environment"),
+            "display_environment",
+            false,
+            |ui| {
+                crate::environment::controls(ui, d);
+            },
+        );
         ui.checkbox(&mut d.grain_direction, tr!("grain_direction.show"));
         if ui
             .add_sized(
@@ -6097,16 +6349,44 @@ impl BenchUpApp {
 
 impl BenchUpApp {
     fn history_contents(&mut self, ui: &mut egui::Ui) {
-
         let current = self.doc.history.position();
-        let labels: Vec<String> = self.doc.history.attributed_labels().map(|(label, author, timestamp)| {
-            let who = author.map(|a| format!("{} ({})", a.name, if a.kind == "guest" { tr!("sidebar.guest") } else if a.verified { tr!("sidebar.server_verified_account") } else { tr!("sidebar.unverified") })).unwrap_or_else(|| tr!("sidebar.unknown_author").into());
-            let when = timestamp.map(|t| tr!("sidebar.utc", t = t)).unwrap_or_default();
-            tr!("sidebar.history_entry_detail", label = label, who = who, when = when)
-        }).collect();
+        let labels: Vec<String> = self
+            .doc
+            .history
+            .attributed_labels()
+            .map(|(label, author, timestamp)| {
+                let who = author
+                    .map(|a| {
+                        format!(
+                            "{} ({})",
+                            a.name,
+                            if a.kind == "guest" {
+                                tr!("sidebar.guest")
+                            } else if a.verified {
+                                tr!("sidebar.server_verified_account")
+                            } else {
+                                tr!("sidebar.unverified")
+                            }
+                        )
+                    })
+                    .unwrap_or_else(|| tr!("sidebar.unknown_author").into());
+                let when = timestamp
+                    .map(|t| tr!("sidebar.utc", t = t))
+                    .unwrap_or_default();
+                tr!(
+                    "sidebar.history_entry_detail",
+                    label = label,
+                    who = who,
+                    when = when
+                )
+            })
+            .collect();
         if labels.is_empty() {
-            crate::empty_state::EmptyState::new(tr!("sidebar.no_modifications_yet"),
-                tr!("sidebar.changes_to_your_project_will_appear_here_make")).show(ui);
+            crate::empty_state::EmptyState::new(
+                tr!("sidebar.no_modifications_yet"),
+                tr!("sidebar.changes_to_your_project_will_appear_here_make"),
+            )
+            .show(ui);
             return;
         }
         ui.text_label(tr!("sidebar.hover_to_preview_an_edit_click_to_restore"));
@@ -6123,14 +6403,15 @@ impl BenchUpApp {
                 .auto_shrink([false, true]),
         )
         .show(ui, |ui| {
-            for (position, label) in std::iter::once((0, tr!("sidebar.oldest_retained_state").to_owned()))
-                .chain(
-                    labels
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, label)| (index + 1, label)),
-                )
-                .rev()
+            for (position, label) in
+                std::iter::once((0, tr!("sidebar.oldest_retained_state").to_owned()))
+                    .chain(
+                        labels
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, label)| (index + 1, label)),
+                    )
+                    .rev()
             {
                 let suffix = if position == current {
                     tr!("sidebar.current")
@@ -6143,9 +6424,14 @@ impl BenchUpApp {
                     .push_id(position, |ui| {
                         ui.add_sized(
                             [ui.available_width(), 28.],
-                            egui::Button::new(tr!("sidebar.history_entry", latest - position, label = label, suffix = suffix))
-                                .selected(position == current)
-                                .wrap(),
+                            egui::Button::new(tr!(
+                                "sidebar.history_entry",
+                                latest - position,
+                                label = label,
+                                suffix = suffix
+                            ))
+                            .selected(position == current)
+                            .wrap(),
                         )
                     })
                     .inner;
@@ -6159,8 +6445,32 @@ impl BenchUpApp {
         });
         remember_scroll(ui.ctx(), "history_entries", scroll.state.clamped_offset());
         for action in self.doc.history.actions().iter().rev().take(5) {
-            let who = action.author.as_ref().map(|a| format!("{} ({})", a.name, if a.kind == "guest" { tr!("sidebar.guest") } else if a.verified { tr!("sidebar.server_verified_account") } else { tr!("sidebar.unverified") })).unwrap_or_else(|| tr!("sidebar.unknown_author").into());
-            ui.weak(tr!("sidebar.utc_2", action.action, who, action.timestamp.map(|t| t.to_string()).unwrap_or_else(|| tr!("sidebar.unknown_time").into())));
+            let who = action
+                .author
+                .as_ref()
+                .map(|a| {
+                    format!(
+                        "{} ({})",
+                        a.name,
+                        if a.kind == "guest" {
+                            tr!("sidebar.guest")
+                        } else if a.verified {
+                            tr!("sidebar.server_verified_account")
+                        } else {
+                            tr!("sidebar.unverified")
+                        }
+                    )
+                })
+                .unwrap_or_else(|| tr!("sidebar.unknown_author").into());
+            ui.weak(tr!(
+                "sidebar.utc_2",
+                action.action,
+                who,
+                action
+                    .timestamp
+                    .map(|t| t.to_string())
+                    .unwrap_or_else(|| tr!("sidebar.unknown_time").into())
+            ));
         }
         if let Some(target) = target {
             self.navigate_history(ui.ctx(), target);
@@ -6174,26 +6484,33 @@ impl BenchUpApp {
 mod face_center_preference_tests {
     use super::*;
     #[derive(Default)]
-    struct SavedPreferences(std::collections::BTreeMap<String,String>);
+    struct SavedPreferences(std::collections::BTreeMap<String, String>);
     impl eframe::Storage for SavedPreferences {
-        fn get_string(&self,key:&str)->Option<String>{self.0.get(key).cloned()}
-        fn set_string(&mut self,key:&str,value:String){self.0.insert(key.into(),value);}
-        fn remove_string(&mut self,key:&str){self.0.remove(key);}
-        fn flush(&mut self){}
+        fn get_string(&self, key: &str) -> Option<String> {
+            self.0.get(key).cloned()
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            self.0.insert(key.into(), value);
+        }
+        fn remove_string(&mut self, key: &str) {
+            self.0.remove(key);
+        }
+        fn flush(&mut self) {}
     }
 
     #[test]
     fn face_center_toggle_persists_without_an_edit_and_defaults_for_older_settings() {
-        let ctx=egui::Context::default();
-        let mut storage=SavedPreferences::default();
-        let mut app=BenchUpApp::with_document(Document::default(),None,true);
+        let ctx = egui::Context::default();
+        let mut storage = SavedPreferences::default();
+        let mut app = BenchUpApp::with_document(Document::default(), None, true);
         assert!(app.snap_to_face_center);
-        app.snap_to_face_center=false;
-        app.persist_inspector_changes(&ctx,Some(&mut storage),false);
-        let mut restored=BenchUpApp::with_document(Document::default(),None,true);
-        restored.restore_inspector_preferences(&egui::Context::default(),Some(&storage));
+        app.snap_to_face_center = false;
+        app.persist_inspector_changes(&ctx, Some(&mut storage), false);
+        let mut restored = BenchUpApp::with_document(Document::default(), None, true);
+        restored.restore_inspector_preferences(&egui::Context::default(), Some(&storage));
         assert!(!restored.snap_to_face_center);
-        let older:SnappingPreferences=serde_json::from_str(r#"{"geometry":true,"faces":false}"#).unwrap();
+        let older: SnappingPreferences =
+            serde_json::from_str(r#"{"geometry":true,"faces":false}"#).unwrap();
         assert!(older.face_centers);
         assert!(!older.measurements);
     }

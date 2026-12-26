@@ -31,9 +31,9 @@ where
             mut sequence: S,
         ) -> Result<Self::Value, S::Error> {
             if sequence.next_element::<serde::de::IgnoredAny>()?.is_some() {
-                return Err(serde::de::Error::custom(
-                    tr!("core.document.expected_a_map_only_empty_legacy_arrays_are"),
-                ));
+                return Err(serde::de::Error::custom(tr!(
+                    "core.document.expected_a_map_only_empty_legacy_arrays_are"
+                )));
             }
             Ok(BTreeMap::new())
         }
@@ -71,7 +71,11 @@ pub struct Model {
     #[serde(default)]
     #[serde(deserialize_with = "deserialize_map_or_empty_sequence")]
     pub connections: BTreeMap<u64, crate::connections::Connection>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "deserialize_map_or_empty_sequence")]
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "deserialize_map_or_empty_sequence"
+    )]
     pub routes: BTreeMap<u64, crate::router::Settings>,
     #[serde(skip)]
     pub routing_appearance: crate::router::Appearance,
@@ -85,7 +89,11 @@ pub struct Model {
     #[serde(default)]
     #[serde(deserialize_with = "deserialize_map_or_empty_sequence")]
     pub face_colors: BTreeMap<u64, [u8; 3]>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "deserialize_map_or_empty_sequence")]
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "deserialize_map_or_empty_sequence"
+    )]
     pub wood_glue: BTreeMap<u64, crate::wood_glue::Coverage>,
     #[serde(default, deserialize_with = "deserialize_map_or_empty_sequence")]
     pub reference_images: BTreeMap<u64, crate::ReferenceImage>,
@@ -271,7 +279,9 @@ impl Model {
         // Keep newly drawn geometry within the same limits enforced on reload.
         // Reject before allocating vertices or splitting an existing edge.
         if start.abs().max_element() > 1e10 || end.abs().max_element() > 1e10 {
-            return Err(tr!("core.document.coordinates_must_be_within_ten_billion_meters_of"));
+            return Err(tr!(
+                "core.document.coordinates_must_be_within_ten_billion_meters_of"
+            ));
         }
         if start.distance(end) < EPS {
             return Err(tr!("core.document.give_your_line_a_little_length"));
@@ -322,7 +332,10 @@ impl Model {
         // Component propagation can remove peer connections before the final
         // prune. Report every old id absent after the complete edit, including
         // ids replaced when a surviving peer joint is pasted again.
-        connections.into_iter().filter(|id| !self.connections.contains_key(id)).collect()
+        connections
+            .into_iter()
+            .filter(|id| !self.connections.contains_key(id))
+            .collect()
     }
     /// Boards that currently exist and belong to at least one connection.
     pub(crate) fn connected_boards(&self) -> BTreeSet<u64> {
@@ -338,14 +351,21 @@ impl Model {
     /// faces are left alone: a fastener's entry face can be a face of the
     /// joint-cut geometry, which never exists in the source model, and
     /// `Connection::evaluate` already falls back to automatic when it is gone.
-    pub(crate) fn drop_connections_of_removed_boards(&mut self, boards: &BTreeSet<u64>) -> Vec<u64> {
+    pub(crate) fn drop_connections_of_removed_boards(
+        &mut self,
+        boards: &BTreeSet<u64>,
+    ) -> Vec<u64> {
         let mut removed = Vec::new();
         if self.connections.is_empty() {
             return removed;
         }
         let objects = &self.objects;
         self.connections.retain(|id, connection| {
-            if connection.members.iter().any(|m| boards.contains(m) && !objects.contains_key(m)) {
+            if connection
+                .members
+                .iter()
+                .any(|m| boards.contains(m) && !objects.contains_key(m))
+            {
                 removed.push(*id);
                 return false;
             }
@@ -422,7 +442,8 @@ impl Model {
             self.wood_glue.remove(id);
         }
         self.face_colors.retain(|id, _| self.faces.contains_key(id));
-        self.reference_images.retain(|id, _| self.faces.contains_key(id));
+        self.reference_images
+            .retain(|id, _| self.faces.contains_key(id));
         self.edges.retain(|id, _| !ids.contains(id));
         self.routes.retain(|id, _| !ids.contains(id));
         let used: std::collections::HashSet<_> = self

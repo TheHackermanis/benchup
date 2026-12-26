@@ -1,7 +1,7 @@
 //! Persistent, nested split areas for inspector sections. A center drop joins
 //! the hovered stack; a drop within 15 points inside an edge splits that area.
-use benchup_core::tr;
 use super::*;
+use benchup_core::tr;
 
 const SNAP_RANGE: f32 = 15.;
 const DIVIDER: f32 = 6.;
@@ -137,7 +137,8 @@ impl DockLayout {
     fn merge_split(&mut self, split: u64) {
         let Self::Split {
             id, first, second, ..
-        } = self else {
+        } = self
+        else {
             return;
         };
         if *id == split {
@@ -278,7 +279,14 @@ impl DockLayout {
                 DockLayout::Stack { .. } => None,
             }
         }
-        if let Self::Split { id, ratio, first, second, .. } = self {
+        if let Self::Split {
+            id,
+            ratio,
+            first,
+            second,
+            ..
+        } = self
+        {
             if let Some(visible_ratio) = find_ratio(visible, *id) {
                 *ratio = visible_ratio;
             }
@@ -393,9 +401,11 @@ impl InspectorLayout {
         order: &[InspectorSection; InspectorSection::COUNT],
     ) -> Self {
         // Drop the retired fastener sidebar while preserving every other pane.
-        let mut migrated=saved.cloned();
-        if let Some(dock)=&mut migrated {dock.remove(InspectorSection::Fasteners);}
-        let saved=migrated.as_ref();
+        let mut migrated = saved.cloned();
+        if let Some(dock) = &mut migrated {
+            dock.remove(InspectorSection::Fasteners);
+        }
+        let saved = migrated.as_ref();
         let mut seen = Vec::new();
         let mut dock = match saved.filter(|dock| dock.valid(0, &mut BTreeSet::new(), &mut seen)) {
             Some(saved) => saved.clone(),
@@ -464,9 +474,16 @@ impl BenchUpApp {
         }
         let rect = ui.available_rect_before_wrap();
         let mut panes = Vec::new();
-        let mut visible_dock = layout.dock.get_or_insert_with(|| DockLayout::stack(&self.inspector_order)).clone();
+        let mut visible_dock = layout
+            .dock
+            .get_or_insert_with(|| DockLayout::stack(&self.inspector_order))
+            .clone();
         let merge = visible_dock.panes(ui, rect, &mut panes, layout.drag.is_some());
-        layout.dock.as_mut().unwrap().remember_visible_ratios(&visible_dock);
+        layout
+            .dock
+            .as_mut()
+            .unwrap()
+            .remember_visible_ratios(&visible_dock);
         let pointer = ctx.pointer_interact_pos();
         let mut target = pointer.and_then(|p| find_drop_target(&panes, p));
         let show_insertion_slot = !target.is_some_and(|target| target.side != Side::Center);
@@ -678,7 +695,7 @@ impl BenchUpApp {
                     InspectorSection::TimeCostEstimates => self.time_estimates_contents(ui),
                     InspectorSection::Materials => self.materials_contents(ui),
                     InspectorSection::History => self.history_contents(ui),
-                    InspectorSection::Fasteners => {},
+                    InspectorSection::Fasteners => {}
                 },
             );
             let mut header = panel.inner;
@@ -695,9 +712,12 @@ impl BenchUpApp {
                 header.interact_rect.max.x = header.interact_rect.right().min(rect.left());
                 rect
             });
-            let header = header.interact(egui::Sense::click_and_drag())
+            let header = header
+                .interact(egui::Sense::click_and_drag())
                 .on_hover_cursor(egui::CursorIcon::Grab)
-                .on_hover_text(tr!("inspector_docking.drop_within_15px_inside_an_area_s_edge"));
+                .on_hover_text(tr!(
+                    "inspector_docking.drop_within_15px_inside_an_area_s_edge"
+                ));
             if let Some(rect) = action_rect {
                 // Use the header's layer so the button follows sticky and floating headers.
                 let mut action_ui = panel_ui.new_child(
@@ -716,8 +736,7 @@ impl BenchUpApp {
                 widgets.open.expansion = -4.;
                 let menu_button = action_ui
                     .add(
-                        egui::Button::new(icons::ellipsis_atom(colors.muted))
-                            .min_size(rect.size()),
+                        egui::Button::new(icons::ellipsis_atom(colors.muted)).min_size(rect.size()),
                     )
                     .on_hover_text(tr!("inspector_docking.section_actions"));
                 menu_button.widget_info(|| {
@@ -784,12 +803,25 @@ mod tests {
 
     #[test]
     fn retired_fastener_pane_is_removed_while_other_docking_survives() {
-        let saved=DockLayout::Split {id:90,horizontal:true,ratio:0.5,
-            first:Box::new(DockLayout::Stack {id:91,sections:vec![InspectorSection::Fasteners]}),
-            second:Box::new(DockLayout::Stack {id:92,sections:InspectorSection::ALL.to_vec()})};
-        let restored=InspectorLayout::restore(Some(&saved),&InspectorSection::ALL);
-        assert_eq!(restored.order(),InspectorSection::ALL);
-        assert!(matches!(restored.dock,Some(DockLayout::Stack {id:92,..})));
+        let saved = DockLayout::Split {
+            id: 90,
+            horizontal: true,
+            ratio: 0.5,
+            first: Box::new(DockLayout::Stack {
+                id: 91,
+                sections: vec![InspectorSection::Fasteners],
+            }),
+            second: Box::new(DockLayout::Stack {
+                id: 92,
+                sections: InspectorSection::ALL.to_vec(),
+            }),
+        };
+        let restored = InspectorLayout::restore(Some(&saved), &InspectorSection::ALL);
+        assert_eq!(restored.order(), InspectorSection::ALL);
+        assert!(matches!(
+            restored.dock,
+            Some(DockLayout::Stack { id: 92, .. })
+        ));
     }
     #[test]
     fn reordering_waits_for_the_hovered_sections_midpoint_in_both_directions() {
@@ -1250,11 +1282,17 @@ mod tests {
         dock.dock(InspectorSection::Components, 0, Side::Right, 0);
         let mut visible = dock.clone();
         visible.remove(InspectorSection::Tags);
-        let DockLayout::Split { ratio, .. } = &mut visible else { panic!() };
+        let DockLayout::Split { ratio, .. } = &mut visible else {
+            panic!()
+        };
         *ratio = 0.7;
         let mut expected = dock.clone();
-        let DockLayout::Split { second, .. } = &mut expected else { panic!() };
-        let DockLayout::Split { ratio, .. } = second.as_mut() else { panic!() };
+        let DockLayout::Split { second, .. } = &mut expected else {
+            panic!()
+        };
+        let DockLayout::Split { ratio, .. } = second.as_mut() else {
+            panic!()
+        };
         *ratio = 0.7;
         dock.remember_visible_ratios(&visible);
         assert_eq!(dock, expected);
@@ -1284,7 +1322,12 @@ mod tests {
                 &ctx,
                 &mut app,
                 rect.center(),
-                rect.center() + if side == Side::Right { egui::vec2(50., 0.) } else { egui::vec2(0., 50.) },
+                rect.center()
+                    + if side == Side::Right {
+                        egui::vec2(50., 0.)
+                    } else {
+                        egui::vec2(0., 50.)
+                    },
             );
             let Some(DockLayout::Split { ratio, .. }) = &app.inspector_layout.dock else {
                 panic!()
@@ -1353,14 +1396,20 @@ mod tests {
                 pressed,
                 modifiers: egui::Modifiers::NONE,
             };
-            ui_frame(&ctx, &mut app, vec![egui::Event::PointerMoved(pos), button(true)]);
+            ui_frame(
+                &ctx,
+                &mut app,
+                vec![egui::Event::PointerMoved(pos), button(true)],
+            );
             ui_frame(&ctx, &mut app, vec![button(false)]);
             assert_eq!(app.inspector_layout.dock.as_ref(), Some(&dock));
             ui_frame(&ctx, &mut app, vec![button(true)]);
             ui_frame(&ctx, &mut app, vec![button(false)]);
 
             let mut expected = dock;
-            let DockLayout::Split { first, .. } = &mut expected else { panic!() };
+            let DockLayout::Split { first, .. } = &mut expected else {
+                panic!()
+            };
             **first = DockLayout::Stack {
                 id: 0,
                 sections: order[..order.len() - 1].to_vec(),
