@@ -27,6 +27,8 @@ fn app() -> (BenchUpApp, u64, [u64; 2]) {
         true,
     );
     app.set_tool(Tool::FollowMe);
+    // A non-empty starting document counts as modified; begin from a saved state.
+    app.project.modified = false;
     (app, profile, edges)
 }
 
@@ -120,4 +122,33 @@ fn sparse_pointer_events_include_intermediate_edges_and_keep_a_completed_loop() 
     assert!(app.follow_me.preview.is_some());
     app.trace_follow_me_edge(edges[0]);
     assert_eq!(app.follow_me.edges.len(), 4);
+}
+
+#[test]
+fn skipped_edges_on_a_closed_loop_take_the_shorter_way_round() {
+    let (mut app, profile, _) = app();
+    let points: Vec<_> = (0..8)
+        .map(|i| {
+            let angle = f64::from(i) * std::f64::consts::FRAC_PI_4;
+            DVec3::new(20. + 5. * angle.cos(), 5. * angle.sin(), 0.)
+        })
+        .collect();
+    let ring: Vec<_> = (0..8)
+        .map(|i| {
+            app.doc
+                .model
+                .add_edge(points[i], points[(i + 1) % 8])
+                .unwrap()
+        })
+        .collect();
+    for (target, expected) in [
+        (ring[2], vec![ring[0], ring[1], ring[2]]),
+        (ring[6], vec![ring[0], ring[7], ring[6]]),
+    ] {
+        app.follow_me.reset();
+        app.follow_me.profile = Some(profile);
+        app.trace_follow_me_edge(ring[0]);
+        app.trace_follow_me_edge(target);
+        assert_eq!(app.follow_me.edges, expected);
+    }
 }

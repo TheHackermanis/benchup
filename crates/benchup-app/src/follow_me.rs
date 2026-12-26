@@ -188,10 +188,12 @@ impl BenchUpApp {
                         .rev()
                         .nth(1)
                         .map(|id| &model.edges[id]);
-                    let extension = [last.a, last.b]
+                    // On a closed loop both directions can reach the edge. Take the
+                    // shorter one, preferring the drawn direction on a tie.
+                    let extension = [last.b, last.a]
                         .into_iter()
                         .filter(|vertex| previous.is_none_or(|e| e.a != *vertex && e.b != *vertex))
-                        .find_map(|mut vertex| {
+                        .filter_map(|mut vertex| {
                             let mut previous = last.id;
                             let mut extension = Vec::new();
                             let mut visited: BTreeSet<_> =
@@ -219,7 +221,8 @@ impl BenchUpApp {
                                 previous = candidate;
                             }
                             None
-                        });
+                        })
+                        .min_by_key(Vec::len);
                     let Some(extension) = extension else {
                         return;
                     };
