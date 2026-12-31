@@ -780,7 +780,7 @@
   "cutting_plan.continued_2": "（续）",
   "cutting_plan.cut_length": "下料长度",
   "cutting_plan.cut_list": "下料清单",
-  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  尺寸单位：mm 或 cm",
+  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  尺寸单位：{units}",
   "cutting_plan.cutting_plan": "下料方案",
   "cutting_plan.date_unavailable": "日期不可用",
   "cutting_plan.does_not_fit_selected_stock": "不适合所选原料",
@@ -790,7 +790,8 @@
   "cutting_plan.material_x_x": "材质：{}（{} x {} x {}）",
   "cutting_plan.mm": "{} mm",
   "cutting_plan.mm_2": "{}.{:01} mm",
-  "cutting_plan.net_cut_area_m2": "{pieces} | 净下料面积：{area:.2} m2",
+  "cutting_plan.mm_or_cm": "mm 或 cm",
+  "cutting_plan.net_cut_area": "{pieces} | 净下料面积：{area}",
   "cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock": "未找到已指定原料材质的可见三维部件。请在“图元信息”的原料价格表中指定材质。请将每块板材建模为独立的组/组件或不连通的实体。可选择一块板材或装配组，也可使用整个项目。",
   "cutting_plan.omitted_items": {
     "one": "已省略：{count} 个项目未指定原料材质或没有可用厚度。",

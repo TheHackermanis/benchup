@@ -780,7 +780,7 @@
   "cutting_plan.continued_2": "(continuación)",
   "cutting_plan.cut_length": "LONGITUD DE CORTE",
   "cutting_plan.cut_list": "LISTA DE CORTES",
-  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  Dimensiones en mm o cm",
+  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  Dimensiones en {units}",
   "cutting_plan.cutting_plan": "Plan de corte",
   "cutting_plan.date_unavailable": "Fecha no disponible",
   "cutting_plan.does_not_fit_selected_stock": "NO CABE EN EL STOCK SELECCIONADO",
@@ -790,7 +790,8 @@
   "cutting_plan.material_x_x": "Material: {} ({} x {} x {})",
   "cutting_plan.mm": "{} mm",
   "cutting_plan.mm_2": "{}.{:01} mm",
-  "cutting_plan.net_cut_area_m2": "{pieces} | Área neta de corte: {area:.2} m2",
+  "cutting_plan.mm_or_cm": "mm o cm",
+  "cutting_plan.net_cut_area": "{pieces} | Área neta de corte: {area}",
   "cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock": "No se encontraron piezas tridimensionales visibles con materiales de stock asignados. Asigna un material desde la tabla de precios de stock en Información de la entidad. Modela cada tabla como un grupo o componente independiente, o como un sólido desconectado. Selecciona una tabla o un ensamblaje, o usa todo el proyecto.",
   "cutting_plan.omitted_items": {
     "one": "Omitido: {count} elemento sin material de stock asignado ni grosor utilizable.",

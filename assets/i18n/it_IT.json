@@ -780,7 +780,7 @@
   "cutting_plan.continued_2": "(continua)",
   "cutting_plan.cut_length": "LUNGHEZZA DI TAGLIO",
   "cutting_plan.cut_list": "DISTINTA DI TAGLIO",
-  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  Dimensioni in mm o cm",
+  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  Dimensioni in {units}",
   "cutting_plan.cutting_plan": "Piano di taglio",
   "cutting_plan.date_unavailable": "Data non disponibile",
   "cutting_plan.does_not_fit_selected_stock": "NON ENTRA NEL GREZZO SELEZIONATO",
@@ -790,7 +790,8 @@
   "cutting_plan.material_x_x": "Materiale: {} ({} x {} x {})",
   "cutting_plan.mm": "{} mm",
   "cutting_plan.mm_2": "{}.{:01} mm",
-  "cutting_plan.net_cut_area_m2": "{pieces} | Area di taglio netta: {area:.2} m2",
+  "cutting_plan.mm_or_cm": "mm o cm",
+  "cutting_plan.net_cut_area": "{pieces} | Area di taglio netta: {area}",
   "cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock": "Nessun pezzo tridimensionale visibile con materiali grezzi assegnati. Assegna un materiale dalla tabella dei prezzi del grezzo in Info entità. Modella ogni tavola come gruppo/componente separato o come solido scollegato. Seleziona una tavola o un assieme, oppure usa l'intero progetto.",
   "cutting_plan.omitted_items": {
     "one": "Omesso: {count} elemento senza materiale grezzo assegnato o spessore utilizzabile.",

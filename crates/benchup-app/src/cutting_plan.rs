@@ -2,7 +2,7 @@
 //! Measure blanks, orient them to stock grain, and project joinery onto layouts.
 use crate::cutting_layout::{self, Settings as LayoutSettings};
 use benchup_core::tr;
-use benchup_core::{DVec3, Model};
+use benchup_core::{DVec3, LengthFormat, LengthUnit, Model, UnitSettings};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(test)]
@@ -39,6 +39,16 @@ pub(crate) struct CuttingPlan {
     pub groups: Vec<CutGroup>,
     pub skipped: usize,
     pub(crate) joinery_omitted: bool,
+    /// How sizes are written in the PDFs. Never changes the geometry or layout.
+    pub units: UnitSettings,
+}
+
+/// Millimeters in the shop's mm/cm style, used until the caller picks units.
+pub(crate) fn default_units() -> UnitSettings {
+    UnitSettings {
+        length: LengthUnit::Millimeters,
+        ..Default::default()
+    }
 }
 
 /// The in-app cutting plan uses the PDF's marks, sheets and quantities.
@@ -366,6 +376,7 @@ impl CuttingPlan {
             groups: groups.into_values().collect(),
             skipped,
             joinery_omitted,
+            units: default_units(),
         })
     }
 
@@ -452,6 +463,7 @@ impl CuttingPlan {
         group_stock: bool,
         settings: LayoutSettings,
     ) -> Vec<u8> {
+        let units = self.units;
         let count: usize = self.groups.iter().map(|g| g.parts.len()).sum();
         let mut pdf = Pdf::new(name, tr!("cutting_plan.cutting_plan"), selection);
         pdf.heading(tr!("cutting_plan.cut_list"), 18.);
@@ -460,6 +472,11 @@ impl CuttingPlan {
                 "cutting_plan.cut_list_summary",
                 pieces = tr!("common.pieces", count = count),
                 sizes = tr!("cutting_plan.sizes", count = self.groups.len()),
+                units = if units.length == LengthUnit::Millimeters {
+                    tr!("cutting_plan.mm_or_cm")
+                } else {
+                    units.length.symbol()
+                },
             ),
             10.,
         );
@@ -484,9 +501,9 @@ impl CuttingPlan {
                 let title = tr!(
                     "cutting_plan.material_x_x",
                     stock.name,
-                    metric_length(stock.dimensions[0]),
-                    metric_length(stock.dimensions[1]),
-                    metric_length(stock.dimensions[2])
+                    cut_length(stock.dimensions[0], units),
+                    cut_length(stock.dimensions[1], units),
+                    cut_length(stock.dimensions[2], units)
                 );
                 let settings = LayoutSettings {
                     sheet_width_mm: stock.dimensions[1] as f64 / 10.,
@@ -507,11 +524,15 @@ impl CuttingPlan {
                             / 100_000_000.
                     })
                     .sum();
-                let summary = tr!("cutting_plan.net_cut_area_m2", pieces = pieces, area = area);
+                let summary = tr!(
+                    "cutting_plan.net_cut_area",
+                    pieces = pieces,
+                    area = cut_area(area, units)
+                );
                 pdf.paragraph(&summary, 9.);
                 if let Some(layout) = &layout {
                     let count = layout.stock.len();
-                    let kerf = metric_length(cutting_layout::tenths(settings.kerf_mm));
+                    let kerf = cut_length(cutting_layout::tenths(settings.kerf_mm), units);
                     let summary = if sheet_stock {
                         tr!("cutting_plan.stock_required", count = count, kerf = kerf)
                     } else {
@@ -532,10 +553,18 @@ impl CuttingPlan {
                         pdf.heading(&tr!("cutting_plan.continued", title = title), 10.);
                         pdf.table_header();
                     }
-                    cut_row(&mut pdf, index, group, true);
+                    cut_row(&mut pdf, index, group, true, units);
                 }
                 if let Some(layout) = &layout {
-                    draw_layout(&mut pdf, &title, layout, sheet_stock, settings, &groups);
+                    draw_layout(
+                        &mut pdf,
+                        &title,
+                        layout,
+                        sheet_stock,
+                        settings,
+                        units,
+                        &groups,
+                    );
                 }
                 pdf.gap(12.);
             }
@@ -546,13 +575,14 @@ impl CuttingPlan {
                     pdf.new_page();
                     pdf.table_header();
                 }
-                cut_row(&mut pdf, index, group, false);
+                cut_row(&mut pdf, index, group, false, units);
             }
         }
         pdf.finish()
     }
 
     pub fn workshop_labels_pdf(&self, name: &str, selection: bool) -> Result<Vec<u8>, String> {
+        let units = self.units;
         const WIDTH: f64 = 247.5;
         const HEIGHT: f64 = 66.;
         const ROW_GAP: f64 = 10.;
@@ -568,7 +598,7 @@ impl CuttingPlan {
         let mut slot = 0;
         for (index, group) in self.ordered_groups().into_iter().enumerate() {
             let mark = piece_mark(index);
-            let [t, w, l] = group.dimensions.map(metric_length);
+            let [t, w, l] = group.dimensions.map(|size| cut_length(size, units));
             let dimensions = format!("{t} x {w} x {l}");
             for part in &group.parts {
                 if slot == rows * 2 {
@@ -645,7 +675,7 @@ fn group_lines(group: &CutGroup) -> Vec<String> {
     lines
 }
 
-fn cut_row(pdf: &mut Pdf, index: usize, group: &CutGroup, colored: bool) {
+fn cut_row(pdf: &mut Pdf, index: usize, group: &CutGroup, colored: bool, units: UnitSettings) {
     let [t, w, l] = group.dimensions;
     let lines = group_lines(group);
     let mut offset = 0;
@@ -666,9 +696,9 @@ fn cut_row(pdf: &mut Pdf, index: usize, group: &CutGroup, colored: bool) {
             pdf.cell(
                 330.,
                 132.,
-                &format!("{} x {}", metric_length(t), metric_length(w)),
+                &format!("{} x {}", cut_length(t, units), cut_length(w, units)),
             );
-            pdf.cell(474., 79., &metric_length(l));
+            pdf.cell(474., 79., &cut_length(l, units));
         } else {
             pdf.text(100., pdf.y, 8., tr!("cutting_plan.continued_2"));
             pdf.y -= 12.;
@@ -842,6 +872,7 @@ fn draw_layout(
     layout: &cutting_layout::Layout,
     sheet: bool,
     settings: LayoutSettings,
+    units: UnitSettings,
     groups: &[(usize, &CutGroup)],
 ) {
     let groups: BTreeMap<_, _> = groups.iter().copied().collect();
@@ -855,8 +886,8 @@ fn draw_layout(
                     "cutting_plan.oversized_cut",
                     count = quantity,
                     mark = piece_mark(mark),
-                    width = metric_length(group.dimensions[1]),
-                    length = metric_length(group.dimensions[2]),
+                    width = cut_length(group.dimensions[1], units),
+                    length = cut_length(group.dimensions[2], units),
                 ),
                 9.,
             );
@@ -898,9 +929,9 @@ fn draw_layout(
         pdf.paragraph(
             &tr!(
                 "cutting_plan.stock_x_kerf_gray_offcut_kerf",
-                metric_length(stock.length),
-                metric_length(stock.width),
-                metric_length(cutting_layout::tenths(settings.kerf_mm))
+                cut_length(stock.length, units),
+                cut_length(stock.width, units),
+                cut_length(cutting_layout::tenths(settings.kerf_mm), units)
             ),
             8.,
         );
@@ -941,9 +972,13 @@ fn draw_layout(
                     &label,
                 );
                 let dimensions = if sheet {
-                    format!("{} x {}", metric_length(r.length), metric_length(r.width))
+                    format!(
+                        "{} x {}",
+                        cut_length(r.length, units),
+                        cut_length(r.width, units)
+                    )
                 } else {
-                    metric_length(r.length)
+                    cut_length(r.length, units)
                 };
                 if h >= 30. && dimensions.len() as f64 * 4.2 + 4. <= w {
                     pdf.text(
@@ -974,8 +1009,8 @@ fn draw_layout(
                     "{} x{} - {} x {}{}",
                     piece_mark(mark),
                     quantity,
-                    metric_length(group.dimensions[1]),
-                    metric_length(group.dimensions[2]),
+                    cut_length(group.dimensions[1], units),
+                    cut_length(group.dimensions[2], units),
                     if rotated {
                         tr!("cutting_plan.rotation_used")
                     } else {
@@ -1149,6 +1184,49 @@ fn is_box(
         }
     }
     sides.len() == 6 && boundaries.values().all(|count| *count == 2)
+}
+
+/// A cut size in the chosen units.
+pub(crate) fn cut_length(tenths: u64, units: UnitSettings) -> String {
+    let meters = tenths as f64 / 10_000.;
+    let unit = units.length;
+    let imperial = matches!(
+        unit,
+        LengthUnit::Inches | LengthUnit::Feet | LengthUnit::Yards
+    );
+    if unit == LengthUnit::Millimeters {
+        return metric_length(tenths);
+    }
+    if units.length_format == LengthFormat::Fractional
+        && matches!(unit, LengthUnit::Inches | LengthUnit::Feet)
+    {
+        return units.format_length(meters);
+    }
+    let mut value = meters / unit.factor();
+    if imperial {
+        // Sizes are held to 0.1 mm, so 3/4 in arrives as 19.0 or 19.1 mm.
+        let inch = LengthUnit::Inches.factor();
+        let snapped = (meters / inch * 64.).round() / 64. * inch;
+        if (snapped - meters).abs() <= 0.000_050_001 {
+            value = snapped / unit.factor();
+        }
+    }
+    let value = format!("{value:.4}");
+    format!(
+        "{} {}",
+        value.trim_end_matches('0').trim_end_matches('.'),
+        unit.symbol()
+    )
+}
+
+/// Net cut area, in square feet alongside imperial lengths.
+pub(crate) fn cut_area(square_meters: f64, units: UnitSettings) -> String {
+    match units.length {
+        LengthUnit::Inches | LengthUnit::Feet | LengthUnit::Yards => {
+            format!("{:.2} ft2", square_meters / (0.3048 * 0.3048))
+        }
+        _ => format!("{square_meters:.2} m2"),
+    }
 }
 
 pub(crate) fn metric_length(tenths: u64) -> String {

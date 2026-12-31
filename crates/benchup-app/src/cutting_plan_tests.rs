@@ -604,6 +604,7 @@ fn pdf_escapes_names_paginates_the_summary_and_has_valid_cross_reference_offsets
         "Caf\\351 \\050A\\051 \\134 new line"
     );
     let plan = CuttingPlan {
+        units: default_units(),
         groups: (0..70)
             .map(|i| CutGroup {
                 material_id: None,
@@ -816,6 +817,7 @@ fn assembly_material_is_inherited_and_child_assignment_overrides_it() {
 #[test]
 fn cut_list_sorts_by_group_then_descending_quantity_and_cut_length() {
     let plan = CuttingPlan {
+        units: default_units(),
         groups: [
             ("Zeta", 4, 8000),
             ("Beta", 2, 6000),
@@ -888,6 +890,7 @@ fn stock_grouping_preserves_visible_only_collection() {
 #[test]
 fn stock_pdf_includes_colored_coded_diagrams_and_uses_the_selected_kerf() {
     let plan = CuttingPlan {
+        units: default_units(),
         groups: vec![CutGroup {
             material_id: None,
             material: benchup_core::StockMaterial {
@@ -956,6 +959,7 @@ fn stock_pdf_includes_colored_coded_diagrams_and_uses_the_selected_kerf() {
 #[test]
 fn oversized_cuts_are_reported_without_silently_increasing_the_stock_size() {
     let plan = CuttingPlan {
+        units: default_units(),
         groups: vec![CutGroup {
             material_id: None,
             material: material(),
@@ -1059,6 +1063,7 @@ fn group_column_deduplicates_paths_wraps_long_names_and_handles_unnamed_parts() 
     assert!(lines.iter().all(|line| line.chars().count() <= 32));
     assert_eq!(lines.join(""), long);
     let plan = CuttingPlan {
+        units: default_units(),
         groups: vec![group],
         skipped: 0,
         joinery_omitted: false,
@@ -1077,6 +1082,7 @@ fn assigned_stock_rejects_cuts_that_exceed_thickness_or_width() {
         ([380, 900, 5000], false),
     ] {
         let plan = CuttingPlan {
+            units: default_units(),
             groups: vec![CutGroup {
                 material_id: None,
                 material: benchup_core::StockMaterial {
@@ -1158,6 +1164,7 @@ fn view_agrees_with_the_estimates_and_pdf_on_sheets_and_oversized_cuts() {
         parts: vec!["Part".into(); parts],
     };
     let plan = CuttingPlan {
+        units: default_units(),
         groups: vec![group([180, 6000, 20000], 3), group([180, 13000, 30000], 1)],
         skipped: 0,
         joinery_omitted: false,
@@ -1173,4 +1180,49 @@ fn view_agrees_with_the_estimates_and_pdf_on_sheets_and_oversized_cuts() {
     assert_eq!(section.layout.oversized[0].mark, 1);
     let pdf = String::from_utf8(plan.pdf("Cabinet", false, true)).unwrap();
     assert!(pdf.contains("DOES NOT FIT SELECTED STOCK"));
+}
+
+#[test]
+fn cut_sizes_follow_the_chosen_units() {
+    let units = |length, length_format| UnitSettings {
+        length,
+        length_format,
+        ..Default::default()
+    };
+    let inches = units(LengthUnit::Inches, LengthFormat::Decimal);
+    let fractions = units(LengthUnit::Inches, LengthFormat::Fractional);
+    // 3/4 in is held as 19.0 or 19.1 mm, depending on rounding.
+    for (tenths, decimal, fraction) in [
+        (190, "0.75 in", "3/4 in"),
+        (191, "0.75 in", "3/4 in"),
+        (889, "3.5 in", "3 1/2 in"),
+        (24384, "96 in", "96 in"),
+        (1000, "3.9375 in", "3 15/16 in"),
+    ] {
+        assert_eq!(cut_length(tenths, inches), decimal);
+        assert_eq!(cut_length(tenths, fractions), fraction);
+    }
+    assert_eq!(cut_length(6004, default_units()), "60.04 cm");
+    assert_eq!(
+        cut_length(6004, units(LengthUnit::Centimeters, LengthFormat::Decimal)),
+        "60.04 cm"
+    );
+    assert_eq!(cut_area(1., inches), "10.76 ft2");
+    assert_eq!(cut_area(1., default_units()), "1.00 m2");
+
+    let mut model = blank(DVec3::new(0.0381, 0.0889, 0.6096));
+    assign_raw(&mut model);
+    let mut plan = CuttingPlan::collect(&model, &BTreeSet::new()).unwrap();
+    plan.units = inches;
+    let pdf = String::from_utf8(plan.pdf("Inches", false, true)).unwrap();
+    let labels = String::from_utf8(plan.workshop_labels_pdf("Inches", false).unwrap()).unwrap();
+    assert!(pdf.contains("Dimensions in in"));
+    assert!(pdf.contains("(1.5 in x 3.5 in)"));
+    assert!(pdf.contains("ft2"));
+    assert!(labels.contains("(1.5 in x 3.5 in x 24 in)"));
+    for text in [pdf, labels] {
+        for line in text.lines().filter(|line| line.contains("Tj")) {
+            assert!(!line.contains(" mm") && !line.contains(" cm"), "{line}");
+        }
+    }
 }

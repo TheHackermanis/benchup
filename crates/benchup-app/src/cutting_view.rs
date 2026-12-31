@@ -2,10 +2,12 @@
 //! so the preview and the PDF draw the same layout.
 use super::{currency, stock_settings};
 use crate::cutting_layout::{self, Settings as LayoutSettings};
-use crate::cutting_plan::{self, CutRow, CutView, Grain, mark_color, metric_length, piece_mark};
+use crate::cutting_plan::{
+    self, CutRow, CutView, Grain, cut_area, cut_length, mark_color, piece_mark,
+};
 use crate::inspector_table::{Column, InspectorTable};
 use crate::natural_text::TextUi as _;
-use benchup_core::{Model, tr};
+use benchup_core::{Model, UnitSettings, tr};
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Shape, Stroke, Vec2};
 use std::{
     collections::BTreeSet,
@@ -98,6 +100,7 @@ pub(crate) fn show(
     catalog: &stock_settings::Settings,
     kerf_mm: f64,
     used_cost: bool,
+    units: UnitSettings,
 ) {
     let view = match view {
         Some(Ok(view)) => view,
@@ -116,10 +119,13 @@ pub(crate) fn show(
     if view.joinery_omitted {
         ui.text_weak(tr!("cutting_plan.joinery_omitted"));
     }
-    let kerf = metric_length(cutting_layout::tenths(kerf_mm));
+    let kerf = cut_length(cutting_layout::tenths(kerf_mm), units);
     for (index, section) in view.sections.iter().enumerate() {
         ui.add_space(8.);
-        let [t, w, l] = section.material.dimensions.map(metric_length);
+        let [t, w, l] = section
+            .material
+            .dimensions
+            .map(|size| cut_length(size, units));
         ui.text_heading(tr!(
             "cutting_plan.material_x_x",
             section.material.name.as_str(),
@@ -135,9 +141,9 @@ pub(crate) fn show(
             kerf = kerf.as_str()
         ));
         ui.text_label(tr!(
-            "cutting_plan.net_cut_area_m2",
+            "cutting_plan.net_cut_area",
             pieces = tr!("common.pieces", count = pieces),
-            area = section.area
+            area = cut_area(section.area, units)
         ));
         let mut table = InspectorTable::new(
             ui.available_width(),
@@ -170,7 +176,7 @@ pub(crate) fn show(
                     cell.text_label(row.names.join(", "));
                 }
                 2 => {
-                    cell.text_label(size_text(row));
+                    cell.text_label(size_text(row, units));
                     if row.grain == Grain::ThroughThickness {
                         cell.text_weak(tr!("cutting_plan.grain_through_thickness"));
                     }
@@ -208,8 +214,8 @@ pub(crate) fn show(
                     "cutting_plan.oversized_cut",
                     count = piece.quantity,
                     mark = piece_mark(piece.mark),
-                    width = metric_length(piece.width),
-                    length = metric_length(piece.length)
+                    width = cut_length(piece.width, units),
+                    length = cut_length(piece.length, units)
                 ));
             }
         }
@@ -221,8 +227,8 @@ fn row_for(rows: &[CutRow], mark: usize) -> Option<&CutRow> {
     rows.iter().find(|row| row.mark == mark)
 }
 
-fn size_text(row: &CutRow) -> String {
-    let [t, w, l] = row.dimensions.map(metric_length);
+fn size_text(row: &CutRow, units: UnitSettings) -> String {
+    let [t, w, l] = row.dimensions.map(|size| cut_length(size, units));
     tr!("cutting_view.dimensions", t, w, l)
 }
 

@@ -19,6 +19,7 @@ pub(super) enum Request {
         model: std::sync::Arc<Model>,
         selected: BTreeSet<u64>,
         layout: crate::cutting_layout::Settings,
+        units: benchup_core::UnitSettings,
     },
 }
 impl Request {
@@ -31,7 +32,8 @@ impl Request {
                 model,
                 selected,
                 layout,
-            } => project_files::render_cut_report(report, &name, &model, &selected, layout),
+                units,
+            } => project_files::render_cut_report(report, &name, &model, &selected, layout, units),
         }
     }
 }

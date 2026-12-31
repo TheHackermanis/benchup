@@ -780,7 +780,7 @@
   "cutting_plan.continued_2": "(continuação)",
   "cutting_plan.cut_length": "COMPRIMENTO DE CORTE",
   "cutting_plan.cut_list": "LISTA DE CORTE",
-  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  Medidas em mm ou cm",
+  "cutting_plan.cut_list_summary": "{pieces}  |  {sizes}  |  Medidas em {units}",
   "cutting_plan.cutting_plan": "Plano de corte",
   "cutting_plan.date_unavailable": "Data indisponível",
   "cutting_plan.does_not_fit_selected_stock": "NÃO CABE NA MATÉRIA-PRIMA SELECIONADA",
@@ -790,7 +790,8 @@
   "cutting_plan.material_x_x": "Material: {} ({} x {} x {})",
   "cutting_plan.mm": "{} mm",
   "cutting_plan.mm_2": "{}.{:01} mm",
-  "cutting_plan.net_cut_area_m2": "{pieces} | Área líquida de corte: {area:.2} m2",
+  "cutting_plan.mm_or_cm": "mm ou cm",
+  "cutting_plan.net_cut_area": "{pieces} | Área líquida de corte: {area}",
   "cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock": "Nenhuma peça tridimensional visível com material de matéria-prima atribuído foi encontrada. Atribua um material da tabela de preços de matéria-prima em Informações da entidade. Modele cada tábua como um grupo/componente separado ou um sólido desconectado. Selecione uma tábua ou montagem, ou use o projeto inteiro.",
   "cutting_plan.omitted_items": {
     "one": "Omitido: {count} item sem material de matéria-prima atribuído ou espessura utilizável.",

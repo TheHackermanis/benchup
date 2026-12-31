@@ -467,6 +467,14 @@ impl BenchUpApp {
         }
     }
 
+    /// Cut sizes follow the wood stock units, written in the project's length format.
+    fn cut_units(&self) -> benchup_core::UnitSettings {
+        benchup_core::UnitSettings {
+            length: self.general_settings.stock.units,
+            ..self.doc.display.units
+        }
+    }
+
     fn export_cut_report(&mut self, ctx: &egui::Context, report: CutReport, selection: bool) {
         self.queue_pdf_export(ctx, pdf_export::Kind::CutReport(report, selection));
     }
@@ -510,6 +518,7 @@ impl BenchUpApp {
                     model: self.document_model.shared(),
                     selected,
                     layout: self.project.cutting_plan_layout,
+                    units: self.cut_units(),
                 }
             }
         };
@@ -982,6 +991,7 @@ impl BenchUpApp {
                         if is_preview {
                             let empty = BTreeSet::new();
                             let scope = if *selection { &self.selected } else { &empty };
+                            let units = self.cut_units();
                             let view = self.project.cut_view.view(
                                 ctx,
                                 revision,
@@ -995,6 +1005,7 @@ impl BenchUpApp {
                                 &self.general_settings.stock,
                                 self.project.cutting_plan_layout.kerf_mm,
                                 self.project.cutting_plan_used_area_cost,
+                                units,
                             );
                         } else {
                             self.cut_report_controls(ui, CutReport::CuttingPlan, selection);

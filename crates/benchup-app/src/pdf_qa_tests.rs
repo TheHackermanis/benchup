@@ -33,6 +33,7 @@ fn all_pdf_exports_use_the_standard_header_and_keep_content_below_it() {
         dimensions: [190, 1400, 24000],
     };
     let plan = CuttingPlan {
+        units: crate::cutting_plan::default_units(),
         groups: vec![CutGroup {
             material,
             material_id: None,

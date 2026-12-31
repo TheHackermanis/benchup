@@ -780,7 +780,7 @@
   "cutting_plan.continued_2": "(tiếp theo)",
   "cutting_plan.cut_length": "CHIỀU DÀI CẮT",
   "cutting_plan.cut_list": "DANH SÁCH CẮT",
-  "cutting_plan.cut_list_summary": "{pieces} |  {sizes} |  Kích thước tính bằng mm hoặc cm",
+  "cutting_plan.cut_list_summary": "{pieces} |  {sizes} |  Kích thước tính bằng {units}",
   "cutting_plan.cutting_plan": "Kế hoạch cắt",
   "cutting_plan.date_unavailable": "Không có ngày",
   "cutting_plan.does_not_fit_selected_stock": "KHÔNG VỪA VỚI PHÔI ĐÃ CHỌN",
@@ -790,7 +790,8 @@
   "cutting_plan.material_x_x": "Vật liệu: {} ({} x {} x {})",
   "cutting_plan.mm": "{} mm",
   "cutting_plan.mm_2": "{}.{:01} mm",
-  "cutting_plan.net_cut_area_m2": "{pieces} | Diện tích cắt thực: {area:.2} m²",
+  "cutting_plan.mm_or_cm": "mm hoặc cm",
+  "cutting_plan.net_cut_area": "{pieces} | Diện tích cắt thực: {area}",
   "cutting_plan.no_visible_three_dimensional_parts_with_assigned_stock": "Không tìm thấy bộ phận 3D nào đang hiển thị và đã được gán vật liệu phôi. Hãy gán vật liệu trong bảng giá vật liệu thuộc Thông tin đối tượng. Mô hình hóa mỗi tấm ván thành một nhóm/thành phần riêng hoặc một khối đặc rời. Chọn tấm ván/cụm lắp ráp hoặc dùng toàn bộ dự án.",
   "cutting_plan.omitted_items": {
     "one": "Bỏ qua {count} mục vì chưa gán vật liệu phôi hoặc độ dày không phù hợp.",
