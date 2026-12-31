@@ -150,7 +150,9 @@ pub(crate) struct Layout {
 }
 
 pub(crate) fn tenths(mm: f64) -> u64 {
-    (mm * 10.).round() as u64
+    // Sizes like 3/4 in (19.05 mm) fall halfway between tenths. The nudge keeps
+    // floating-point noise from rounding a part and its stock in opposite directions.
+    (mm * 10. + 0.001).round() as u64
 }
 
 #[derive(Clone, Copy)]

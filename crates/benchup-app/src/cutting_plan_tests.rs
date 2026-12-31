@@ -1226,3 +1226,21 @@ fn cut_sizes_follow_the_chosen_units() {
         }
     }
 }
+
+#[test]
+fn three_quarter_inch_parts_fit_three_quarter_inch_stock_wherever_they_sit() {
+    let inch = 0.0254;
+    // Subtracting two positions leaves noise on either side of 19.05 mm.
+    for bottom in [0., 0.1, 0.3, 0.7112, 1.] {
+        let thickness = (bottom + 0.75 * inch) - bottom;
+        let mut model = blank(DVec3::new(36. * inch, 5.5 * inch, thickness));
+        assign_raw(&mut model);
+        let stock = [0.75, 5.5, 72.].map(|size| cutting_layout::tenths(size * 25.4));
+        for object in model.objects.values_mut() {
+            object.stock_material.as_mut().unwrap().dimensions = stock;
+        }
+        let plan = CuttingPlan::collect(&model, &BTreeSet::new()).unwrap();
+        let view = plan.view(LayoutSettings::default());
+        assert_eq!(view.sections[0].excluded(), 0, "bottom at {bottom}");
+    }
+}

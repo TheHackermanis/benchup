@@ -1126,7 +1126,7 @@ fn measure(model: &Model, entities: &BTreeSet<u64>, grain: Option<DVec3>) -> Opt
     Some(MeasuredPart {
         dimensions: (bounds.1 - bounds.0)
             .to_array()
-            .map(|extent| (extent * 10_000.).round() as u64),
+            .map(|extent| cutting_layout::tenths(extent * 1000.)),
         axes,
         origin,
         bounds,
