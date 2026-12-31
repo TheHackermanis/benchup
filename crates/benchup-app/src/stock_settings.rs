@@ -548,6 +548,12 @@ impl BenchUpApp {
 
 const MATERIAL_RESULTS_SCROLL_KEY: &str = "entity/material/results";
 
+/// A catalog dimension in the stock sizing units, without floating-point noise.
+fn stock_dimension(mm: f64, units: LengthUnit) -> String {
+    let value = format!("{:.4}", mm / (units.factor() * 1000.));
+    value.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
 struct MaterialChoice {
     id: benchup_core::MaterialId,
     label: String,
@@ -559,6 +565,7 @@ fn material_choices(
         benchup_core::MaterialId,
         benchup_core::StockMaterial,
     >,
+    units: LengthUnit,
     query: &str,
 ) -> Vec<MaterialChoice> {
     let mut choices = Vec::new();
@@ -568,11 +575,12 @@ fn material_choices(
         choices.push(MaterialChoice {
             id: stock.id,
             label: tr!(
-                "stock_settings.mm",
+                "stock_settings.stock_size",
                 stock.name,
-                stock.thickness_mm,
-                stock.width_mm,
-                stock.length_mm
+                stock_dimension(stock.thickness_mm, units),
+                stock_dimension(stock.width_mm, units),
+                stock_dimension(stock.length_mm, units),
+                units.symbol()
             ),
         });
     }
@@ -600,6 +608,7 @@ pub(super) fn material_selector(
         benchup_core::MaterialId,
         benchup_core::StockMaterial,
     >,
+    units: LengthUnit,
     filter: &mut String,
 ) -> egui::InnerResponse<bool> {
     use super::searchable_selector::{Choice, SearchableSelector};
@@ -607,7 +616,7 @@ pub(super) fn material_selector(
     none.always_visible = true;
     let mut choices = vec![none];
     choices.extend(
-        material_choices(wood, project_materials, "")
+        material_choices(wood, project_materials, units, "")
             .into_iter()
             .map(|choice| Choice::new(Some(choice.id), choice.label)),
     );

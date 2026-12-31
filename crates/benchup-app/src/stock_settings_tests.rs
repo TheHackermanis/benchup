@@ -43,11 +43,47 @@ fn search_matches_names_and_sizes_and_keeps_project_only_materials() {
         ("Old catalog name", vec![]),
         ("no such stock", vec![]),
     ] {
-        let actual: Vec<_> = material_choices(&wood, &project, query)
+        let actual: Vec<_> = material_choices(&wood, &project, LengthUnit::Millimeters, query)
             .iter()
             .map(|choice| choice.id)
             .collect();
         assert_eq!(actual, ids, "query: {query}");
+    }
+}
+
+#[test]
+fn sizes_follow_the_stock_units_without_float_noise() {
+    let wood: Vec<_> = [("2x4x8'", [1.5, 3.5, 96.]), ("1x6x6'", [0.75, 5.5, 72.])]
+        .into_iter()
+        .map(|(name, inches)| {
+            let [thickness_mm, width_mm, length_mm] = inches.map(|value| value * 25.4);
+            Stock {
+                name: name.into(),
+                thickness_mm,
+                width_mm,
+                length_mm,
+                ..Default::default()
+            }
+        })
+        .collect();
+    for (units, expected) in [
+        (
+            LengthUnit::Inches,
+            ["2x4x8' (1.5 × 3.5 × 96 in)", "1x6x6' (0.75 × 5.5 × 72 in)"],
+        ),
+        (
+            LengthUnit::Millimeters,
+            [
+                "2x4x8' (38.1 × 88.9 × 2438.4 mm)",
+                "1x6x6' (19.05 × 139.7 × 1828.8 mm)",
+            ],
+        ),
+    ] {
+        let labels: Vec<_> = material_choices(&wood, &Default::default(), units, "")
+            .into_iter()
+            .map(|choice| choice.label)
+            .collect();
+        assert_eq!(labels, expected);
     }
 }
 
@@ -91,6 +127,7 @@ fn frame(
                 selected,
                 wood,
                 &Default::default(),
+                LengthUnit::Millimeters,
                 filter,
             );
             center = picker.response.rect.center();

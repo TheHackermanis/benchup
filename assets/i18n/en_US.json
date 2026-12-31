@@ -1853,7 +1853,7 @@
   "stock_settings.hardboard": "Hardboard",
   "stock_settings.known_project_associations_on_this_device": "Known project associations on this device",
   "stock_settings.length": "Length",
-  "stock_settings.mm": "{} ({} × {} × {} mm)",
+  "stock_settings.stock_size": "{} ({} × {} × {} {})",
   "stock_settings.no_known_project_associations": "No known project associations.",
   "stock_settings.no_stock_materials_match_your_search": "No stock materials match your search.",
   "stock_settings.no_wood_stock_yet_add_a_board_or": "No wood stock yet. Add a board or sheet, then enter its size and price.",

@@ -1853,7 +1853,7 @@
   "stock_settings.hardboard": "Pannello di fibra dura",
   "stock_settings.known_project_associations_on_this_device": "Associazioni di progetto note su questo dispositivo",
   "stock_settings.length": "Lunghezza",
-  "stock_settings.mm": "{} ({} × {} × {} mm)",
+  "stock_settings.stock_size": "{} ({} × {} × {} {})",
   "stock_settings.no_known_project_associations": "Nessuna associazione di progetto nota.",
   "stock_settings.no_stock_materials_match_your_search": "Nessun materiale grezzo corrisponde alla ricerca.",
   "stock_settings.no_wood_stock_yet_add_a_board_or": "Ancora nessun legname grezzo. Aggiungi una tavola o un pannello, poi inserisci dimensioni e prezzo.",

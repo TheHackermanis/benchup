@@ -1851,7 +1851,7 @@
   "stock_settings.hardboard": "Chapa de fibra",
   "stock_settings.known_project_associations_on_this_device": "Associações conhecidas com projetos neste dispositivo",
   "stock_settings.length": "Comprimento",
-  "stock_settings.mm": "{} ({} × {} × {} mm)",
+  "stock_settings.stock_size": "{} ({} × {} × {} {})",
   "stock_settings.no_known_project_associations": "Nenhuma associação conhecida com projetos.",
   "stock_settings.no_stock_materials_match_your_search": "Nenhuma matéria-prima corresponde à sua pesquisa.",
   "stock_settings.no_wood_stock_yet_add_a_board_or": "Ainda não há matéria-prima de madeira. Adicione uma tábua ou chapa e informe o tamanho e o preço.",

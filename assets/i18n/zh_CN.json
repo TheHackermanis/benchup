@@ -1853,7 +1853,7 @@
   "stock_settings.hardboard": "硬质纤维板",
   "stock_settings.known_project_associations_on_this_device": "本设备上已知的项目关联",
   "stock_settings.length": "长度",
-  "stock_settings.mm": "{}（{} × {} × {} mm）",
+  "stock_settings.stock_size": "{}（{} × {} × {} {}）",
   "stock_settings.no_known_project_associations": "没有已知的项目关联。",
   "stock_settings.no_stock_materials_match_your_search": "没有匹配的原料材质。",
   "stock_settings.no_wood_stock_yet_add_a_board_or": "还没有木料。请添加一块板材或板料，然后填写尺寸和价格。",

@@ -4625,6 +4625,7 @@ impl BenchUpApp {
                 &mut chosen,
                 &self.general_settings.stock.wood,
                 &self.doc.model.stock_materials,
+                self.general_settings.stock.units,
                 &mut self.stock_material_filter,
             )
             .inner;

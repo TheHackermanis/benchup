@@ -1848,7 +1848,7 @@
   "stock_settings.hardboard": "Ván sợi cứng",
   "stock_settings.known_project_associations_on_this_device": "Các liên kết dự án đã biết trên thiết bị này",
   "stock_settings.length": "Chiều dài",
-  "stock_settings.mm": "{} ({} × {} × {} mm)",
+  "stock_settings.stock_size": "{} ({} × {} × {} {})",
   "stock_settings.no_known_project_associations": "Không có liên kết dự án nào được biết đến.",
   "stock_settings.no_stock_materials_match_your_search": "Không có tài liệu trong kho nào phù hợp với tìm kiếm của bạn.",
   "stock_settings.no_wood_stock_yet_add_a_board_or": "Chưa có kho gỗ. Thêm bảng hoặc trang tính, sau đó nhập kích thước và giá của nó.",

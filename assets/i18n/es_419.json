@@ -1848,7 +1848,7 @@
   "stock_settings.hardboard": "Tablero duro",
   "stock_settings.known_project_associations_on_this_device": "Asociaciones de proyectos conocidas en este dispositivo",
   "stock_settings.length": "Longitud",
-  "stock_settings.mm": "{} ({} × {} × {} mm)",
+  "stock_settings.stock_size": "{} ({} × {} × {} {})",
   "stock_settings.no_known_project_associations": "No hay asociaciones de proyectos conocidas.",
   "stock_settings.no_stock_materials_match_your_search": "Ningún material de stock coincide con tu búsqueda.",
   "stock_settings.no_wood_stock_yet_add_a_board_or": "Aún no hay stock de madera. Agrega una tabla o lámina y luego introduce su tamaño y precio.",
