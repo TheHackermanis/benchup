@@ -874,13 +874,13 @@ impl BenchUpApp {
         ui.radio_value(selection, false, tr!("projects.whole_project_visible_only"));
         ui.add_space(10.);
         if report == CutReport::CuttingPlan {
+            let units = self.cut_units();
             ui.horizontal_wrapped(|ui| {
                 ui.text_label(tr!("projects.saw_kerf_cut_width"));
-                ui.add(
-                    egui::DragValue::new(&mut self.project.cutting_plan_layout.kerf_mm)
-                        .speed(0.1)
-                        .range(0. ..=100.)
-                        .suffix(tr!("projects.mm")),
+                super::cutting_view::millimeter_input(
+                    ui,
+                    &mut self.project.cutting_plan_layout.kerf_mm,
+                    units,
                 );
             });
             ui.checkbox(
@@ -918,13 +918,13 @@ impl BenchUpApp {
                 })
                 .response
                 .on_hover_text(self.project.cutting_plan_layout.strategy.hint());
+            let units = self.cut_units();
             ui.horizontal_wrapped(|ui| {
                 ui.text_label(tr!("projects.edge_trim"));
-                ui.add(
-                    egui::DragValue::new(&mut self.project.cutting_plan_layout.edge_trim_mm)
-                        .speed(0.1)
-                        .range(0. ..=100.)
-                        .suffix(tr!("projects.mm")),
+                super::cutting_view::millimeter_input(
+                    ui,
+                    &mut self.project.cutting_plan_layout.edge_trim_mm,
+                    units,
                 )
                 .on_hover_text(tr!("projects.edge_trim_hint"));
             });

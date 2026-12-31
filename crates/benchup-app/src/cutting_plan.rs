@@ -537,7 +537,7 @@ impl CuttingPlan {
                 pdf.paragraph(&summary, 9.);
                 if let Some(layout) = &layout {
                     let count = layout.stock.len();
-                    let kerf = cut_length(cutting_layout::tenths(settings.kerf_mm), units);
+                    let kerf = saw_length(settings.kerf_mm, units);
                     let summary = if is_sheet_stock(&stock) {
                         tr!("cutting_plan.stock_required", count = count, kerf = kerf)
                     } else {
@@ -938,7 +938,7 @@ fn draw_layout(
                 "cutting_plan.stock_x_kerf_gray_offcut_kerf",
                 cut_length(stock.length, units),
                 cut_length(stock.width, units),
-                cut_length(cutting_layout::tenths(settings.kerf_mm), units)
+                saw_length(settings.kerf_mm, units)
             ),
             8.,
         );
@@ -1223,6 +1223,17 @@ pub(crate) fn cut_length(tenths: u64, units: UnitSettings) -> String {
         "{} {}",
         value.trim_end_matches('0').trim_end_matches('.'),
         unit.symbol()
+    )
+}
+
+/// Kerf and trim, fine enough that a 3/32 in blade is not shown as 1/8 in.
+pub(crate) fn saw_length(mm: f64, units: UnitSettings) -> String {
+    cut_length(
+        cutting_layout::tenths(mm),
+        UnitSettings {
+            fraction_denominator: 64,
+            ..units
+        },
     )
 }
 

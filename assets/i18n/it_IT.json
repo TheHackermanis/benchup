@@ -1317,7 +1317,6 @@
   "projects.layouts_use_assigned_stock_dimensions_and_saw_kerf": "I layout usano le dimensioni del grezzo assegnato e lo spessore lama. Verifica venatura, giunzioni e forme irregolari sul modello; è un layout pratico, non un minimo garantito.",
   "projects.leave_off_when_the_length_must_follow_the": "Disattiva quando la lunghezza deve seguire la venatura del grezzo.",
   "projects.location_and_share_link": "{location}\n{url}",
-  "projects.mm": " mm",
   "projects.no_recent_projects": "Nessun progetto recente",
   "projects.only_visible_parts_with_assigned_stock_materials_are": "Sono inclusi solo i pezzi visibili con materiali grezzi assegnati. Assegna i materiali in Info entità usando la tabella dei prezzi del grezzo. I pezzi annidati ereditano il materiale del loro assieme, salvo assegnazione separata.",
   "projects.opening_project": "Apertura del progetto…",

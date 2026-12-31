@@ -1315,7 +1315,6 @@
   "projects.layouts_use_assigned_stock_dimensions_and_saw_kerf": "Os planos usam as medidas da matéria-prima atribuída e a espessura da serra. Confira o veio, os encaixes e as formas irregulares no modelo; este é um plano prático, não um mínimo garantido.",
   "projects.leave_off_when_the_length_must_follow_the": "Deixe desmarcado quando o comprimento precisar seguir o veio da matéria-prima.",
   "projects.location_and_share_link": "{location}\n{url}",
-  "projects.mm": " mm",
   "projects.no_recent_projects": "Nenhum projeto recente",
   "projects.only_visible_parts_with_assigned_stock_materials_are": "Só entram as peças visíveis com material de matéria-prima atribuído. Atribua materiais em Informações da entidade usando a tabela de preços da matéria-prima. Peças aninhadas herdam o material do conjunto, a menos que tenham um material próprio.",
   "projects.opening_project": "Abrindo projeto…",

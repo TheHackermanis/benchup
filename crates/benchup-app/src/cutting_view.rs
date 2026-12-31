@@ -3,11 +3,11 @@
 use super::{currency, stock_settings};
 use crate::cutting_layout::{self, Settings as LayoutSettings};
 use crate::cutting_plan::{
-    self, CutRow, CutView, Grain, cut_area, cut_length, mark_color, piece_mark,
+    self, CutRow, CutView, Grain, cut_area, cut_length, mark_color, piece_mark, saw_length,
 };
 use crate::inspector_table::{Column, InspectorTable};
 use crate::natural_text::TextUi as _;
-use benchup_core::{Model, UnitSettings, tr};
+use benchup_core::{LengthFormat, LengthUnit, Model, UnitSettings, tr};
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Shape, Stroke, Vec2};
 use std::{
     collections::BTreeSet,
@@ -94,6 +94,70 @@ fn compute(model: &Model, selected: &BTreeSet<u64>, settings: LayoutSettings) ->
         .map(|plan| plan.view(settings))
 }
 
+/// Edit a small saw setting, stored in millimetres, in the cut plan's units.
+pub(crate) fn millimeter_input(
+    ui: &mut egui::Ui,
+    mm: &mut f64,
+    units: UnitSettings,
+) -> egui::Response {
+    let factor = units.length.factor() * 1000.;
+    let mut value = *mm / factor;
+    let symbol = units.length.symbol();
+    let mut input = egui::DragValue::new(&mut value)
+        .speed(0.1 / factor)
+        .range(0. ..=100. / factor)
+        .max_decimals(4)
+        // A half-typed "1/8" must not apply its "1".
+        .update_while_editing(false);
+    input = if units.length_format == LengthFormat::Fractional
+        && matches!(units.length, LengthUnit::Inches | LengthUnit::Feet)
+    {
+        // The formatter writes the unit itself, and typed text means inches.
+        let inches_per_unit = factor / 25.4;
+        input
+            .custom_formatter(move |value, _| saw_length(value * factor, units))
+            .custom_parser(move |text| {
+                parse_number(text, "in").map(|inches| inches / inches_per_unit)
+            })
+    } else {
+        input
+            .suffix(format!(" {symbol}"))
+            .custom_parser(move |text| parse_number(text, symbol))
+    };
+    let response = ui.add(input);
+    // Only write edits back, so showing the value never drifts it.
+    if response.changed() {
+        *mm = value * factor;
+    }
+    response
+}
+
+/// "0.125", "1/8" or "1 1/8", with or without the trailing unit. The "0 ft"
+/// that feet and inches are shown with is accepted too.
+fn parse_number(text: &str, symbol: &str) -> Option<f64> {
+    if let Some((feet, inches)) = text.split_once("ft")
+        && symbol == "in"
+    {
+        let inches = if inches.trim().is_empty() {
+            0.
+        } else {
+            parse_number(inches, symbol)?
+        };
+        return Some(feet.trim().parse::<f64>().ok()? * 12. + inches);
+    }
+    let text = text.trim();
+    let text = text.strip_suffix(symbol).unwrap_or(text);
+    let mut parts = text.split_whitespace().peekable();
+    parts.peek()?;
+    parts.try_fold(0., |sum, part| {
+        let value = match part.split_once('/') {
+            Some((top, bottom)) => top.parse::<f64>().ok()? / bottom.parse::<f64>().ok()?,
+            None => part.parse::<f64>().ok()?,
+        };
+        value.is_finite().then_some(sum + value)
+    })
+}
+
 pub(crate) fn show(
     ui: &mut egui::Ui,
     view: Option<&CutResult>,
@@ -119,7 +183,7 @@ pub(crate) fn show(
     if view.joinery_omitted {
         ui.text_weak(tr!("cutting_plan.joinery_omitted"));
     }
-    let kerf = cut_length(cutting_layout::tenths(kerf_mm), units);
+    let kerf = saw_length(kerf_mm, units);
     for (index, section) in view.sections.iter().enumerate() {
         ui.add_space(8.);
         let [t, w, l] = section

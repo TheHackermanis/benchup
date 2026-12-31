@@ -1316,7 +1316,6 @@
   "projects.layouts_use_assigned_stock_dimensions_and_saw_kerf": "Sơ đồ xếp phôi dùng kích thước phôi và mạch cưa đã gán. Hãy đối chiếu hướng vân gỗ, mối nối và các hình dạng không đều với mô hình; đây là phương án bố trí thực tế, không bảo đảm mức tối ưu tuyệt đối.",
   "projects.leave_off_when_the_length_must_follow_the": "Tắt tùy chọn này nếu chiều dài phải theo hướng vân gỗ.",
   "projects.location_and_share_link": "{location}\n{url}",
-  "projects.mm": " mm",
   "projects.no_recent_projects": "Không có dự án nào gần đây",
   "projects.only_visible_parts_with_assigned_stock_materials_are": "Chỉ tính các chi tiết đang hiển thị được gán vật liệu phôi. Gán vật liệu trong Thông tin thực thể bằng bảng giá phôi. Các chi tiết lồng nhau kế thừa vật liệu của cụm lắp ráp, trừ khi được gán riêng.",
   "projects.opening_project": "Đang mở dự án…",

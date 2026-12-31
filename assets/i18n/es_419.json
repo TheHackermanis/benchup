@@ -1316,7 +1316,6 @@
   "projects.layouts_use_assigned_stock_dimensions_and_saw_kerf": "Los diseños usan las dimensiones del stock asignado y el ancho de corte. Confirma la veta, los ensambles y las formas irregulares con el modelo; es una distribución práctica, no un mínimo garantizado.",
   "projects.leave_off_when_the_length_must_follow_the": "Déjalo desactivado cuando la longitud deba seguir la veta del stock.",
   "projects.location_and_share_link": "{location}\n{url}",
-  "projects.mm": " mm",
   "projects.no_recent_projects": "No hay proyectos recientes",
   "projects.only_visible_parts_with_assigned_stock_materials_are": "Solo se incluyen las piezas visibles con materiales de stock asignados. Asigna materiales en Información de la entidad usando la tabla de precios de stock. Las piezas anidadas heredan el material de su ensamblaje, a menos que se asignen por separado.",
   "projects.opening_project": "Abriendo proyecto…",

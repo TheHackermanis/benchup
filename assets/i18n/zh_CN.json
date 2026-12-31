@@ -1317,7 +1317,6 @@
   "projects.layouts_use_assigned_stock_dimensions_and_saw_kerf": "排版使用已指定的原料尺寸和锯缝。请对照模型确认木纹、接合和不规则形状；这只是实用排版，并不保证是最小用料。",
   "projects.leave_off_when_the_length_must_follow_the": "当长度必须顺着原料木纹时，请保持关闭。",
   "projects.location_and_share_link": "{location}\n{url}",
-  "projects.mm": " mm",
   "projects.no_recent_projects": "没有最近的项目",
   "projects.only_visible_parts_with_assigned_stock_materials_are": "仅包含已指定原料材质的可见部件。请在“图元信息”中使用原料价格表指定材质。嵌套部件会继承其装配组的材质，除非单独指定。",
   "projects.opening_project": "正在打开项目…",

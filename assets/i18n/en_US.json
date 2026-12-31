@@ -1317,7 +1317,6 @@
   "projects.layouts_use_assigned_stock_dimensions_and_saw_kerf": "Layouts use assigned stock dimensions and saw kerf. Confirm grain, joinery and irregular shapes against the model; this is a practical layout, not a guaranteed minimum.",
   "projects.leave_off_when_the_length_must_follow_the": "Leave off when the length must follow the stock grain.",
   "projects.location_and_share_link": "{location}\n{url}",
-  "projects.mm": " mm",
   "projects.no_recent_projects": "No recent projects",
   "projects.only_visible_parts_with_assigned_stock_materials_are": "Only visible parts with assigned stock materials are included. Assign materials in Entity Info using the stock pricing table. Nested parts inherit their assembly’s material unless assigned separately.",
   "projects.opening_project": "Opening project…",
