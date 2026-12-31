@@ -174,8 +174,13 @@ enum Split {
 
 /// Each split is a full straight cut across the current free rectangle. Kerf is
 /// reserved between retained pieces; a cut at the stock edge needs no extra gap.
+/// Panels are sheet goods; anything narrower, such as lumber, is a board.
+pub(crate) fn is_sheet(width_mm: f64, length_mm: f64) -> bool {
+    width_mm.min(length_mm) >= SHEET_MIN_MM
+}
+
 pub(crate) fn sheets(pieces: &[Piece], settings: Settings) -> Layout {
-    let settings = if settings.sheet_width_mm.min(settings.sheet_length_mm) < SHEET_MIN_MM {
+    let settings = if !is_sheet(settings.sheet_width_mm, settings.sheet_length_mm) {
         Settings {
             edge_trim_mm: 0.,
             ..settings

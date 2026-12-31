@@ -43,6 +43,11 @@ pub(crate) struct CuttingPlan {
     pub units: UnitSettings,
 }
 
+pub(crate) fn is_sheet_stock(stock: &benchup_core::StockMaterial) -> bool {
+    let [_, width, length] = stock.dimensions.map(|size| size as f64 / 10.);
+    cutting_layout::is_sheet(width, length)
+}
+
 /// Millimeters in the shop's mm/cm style, used until the caller picks units.
 pub(crate) fn default_units() -> UnitSettings {
     UnitSettings {
@@ -533,7 +538,7 @@ impl CuttingPlan {
                 if let Some(layout) = &layout {
                     let count = layout.stock.len();
                     let kerf = cut_length(cutting_layout::tenths(settings.kerf_mm), units);
-                    let summary = if sheet_stock {
+                    let summary = if is_sheet_stock(&stock) {
                         tr!("cutting_plan.stock_required", count = count, kerf = kerf)
                     } else {
                         tr!("cutting_plan.boards_required", count = count, kerf = kerf)
@@ -564,6 +569,7 @@ impl CuttingPlan {
                         settings,
                         units,
                         &groups,
+                        is_sheet_stock(&stock),
                     );
                 }
                 pdf.gap(12.);
@@ -874,6 +880,7 @@ fn draw_layout(
     settings: LayoutSettings,
     units: UnitSettings,
     groups: &[(usize, &CutGroup)],
+    sheet_goods: bool,
 ) {
     let groups: BTreeMap<_, _> = groups.iter().copied().collect();
     if !layout.oversized.is_empty() {
@@ -915,7 +922,7 @@ fn draw_layout(
         pdf.heading(
             &tr!(
                 "cutting_plan.stock_page_heading",
-                if sheet {
+                if sheet_goods {
                     tr!("cutting_plan.stock")
                 } else {
                     tr!("cutting_plan.board")

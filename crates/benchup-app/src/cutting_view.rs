@@ -135,11 +135,12 @@ pub(crate) fn show(
         ));
         let sheets = section.sheets();
         let pieces: usize = section.rows.iter().map(|row| row.quantity).sum();
-        ui.text_label(tr!(
-            "cutting_plan.stock_required",
-            count = sheets,
-            kerf = kerf.as_str()
-        ));
+        let kerf = kerf.as_str();
+        ui.text_label(if cutting_plan::is_sheet_stock(&section.material) {
+            tr!("cutting_plan.stock_required", count = sheets, kerf = kerf)
+        } else {
+            tr!("cutting_plan.boards_required", count = sheets, kerf = kerf)
+        });
         ui.text_label(tr!(
             "cutting_plan.net_cut_area",
             pieces = tr!("common.pieces", count = pieces),
@@ -192,7 +193,11 @@ pub(crate) fn show(
         for (number, stock) in section.layout.stock.iter().enumerate() {
             ui.text_label(tr!(
                 "cutting_plan.stock_page_heading",
-                tr!("cutting_plan.stock"),
+                if cutting_plan::is_sheet_stock(&section.material) {
+                    tr!("cutting_plan.stock")
+                } else {
+                    tr!("cutting_plan.board")
+                },
                 number + 1,
                 sheets
             ));
@@ -296,6 +301,19 @@ fn cost_summary(view: &CutView, catalog: &stock_settings::Settings) -> CostSumma
     summary
 }
 
+fn count_header(view: &CutView) -> &'static str {
+    let mut kinds = view
+        .sections
+        .iter()
+        .map(|section| cutting_plan::is_sheet_stock(&section.material));
+    let first = kinds.next();
+    match first {
+        Some(sheet) if kinds.any(|other| other != sheet) => tr!("cutting_view.quantity"),
+        Some(false) => tr!("cutting_view.boards"),
+        _ => tr!("cutting_view.sheets"),
+    }
+}
+
 fn show_costs(
     ui: &mut egui::Ui,
     view: &CutView,
@@ -315,9 +333,9 @@ fn show_costs(
     let summary = cost_summary(view, catalog);
     let mut headers = vec![
         tr!("cutting_view.material").to_owned(),
-        tr!("cutting_view.sheets").to_owned(),
+        count_header(view).to_owned(),
         tr!("time_estimates.unit_price", currency = code).to_owned(),
-        tr!("cutting_view.whole_sheets_amount", currency = code).to_owned(),
+        tr!("cutting_view.whole_stock_amount", currency = code).to_owned(),
     ];
     let mut rows: Vec<Vec<String>> = summary
         .rows

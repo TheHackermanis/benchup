@@ -913,7 +913,7 @@ fn stock_pdf_includes_colored_coded_diagrams_and_uses_the_selected_kerf() {
     };
     let with_kerf =
         String::from_utf8(plan.pdf_with_layout("Bench", false, true, settings)).unwrap();
-    assert!(with_kerf.contains("Stock required: 2 stock pieces"));
+    assert!(with_kerf.contains("Stock required: 2 boards"));
     let required = plan.material_requirements(settings);
     assert_eq!(required.len(), 1);
     assert_eq!(required[0].quantity, 2);
@@ -926,8 +926,8 @@ fn stock_pdf_includes_colored_coded_diagrams_and_uses_the_selected_kerf() {
             .quantity,
         1
     );
-    assert!(with_kerf.contains("STOCK 1 of 2"));
-    assert!(with_kerf.contains("STOCK 2 of 2"));
+    assert!(with_kerf.contains("BOARD 1 of 2"));
+    assert!(with_kerf.contains("BOARD 2 of 2"));
     assert!(with_kerf.contains("Kerf: 3 mm"));
     assert!(with_kerf.contains("P001 x1 - 89 mm x 50 cm"));
     assert!(
@@ -944,10 +944,10 @@ fn stock_pdf_includes_colored_coded_diagrams_and_uses_the_selected_kerf() {
         },
     ))
     .unwrap();
-    assert!(no_kerf.contains("Stock required: 1 stock piece"));
-    assert!(!no_kerf.contains("STOCK 2"));
+    assert!(no_kerf.contains("Stock required: 1 board"));
+    assert!(!no_kerf.contains("BOARD 2"));
     let plain = String::from_utf8(plan.pdf_with_layout("Bench", false, false, settings)).unwrap();
-    assert!(!plain.contains("STOCK 1"));
+    assert!(!plain.contains("BOARD 1"));
     assert!(!plain.contains(" re B Q"));
     for i in 0..100 {
         for j in 0..i {
@@ -1242,5 +1242,23 @@ fn three_quarter_inch_parts_fit_three_quarter_inch_stock_wherever_they_sit() {
         let plan = CuttingPlan::collect(&model, &BTreeSet::new()).unwrap();
         let view = plan.view(LayoutSettings::default());
         assert_eq!(view.sections[0].excluded(), 0, "bottom at {bottom}");
+    }
+}
+
+#[test]
+fn lumber_is_counted_in_boards_and_panels_in_sheets() {
+    let mut model = blank(DVec3::new(0.6, 0.08, 0.018));
+    assign_raw(&mut model);
+    for (width, summary, heading) in [
+        (890, "1 board |", "(BOARD 1 of 1)"),
+        (12200, "1 stock piece |", "(STOCK 1 of 1)"),
+    ] {
+        for object in model.objects.values_mut() {
+            object.stock_material.as_mut().unwrap().dimensions = [190, width, 24400];
+        }
+        let plan = CuttingPlan::collect(&model, &BTreeSet::new()).unwrap();
+        let pdf = String::from_utf8(plan.pdf("Nouns", false, true)).unwrap();
+        assert!(pdf.contains(summary), "{summary}");
+        assert!(pdf.contains(heading), "{heading}");
     }
 }
